@@ -1,0 +1,17 @@
+[package]
+name = "ballast-math"
+version = "0.1.0"
+description = "Risk math and the autopilot decision rule for Ballast. Pure, deterministic, no chain dependencies."
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+proptest = "1.12.0"
+# Golden vectors for the TypeScript binding; `preserve_order` keeps fields in a readable order.
+serde_json = { version = "1.0.154", features = ["preserve_order"] }

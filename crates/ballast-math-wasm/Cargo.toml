@@ -1,0 +1,16 @@
+[package]
+name = "ballast-math-wasm"
+version = "0.1.0"
+description = "The Ballast decision rule as WebAssembly with a flat numeric ABI (ADR 0002)."
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+ballast-math = { path = "../ballast-math" }
