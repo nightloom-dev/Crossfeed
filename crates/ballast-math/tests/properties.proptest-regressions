@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 19611e6badb7fbb39003d85af10ca1bd9cf6c5b7a8c8240437ddd193f19281a8 # shrinks to p = Portfolio { lending: LendingHealth { collateral: Usd(172796395369235), debt: Usd(22997956089598), allowed_debt: Usd(0), liquidation_debt: Usd(37237623202070) }, trading: TradingHealth { equity: Usd(35094488506723), maintenance: Usd(11987460208609), initial: Usd(11987460208609), notional: Usd(155836982711917), withdrawable: Usd(7440463111992) } }, s = Settings { mode: Off, trading: TradingBand { min: Bps(10001), target: Bps(23070), max: Bps(23071) }, lending: LendingBand { target: Bps(4091), trigger: Bps(4178), borrow_cap_ltv: Bps(1) }, return_threshold: Usd(0), max_slippage: Bps(770), deleverage_order: TradingFirst }

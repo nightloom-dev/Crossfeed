@@ -1,0 +1,21 @@
+{
+  "name": "@ballast/math",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The Ballast decision rule for TypeScript: the Rust crate ballast-math compiled to WebAssembly.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.build.json --noEmit",
+    "test": "vitest run"
+  }
+}
