@@ -1,0 +1,81 @@
+# The mainnet state the fork harness loads (ADR 0003).
+#
+# `make fork-snapshot` fetches every program and account below at one slot into
+# fork/snapshot/ and records where and when (fork/snapshot/manifest.json). The
+# snapshot is not committed: third-party program binaries are not ours to
+# redistribute. Tests name accounts `<group>.<name>`.
+#
+# Addresses come from docs/research/ and from the accounts these reference
+# (reserve vaults and farms, pool custodies); each is checked again on fetch.
+
+[programs]
+klend = "KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD"
+kamino_farms = "FarmsPZpWu9i7Kky8tPN37rs2TpmMrAZrC7S7vJa91Hr"
+phoenix_eternal = "EtrnLzgbS7nMMy5fbD42kXiUzGg8XQzJ972Xtk1cjWih"
+phoenix_hawkeye = "RiSeVw3ZjNfsaXPRb4mgaqYaEEt41pNNJoDvVh7pgQj"
+phoenix_ember = "EMBERpYNE6ehWmXymZZS2skiFmCa9V5dp14e1iduM5qy"
+phoenix_flight = "F1ightu9cujFYo34k9CabifLrJT8qzfDVM2Q7BqhJn2W"
+jupiter_perps = "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu"
+# Programs the venues call, as mainnet runs them (SPL Token is p-token there), so
+# that compute costs match. The fork loads no other copies of them.
+spl_token = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+spl_token_2022 = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+spl_associated_token = "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+
+[accounts.tokens]
+usdc_mint = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+jlp_mint = "27G8MtK7VtTcCHkpASjSDdkWWYfoqT6ggEuKidVJidD4"
+
+# Kamino Lend, JLP market.
+[accounts.kamino]
+global_config = "BEe6HXZf6cByeb8iCxukjB8k74kJN3cVbBAGi49Hfi6W"
+jlp_market = "DxXdAyU3kCjnyggvHmY5nAwg5cRbbmdyX3npfDMjjMek"
+jlp_reserve = "DdTmCCjv7zHRD1hJv3E8bpnSEQBzdKkzB1j9ApXX5QoP"
+jlp_reserve_supply = "CHcHknV6KujiUVqVsQfJrqUcsifgJmWBzhUWyYibt1ss"
+jlp_reserve_fee_vault = "Cb9y9VPv2J4DPWK5LwjSx5rvRQh7khoreuG2c1N12hwy"
+jlp_reserve_collateral_mint = "G6LBmbbApvCrTGjMsPsxW43AGmzvcXa7P8x9yvHbek1f"
+jlp_reserve_collateral_supply = "7hWy6oHrmnG9Bq15BBC7GMphZSBvENGBLqE6A2DdjXRf"
+jlp_collateral_farm = "Db5fLNHRbUfvQ71XK62APWGTbSTTKhDTAnknsYyZPLy4"
+usdc_reserve = "Ga4rZytCpq1unD4DbEJ5bkHeUz9g3oh9AAFEi6vSauXp"
+usdc_reserve_supply = "GENey8es3EgGiNTM8H8gzA3vf98haQF8LHiYFyErjgrv"
+usdc_reserve_fee_vault = "rywFxeqHfCWL5iGq9cDxutwiiR2TabZgzv8aRM1Lceq"
+usdc_reserve_collateral_mint = "32XLsweyeQwWgLKRVAzS72nxHGU1JmmNQQZ3C3q6fBjJ"
+usdc_reserve_collateral_supply = "6WnymZBTAekuHf9DgsaDKJ397oEZ3qMApNMHg9qjqhgm"
+usdc_collateral_farm = "EGDhupegCXLtonYDSY67c4dzw86S9eMxsntQ1yxWSoHv"
+usdc_debt_farm = "B7nzBEuViVtaQN8iEhhtBY4gQSxBY38ms31DUWUx1bza"
+farms_global_config = "6UodrBjL2ZreDy7QdR4YV1oxqMBjVYSEyrFpctqqwGwL"
+# Scope `OraclePrices`: JLP at entries 416 (price) and 501 (TWAP), USDC at 13 and 456.
+scope_prices_jlp = "3NJYftD5sjVfxSnUdZ1wVML8f3aC6mp1CXCL6L7TnU8C"
+scope_prices_usdc = "3t4JZcueEzTbVP6kLxXrL3VpWx45jDer4eqysweBchNH"
+
+# Phoenix Eternal: exchange accounts, Ember (which wraps USDC 1:1 into Phoenix's
+# collateral token), and the books and splines of the markets that hedge JLP's assets.
+# A market's splines account is PDA(["spline", orderbook]) under Phoenix.
+[accounts.phoenix]
+global_config = "2zskx2iyCvb6Stg7RBZkt1f6MrF4dpYtMG3yMvKwqtUZ"
+perp_asset_map = "2nHGAaEw3D5dd4hVueaUNoygkQFmoeKqRQWnSPqSMFUC"
+global_trader_index = "HCrPXLByGqRh2szQi3gj7oRdRVBNi1gccAyn4CQCT3HK"
+active_trader_buffer = "2U32rSzzrQS3eVmGHsnbw5kcqKF3wQXpHGd3hMq5YJok"
+withdraw_queue = "3c3NTwpg7yW91FxijkHBXwVH1xUifun3Z8TC5eW5Si3K"
+global_vault = "csZXgw2G58hbiWc9ndxaxrQVYVvqdXgQzYLuznEzHJu"
+collateral_mint = "PhUsd11YkbjSaWjFncfAAmatntsjx3MgDR9B6g1ks3A"
+# Ember's state, PDA([Phoenix, "state"]), and its USDC vault, PDA([Phoenix, "vault"]).
+ember_state = "6ur7v6AXNpnHeEb6xuk7PyezvZ1i5GrgYyWZkNCpzbRz"
+ember_vault = "FKcEb4TdPDTRuMnQDpSEPQBcrm15S73xiUD6Qf8ZLUkq"
+sol_orderbook = "71Si24E4uc3oCaPbPZTozC1ptSNNqygjjebxSmErSsC2"
+sol_splines = "EVhkquLbfm5rDRXtZu9FoyDSXX5mYq2EYU6yD8zfKEqM"
+btc_orderbook = "AXFz1MuzMUBHi5UKJuK3FDCQ73o3rSzubGU2mPr4LLU7"
+btc_splines = "Dh9NrYjzzdvcYgFSbrkATQ1rPkPjDovXWnFVhfWmD2ZF"
+eth_orderbook = "9u7aqptdRFbsnnoHtjK13E5JkeM14EW5fAKTRPidVF88"
+eth_splines = "DN7uE4FBSs9Uy6V3GNvAbTdUMufY1hBkdy3JV1UfYdg"
+
+# Jupiter Perps: the JLP pool and its custodies (SOL, ETH, BTC, USDC, USDT, JupUSD).
+[accounts.jupiter]
+perpetuals = "H4ND9aYttUVLFmNypZqLjZ52FYiGvdEB45GmwNoKEjTj"
+pool = "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq"
+custody_sol = "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz"
+custody_eth = "AQCGyheWPLeo6Qp9WpYS9m3Qj479t7R636N9ey1rEjEn"
+custody_btc = "5Pv3gM9JrFFH883SWAhvJC9RPYmo8UNxuFtv5bMMALkm"
+custody_usdc = "G18jKKXQwBbrHeiK3C9MRXhkHsLHf7XgCSisykV46EZa"
+custody_usdt = "4vkNeXiYEUizLdrpdPS1eC2mccyM4NUPRtERrk6ZETkk"
+custody_jupusd = "DdwY1ELc9rRK7xNL3hTXabSFBmVrTPpfsUZSv2Y3LL1U"
