@@ -1,0 +1,36 @@
+# Rust
+/target
+
+# Node
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+# The WebAssembly decision rule, embedded by `make wasm`.
+/packages/math/src/generated/
+
+# Local caches of third-party program binaries and mainnet snapshots.
+# They are downloaded by scripts and verified against fork/manifest files; never committed.
+/.cache/
+
+# Secrets and local config
+.env
+.env.*
+!.env.example
+*.keypair.json
+id.json
+
+# Misc
+*.log
+.DS_Store
+/test-ledger/
+
+# Mainnet snapshot for the fork harness: fetched by `make fork-snapshot`, not ours to redistribute.
+/fork/snapshot/
+# A fetch that was killed before it finished leaves its temporary directory.
+/fork/snapshot-*/
+
+# Minute prices for the backtest: Binance's market data, fetched by `make backtest-data`, never committed.
+/crates/ballast-backtest/data/
+# A fetch that was killed before it finished leaves its temporary directory.
+/crates/ballast-backtest/data-*/

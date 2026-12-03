@@ -1,0 +1,6 @@
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
+# The decision rule is also built as WebAssembly for the TypeScript clients (ADR 0002).
+targets = ["wasm32-unknown-unknown"]
+profile = "minimal"

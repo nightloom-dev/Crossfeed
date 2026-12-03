@@ -1,0 +1,56 @@
+name: Mainnet fork
+
+# The fork tests on mainnet's programs and state (ADR 0003). Pull requests and pushes
+# reuse the latest cached snapshot. The nightly run fetches a fresh one, which makes it
+# the daily compatibility check against the venues' current binaries and state.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "41 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fork:
+    name: Fork tests on a mainnet snapshot
+    runs-on: ubuntu-latest
+    env:
+      # A private RPC if the secret is set; the public endpoint otherwise.
+      BALLAST_FORK_RPC: ${{ secrets.BALLAST_FORK_RPC }}
+    steps:
+      - uses: actions/checkout@v5
+      # Snapshots taken from the same list by the same script are interchangeable.
+      - name: Name the snapshot cache
+        id: cache
+        run: echo "prefix=fork-snapshot-${{ hashFiles('fork/accounts.toml', 'fork/snapshot.py') }}-" >> "$GITHUB_OUTPUT"
+      - name: Install the pinned toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: Restore the latest snapshot
+        id: restore
+        if: github.event_name != 'schedule'
+        uses: actions/cache/restore@v4
+        with:
+          path: fork/snapshot
+          key: ${{ steps.cache.outputs.prefix }}
+          restore-keys: ${{ steps.cache.outputs.prefix }}
+      - name: Fetch a fresh snapshot
+        if: steps.restore.outputs.cache-matched-key == ''
+        run: make fork-snapshot
+      - name: Keep the snapshot for later runs
+        if: steps.restore.outputs.cache-matched-key == ''
+        uses: actions/cache/save@v4
+        with:
+          path: fork/snapshot
+          key: ${{ steps.cache.outputs.prefix }}${{ github.run_id }}
+      - name: Which snapshot this run tested
+        run: python3 -I -c "import json; m = json.load(open('fork/snapshot/manifest.json')); print('slot', m['clock']['slot'], 'fetched', m['fetched_at'], 'node', m['node_version'])"
+      - run: make fork-test

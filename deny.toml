@@ -1,0 +1,22 @@
+# cargo-deny policy. Run: cargo deny check advisories bans sources
+[advisories]
+yanked = "deny"
+ignore = [
+    # curve25519-dalek 4.1.3 computes wrongly on its AVX-512 backend, which 4.x builds
+    # only with a nightly compiler. The toolchain is pinned to stable (rust-toolchain.toml),
+    # the Solana crates require ^4, and only the test harness (ballast-fork) uses it.
+    { id = "RUSTSEC-2026-0620", reason = "AVX-512 backend needs nightly; we build on stable" },
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# Path dependencies between the workspace's own unpublished crates carry no version.
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+# Kamino's account layouts and instruction builders for the fork tests: not on crates.io
+# at the deployed version (ADR 0003, journal).
+allow-git = ["https://github.com/Kamino-Finance/klend"]
