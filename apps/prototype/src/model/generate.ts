@@ -4,58 +4,32 @@
  * writes the result to `src/data/scenarios.generated.ts`, so the screens need neither
  * the model nor WebAssembly.
  */
-import type { Action, LendingHealth, Mode, Portfolio, Settings } from "@ballast/math";
+import type { Mode, Settings } from "@ballast/math";
 import {
+  type About,
   type Account,
-  closePositions,
-  execute,
-  hasPositions,
-  kaminoLiquidatable,
-  lending,
-  netValue,
-  open,
-  phoenixLiquidatable,
-  portfolio,
-  positionPnl,
-  sellCollateral,
-  trading,
-} from "./account.js";
-import type {
-  AccountView,
-  ActionRecord,
-  BorrowLimit,
-  CloseAllView,
-  CloseStep,
-  HealthLevel,
-  HistoryEntry,
-  Levels,
-  PrototypeData,
-  Result,
-  Sample,
-  Scenario,
-  ScenarioId,
-  State,
-  YieldView,
-} from "./data.js";
-import { riskMap } from "./headroom.js";
-import {
-  ASSETS,
   DEFAULT_SETTINGS,
+  execute,
+  isDanger,
   type Jlp,
   jlpBasket,
-  jlpPrice,
+  levelsOf,
   NETWORK_FEE,
   OPENING,
   OPENING_PRICES,
+  open,
   type Prices,
-  RATES,
+  portfolio,
+  type Rule,
+  recordOf,
+  replay,
   scalePrices,
-  TRADE_COST,
-} from "./market.js";
-import { abs, BPS, bpsOf, div, min, NANO, ratioBps, toBps } from "./num.js";
+  stateOf,
+  type TimedEvent,
+} from "@ballast/sdk/risk";
+import type { HistoryEntry, PrototypeData, Sample, Scenario, ScenarioId, State } from "./data.js";
 import { mulberry32, pricePath } from "./path.js";
-import { check, type Event, isDanger, type Rule, replay, type TimedEvent } from "./run.js";
-import { DAY, HOUR, SCENARIOS, type ScenarioDefinition } from "./scenarios.js";
+import { HOUR, SCENARIOS, type ScenarioDefinition } from "./scenarios.js";
 import { toSource } from "./source.js";
 
 /** Where `make prototype-data` writes the data, relative to this file. */
@@ -162,13 +136,14 @@ export function scenario(definition: ScenarioDefinition, rule: Rule): Scenario {
   const prices = pricesAt(minutes);
   const history = historyOf(definition, run.events, minutes, settings);
   const address = base58(definition.seed, 44);
-  const now = stateOf(address, account, jlp, prices, rule, settings, history, minutes);
+  const about = { address, spent: spentOn(history), minutes };
+  const now = stateOf(account, jlp, prices, rule, settings, about);
   return {
     id: definition.id,
     settings,
     age: minutes,
     now,
-    suggestion: suggestionOf(now, account, jlp, prices, rule, settings, history, minutes),
+    suggestion: suggestionOf(now, account, jlp, prices, rule, settings, about),
     history,
     series: samples.map(({ minute, account: then, prices: at }) => ({
       minutesAgo: minutes - minute,
@@ -176,42 +151,6 @@ export function scenario(definition: ScenarioDefinition, rule: Rule): Scenario {
       ...levelsOf(portfolio(then, jlp, at)),
     })) satisfies Sample[],
     headline: headlineOf(definition, levels, minutes),
-  };
-}
-
-/**
- * The account at `prices` and what each mode makes of it. Headroom starts from the
- * account as it will be once the actions in flight land: in the protect mode the
- * autopilot's, which land whatever mode the owner switches to next.
- */
-function stateOf(
-  address: string,
-  account: Account,
-  jlp: Jlp,
-  prices: Prices,
-  rule: Rule,
-  settings: Settings,
-  history: readonly HistoryEntry[],
-  minutes: number,
-): State {
-  const now = portfolio(account, jlp, prices);
-  const decision = rule.decide(now, settings);
-  const protect: Settings = { ...settings, mode: "protect" };
-  const off: Settings = { ...settings, mode: "off" };
-  const protecting = check(account, jlp, prices, rule, protect);
-  const landed = settings.mode === "protect" ? protecting.account : account;
-  return {
-    account: accountView(address, account, jlp, prices),
-    health: healthOf(account, jlp, prices, decision),
-    decision,
-    limit: decision.kind === "reduceTrading" ? limitOf(now.lending, settings) : null,
-    protect: {
-      acting: protecting.events.map((event) => recordOf(event, settings)),
-      risk: riskMap(protecting.account, jlp, prices, rule, protect),
-    },
-    notActing: { acting: [], risk: riskMap(landed, jlp, prices, rule, off) },
-    yield: yieldOf(account, jlp, prices, history, minutes),
-    closeAll: closeAllOf(account, jlp, prices),
   };
 }
 
@@ -226,8 +165,7 @@ function suggestionOf(
   prices: Prices,
   rule: Rule,
   settings: Settings,
-  history: readonly HistoryEntry[],
-  minutes: number,
+  about: About,
 ): Scenario["suggestion"] {
   const action = now.decision;
   if (settings.mode !== "warnOnly" || action.kind === "none" || action.kind === "noRemedy") {
@@ -238,17 +176,13 @@ function suggestionOf(
   const after = portfolio(done.account, jlp, prices);
   return {
     action: recordOf({ kind: "acted", action, before, after, cost: done.cost }, settings),
-    after: stateOf(
-      now.account.address,
-      done.account,
-      jlp,
-      prices,
-      rule,
-      settings,
-      history,
-      minutes,
-    ),
+    after: stateOf(done.account, jlp, prices, rule, settings, about),
   };
+}
+
+/** What the autopilot's actions cost: fees and slippage. */
+function spentOn(history: readonly HistoryEntry[]): bigint {
+  return history.reduce((sum, entry) => sum + entry.cost.network + entry.cost.slippage, 0n);
 }
 
 /** A wallet without a strategy. */
@@ -292,54 +226,6 @@ function firstDanger(
   return first.minute;
 }
 
-/**
- * The account's health: liquidating if a venue may liquidate now; at risk if a transfer
- * is not enough; watch while a transfer protects a venue (or, in the other modes, would);
- * otherwise healthy. Returning excess margin is housekeeping, not a risk.
- */
-export function healthOf(
-  account: Account,
-  jlp: Jlp,
-  prices: Prices,
-  decision: Action,
-): HealthLevel {
-  if (phoenixLiquidatable(account, prices) || kaminoLiquidatable(account, jlp, prices)) {
-    return "liquidating";
-  }
-  switch (decision.kind) {
-    case "reduceTrading":
-    case "reduceLending":
-    case "noRemedy":
-      return "danger";
-    case "topUpTrading":
-    case "repayLending":
-      return "watch";
-    case "returnExcess":
-    case "none":
-      return "ok";
-  }
-}
-
-/** Why Kamino can't lend more: the limit that binds first (`borrow_capacity` in `ballast-math`). */
-export function limitOf(lending: LendingHealth, settings: Settings): BorrowLimit {
-  const venue = lending.allowedDebt;
-  const cap = bpsOf(lending.collateral, BigInt(settings.lending.borrowCapLtv), "down");
-  const trigger = bpsOf(lending.liquidationDebt, BigInt(settings.lending.trigger), "down");
-  if (venue <= cap && venue <= trigger) {
-    return "venueLimit";
-  }
-  return cap <= trigger ? "borrowCap" : "debtTrigger";
-}
-
-/** Phoenix's margin level and Kamino's debt load. */
-function levelsOf(seen: Portfolio): Levels {
-  const { trading: t, lending: l } = seen;
-  return {
-    marginLevel: t.maintenance > 0n ? toBps(ratioBps(t.equity, t.maintenance)) : null,
-    debtLoad: l.liquidationDebt > 0n ? toBps(ratioBps(l.debt, l.liquidationDebt)) : 0,
-  };
-}
-
 /** The autopilot's actions, newest first, with their reasons, results and costs. */
 function historyOf(
   definition: ScenarioDefinition,
@@ -370,99 +256,6 @@ function historyOf(
   );
 }
 
-/** An executed action with its reason, result and cost. */
-function recordOf(event: Event, settings: Settings): ActionRecord {
-  if (event.kind !== "acted" || event.action.kind === "none" || event.action.kind === "noRemedy") {
-    throw new Error(
-      `the autopilot must not ${event.kind === "acted" ? event.action.kind : event.kind} here; change the path`,
-    );
-  }
-  const seen = levelsOf(event.before);
-  const after = levelsOf(event.after);
-  const byMargin = seen.marginLevel !== null && seen.marginLevel < settings.trading.min;
-  return {
-    action: event.action,
-    seen,
-    limit:
-      event.action.kind === "reduceTrading" && byMargin
-        ? limitOf(event.before.lending, settings)
-        : null,
-    result: resultOf(event.action, event.before, event.after, seen, after, byMargin),
-    cost: { network: NETWORK_FEE, slippage: event.cost },
-  };
-}
-
-/** The metric an action is about, before and after it. */
-function resultOf(
-  action: HistoryEntry["action"],
-  before: Portfolio,
-  after: Portfolio,
-  seen: Levels,
-  then: Levels,
-  byMargin: boolean,
-): Result {
-  const margin = (): Result => ({
-    metric: "marginLevel",
-    before: seen.marginLevel ?? 0,
-    after: then.marginLevel ?? 0,
-  });
-  const load: Result = { metric: "debtLoad", before: seen.debtLoad, after: then.debtLoad };
-  switch (action.kind) {
-    case "topUpTrading":
-      return margin();
-    case "returnExcess":
-      return { metric: "debt", before: before.lending.debt, after: after.lending.debt };
-    case "reduceTrading":
-      return byMargin ? margin() : load;
-    case "repayLending":
-    case "reduceLending":
-      return load;
-  }
-}
-
-/** The account as the screens show it. */
-function accountView(address: string, account: Account, jlp: Jlp, prices: Prices): AccountView {
-  const l = lending(account, jlp, prices);
-  const t = trading(account, prices);
-  const pnl = positionPnl(account, prices);
-  return {
-    address,
-    capital: OPENING.capital,
-    netValue: netValue(account, jlp, prices),
-    prices,
-    kamino: {
-      jlp: account.jlp,
-      jlpPrice: jlpPrice(jlp, prices),
-      collateral: l.collateral,
-      debt: l.debt,
-      allowedDebt: l.allowedDebt,
-      liquidationDebt: l.liquidationDebt,
-      debtLoad: l.liquidationDebt > 0n ? toBps(ratioBps(l.debt, l.liquidationDebt)) : 0,
-      ltv: l.collateral > 0n ? toBps(ratioBps(l.debt, l.collateral)) : 0,
-    },
-    phoenix: {
-      equity: t.equity,
-      maintenance: t.maintenance,
-      initial: t.initial,
-      notional: t.notional,
-      withdrawable: t.withdrawable,
-      marginLevel: t.maintenance > 0n ? toBps(ratioBps(t.equity, t.maintenance)) : null,
-      positions: ASSETS.filter((asset) => account.positions[asset].size !== 0n).map((asset) => {
-        const position = account.positions[asset];
-        return {
-          asset,
-          size: position.size,
-          entry: position.entry,
-          mark: prices[asset],
-          notional: div(abs(position.size) * prices[asset], NANO, "up"),
-          pnl: pnl[asset],
-        };
-      }),
-    },
-    idle: account.idle,
-  };
-}
-
 /** The crash line: the move since the start of the scenario's headline segment. */
 function headlineOf(
   definition: ScenarioDefinition,
@@ -478,88 +271,6 @@ function headlineOf(
   const from = levelAt(levels, start);
   const to = levelAt(levels, minutes);
   return { move: Math.trunc(((to - from) * 10_000) / from), minutes: minutes - start };
-}
-
-/** The yield per year at the current rates, and what the autopilot's actions cost so far. */
-function yieldOf(
-  account: Account,
-  jlp: Jlp,
-  prices: Prices,
-  history: readonly HistoryEntry[],
-  minutes: number,
-): YieldView {
-  const { lending: l, trading: t } = portfolio(account, jlp, prices);
-  const spent = history.reduce((sum, entry) => sum + entry.cost.network + entry.cost.slippage, 0n);
-  const jlpYield = bpsOf(l.collateral, RATES.jlp, "down");
-  const borrowInterest = -bpsOf(l.debt, RATES.borrow, "up");
-  const funding = bpsOf(t.notional, RATES.funding, "down");
-  const fees = -div(spent * BigInt(365 * DAY), BigInt(Math.max(minutes, 1)), "up");
-  const total = jlpYield + borrowInterest + funding + fees;
-  const value = netValue(account, jlp, prices);
-  return {
-    jlp: jlpYield,
-    borrowInterest,
-    funding,
-    fees,
-    total,
-    rate: value > 0n ? toBps(div(total * BPS, value, "down")) : 0,
-    last30: div(total * 30n, 365n, "down"),
-  };
-}
-
-/**
- * "Close everything" at current prices: close the hedge, withdraw the margin, repay the
- * debt (selling collateral for what the margin doesn't cover), withdraw the JLP left,
- * sweep the USDC left. Each step is one transaction.
- */
-export function closeAllOf(account: Account, jlp: Jlp, prices: Prices): CloseAllView {
-  const steps: CloseStep[] = [];
-  let current = account;
-  let costs = 0n;
-  if (hasPositions(current)) {
-    const { account: after, closed } = closePositions(current, BPS, prices);
-    current = after;
-    costs += closed.cost;
-    steps.push({ step: "closePositions", notional: closed.notional, cost: closed.cost });
-  }
-  const margin = current.margin > 0n ? current.margin : 0n;
-  steps.push({ step: "withdrawMargin", amount: margin });
-  current = { ...current, margin: current.margin - margin, idle: current.idle + margin };
-
-  const debt = current.debt;
-  const fromCash = min(current.idle, debt);
-  current = { ...current, idle: current.idle - fromCash, debt: debt - fromCash };
-  let sold = 0n;
-  let saleCost = 0n;
-  if (current.debt > 0n) {
-    sold = saleCovering(current.debt);
-    const sale = sellCollateral(current, sold, jlp, prices);
-    current = sale.account;
-    saleCost = sale.cost;
-    costs += sale.cost;
-  }
-  steps.push({ step: "repayDebt", amount: debt, sold, cost: saleCost });
-
-  const jlpValue = lending(current, jlp, prices).collateral;
-  steps.push({ step: "withdrawCollateral", jlp: current.jlp, value: jlpValue });
-  // A sale sized to the debt leaves a few millionths of a dollar: not worth a transaction.
-  if (current.idle >= DUST) {
-    steps.push({ step: "sweep", amount: current.idle });
-  }
-  costs += NETWORK_FEE * BigInt(steps.length);
-  return { steps, returned: jlpValue + current.idle, costs };
-}
-
-/** Less than a cent stays where it is. */
-const DUST = 10_000n;
-
-/** The collateral value to sell so that the proceeds, less the trade cost, cover `debt`. */
-function saleCovering(debt: bigint): bigint {
-  let value = div(debt * BPS, BPS - TRADE_COST, "up");
-  while (value - bpsOf(value, TRADE_COST, "up") < debt) {
-    value += 1n;
-  }
-  return value;
 }
 
 const BASE58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";

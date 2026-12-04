@@ -9,8 +9,8 @@ import type { Messages } from "./message.js";
 export const glossary = {
   "glossary.account.term": { ru: "Счёт", en: "Account" },
   "glossary.account.definition": {
-    ru: "Ваш счёт в Ballast. Им управляет программа Ballast, а выводить деньги можно только на кошелёк владельца. Внутри — позиция в Kamino и торговый аккаунт на Phoenix.",
-    en: "Your Ballast account. The Ballast program runs it, and money can only be withdrawn to the owner’s wallet. It holds a Kamino position and a Phoenix trading account.",
+    ru: "Ваш счёт в Crossfeed. Им управляет программа Crossfeed, а выводить деньги можно только на кошелёк владельца. Внутри — позиция в Kamino и торговый аккаунт на Phoenix.",
+    en: "Your Crossfeed account. The Crossfeed program runs it, and money can only be withdrawn to the owner’s wallet. It holds a Kamino position and a Phoenix trading account.",
   },
   "glossary.wallet.term": { ru: "Кошелёк", en: "Wallet" },
   "glossary.wallet.definition": {
@@ -29,8 +29,8 @@ export const glossary = {
   },
   "glossary.headroom.term": { ru: "Запас хода", en: "Headroom" },
   "glossary.headroom.definition": {
-    ru: "На сколько может вырасти или упасть цена крипты, прежде чем портфель окажется под угрозой. Для каждой площадки отдельно — пока она не ликвидирует позицию, для портфеля с Ballast — пока автопилоту хватает переносов денег.",
-    en: "How far crypto prices can rise or fall before your portfolio is at risk. For each venue alone, until it liquidates your position; for the portfolio with Ballast, as long as moving money is enough for the autopilot.",
+    ru: "На сколько может вырасти или упасть цена крипты, прежде чем портфель окажется под угрозой. Для каждой площадки отдельно — пока она не ликвидирует позицию, для портфеля с Crossfeed — пока автопилоту хватает переносов денег.",
+    en: "How far crypto prices can rise or fall before your portfolio is at risk. For each venue alone, until it liquidates your position; for the portfolio with Crossfeed, as long as moving money is enough for the autopilot.",
   },
   "glossary.health.term": { ru: "Здоровье", en: "Health" },
   "glossary.health.definition": {
@@ -69,13 +69,13 @@ export const glossary = {
   },
   "glossary.autopilot.term": { ru: "Автопилот", en: "Autopilot" },
   "glossary.autopilot.definition": {
-    ru: "Правила в программе Ballast, по которым деньги переносятся между площадками, а при необходимости сокращаются позиции. Вывести деньги со счёта автопилот не может.",
-    en: "Rules in the Ballast program that move money between venues and reduce positions when needed. The autopilot can’t move money out of the account.",
+    ru: "Правила в программе Crossfeed, по которым деньги переносятся между площадками, а при необходимости сокращаются позиции. Вывести деньги со счёта автопилот не может.",
+    en: "Rules in the Crossfeed program that move money between venues and reduce positions when needed. The autopilot can’t move money out of the account.",
   },
   "glossary.bot.term": { ru: "Бот", en: "Bot" },
   "glossary.bot.definition": {
-    ru: "Программа, которая следит за счетами и запускает защиту. Запустить её может любой бот, а что делать, решает программа Ballast.",
-    en: "A program that watches accounts and triggers protection. Any bot can trigger it; the Ballast program decides what to do.",
+    ru: "Программа, которая следит за счетами и запускает защиту. Запустить её может любой бот, а что делать, решает программа Crossfeed.",
+    en: "A program that watches accounts and triggers protection. Any bot can trigger it; the Crossfeed program decides what to do.",
   },
   "glossary.marginBand.term": { ru: "Коридор маржи", en: "Margin band" },
   "glossary.marginBand.definition": {
@@ -114,8 +114,8 @@ export const glossary = {
   },
   "glossary.closeEverything.term": { ru: "Закрыть всё", en: "Close everything" },
   "glossary.closeEverything.definition": {
-    ru: "Закрыть позиции на Phoenix, погасить долг в Kamino и вернуть залог и остатки на кошелёк. Работает и без сайта Ballast.",
-    en: "Close Phoenix positions, repay Kamino debt, and return collateral and balances to your wallet. Works without Ballast’s website too.",
+    ru: "Закрыть позиции на Phoenix, погасить долг в Kamino и вернуть залог и остатки на кошелёк. Работает и без сайта Crossfeed.",
+    en: "Close Phoenix positions, repay Kamino debt, and return collateral and balances to your wallet. Works without Crossfeed’s website too.",
   },
   "glossary.strategy.term": { ru: "Стратегия", en: "Strategy" },
   "glossary.strategy.definition": {

@@ -150,8 +150,194 @@ export const operations = {
     ru: "Вывод с Phoenix встанет в очередь: общий бюджет выводов Phoenix сейчас исчерпан. Заявка стоит {fee}, выплата придёт, когда очередь дойдёт до неё.",
     en: "The Phoenix withdrawal will be queued: Phoenix’s shared withdrawal budget is used up right now. The request costs {fee}, and the payout comes when the queue reaches it.",
   },
+  "funds.loading": { ru: "Читаем счёт и кошелёк…", en: "Reading the account and the wallet…" },
+  "funds.deposit.lead": {
+    ru: "С вашего кошелька на счёт и сразу на площадку, одной транзакцией.",
+    en: "From your wallet into the account and straight on to the venue, in one transaction.",
+  },
+  "funds.connect.body": {
+    ru: "Это действие подписывает владелец счёта. Подключите его кошелёк.",
+    en: "The account’s owner signs this. Connect the owner’s wallet.",
+  },
+  "funds.noVenue.body": {
+    ru: "У счёта пока не открыта ни одна площадка, вносить некуда.",
+    en: "The account has no venue open yet, so there is nowhere to add funds.",
+  },
+  "funds.deposit.done.title": { ru: "Средства внесены", en: "Funds added" },
+  "funds.deposit.done.body": {
+    ru: "{amount} теперь здесь: {where}.",
+    en: "{amount} is now here: {where}.",
+  },
+  "loan.title": { ru: "Заём в Kamino", en: "Kamino loan" },
+  "loan.button": { ru: "Заём", en: "Loan" },
+  "loan.move.label": { ru: "Что сделать", en: "What to do" },
+  "loan.move.borrow": { ru: "Занять USDC под залог", en: "Borrow USDC against collateral" },
+  "loan.move.repayFromWallet": { ru: "Погасить с кошелька", en: "Repay from wallet" },
+  "loan.move.repayFromFree": {
+    ru: "Погасить свободными USDC счёта",
+    en: "Repay with the account’s free USDC",
+  },
+  "loan.none.body": {
+    ru: "Занять пока не под что, и долга нет. Сначала внесите залог в Kamino.",
+    en: "There’s nothing to borrow against yet, and no debt. Add Kamino collateral first.",
+  },
+  "loan.debt.note": { ru: "Долг сейчас: {debt}.", en: "Debt now: {debt}." },
+  "loan.borrow.limited": {
+    ru: "Занять можно не больше {max}: иначе Kamino окажется слишком близко к ликвидации.",
+    en: "You can borrow at most {max}; more would leave Kamino too close to liquidation.",
+  },
+  "loan.borrow.button": { ru: "Занять", en: "Borrow" },
+  "loan.repay.button": { ru: "Погасить", en: "Repay" },
+  "loan.borrow.done.title": { ru: "Заём получен", en: "Loan taken" },
+  "loan.borrow.done.body": {
+    ru: "{amount} теперь на счёте как свободные USDC. Внесите их в маржу Phoenix или выведите на кошелёк.",
+    en: "{amount} is now in the account as free USDC. Add it to Phoenix margin or withdraw it to your wallet.",
+  },
+  "loan.repay.done.title": { ru: "Долг погашен", en: "Debt repaid" },
+  "loan.repay.done.body": {
+    ru: "В погашение долга Kamino ушло {amount}.",
+    en: "{amount} went to repay the Kamino debt.",
+  },
+  "funds.from.wallet": { ru: "С кошелька", en: "From wallet" },
+  "funds.from.label": { ru: "Откуда", en: "From" },
+  "funds.from.free": { ru: "Свободные USDC на счёте", en: "Free USDC in the account" },
+  "funds.withdraw.lead": {
+    ru: "С площадки на счёт и сразу на ваш кошелёк, одной транзакцией.",
+    en: "From the venue into the account and straight on to your wallet, in one transaction.",
+  },
+  "funds.withdraw.none.body": {
+    ru: "Выводить пока нечего: на счёте и площадках пусто.",
+    en: "There is nothing to withdraw yet: the account and its venues are empty.",
+  },
+  "funds.withdraw.unclaimed.note": {
+    ru: "Из них {amount} выплатил Phoenix по заявке из очереди.",
+    en: "Of that, {amount} is a payout Phoenix made for a queued request.",
+  },
+  "funds.withdraw.queue.body": {
+    ru: "Phoenix сейчас не выплачивает сразу: его общий бюджет выводов исчерпан. Заявку можно поставить в очередь. Phoenix берёт за неё комиссию, выплата придёт на счёт, когда очередь дойдёт до заявки, и её можно будет вывести отсюда как свободные USDC.",
+    en: "Phoenix isn’t paying out at once right now: its shared withdrawal budget is used up. You can queue the request. Phoenix charges a fee for it, the payout reaches the account when the queue gets to the request, and you can then withdraw it from here as free USDC.",
+  },
+  "funds.withdraw.queue.button": { ru: "Поставить в очередь", en: "Queue the request" },
+  "funds.withdraw.done.title": { ru: "Средства выведены", en: "Funds withdrawn" },
+  "funds.withdraw.done.body": {
+    ru: "{amount} отправлены на ваш кошелёк.",
+    en: "{amount} was sent to your wallet.",
+  },
+  "funds.withdraw.queued.done.title": { ru: "Заявка в очереди", en: "Request queued" },
+  "funds.withdraw.queued.done.body": {
+    ru: "Заявка на {amount} стоит в очереди Phoenix. Когда Phoenix её выплатит, выведите деньги отсюда как свободные USDC.",
+    en: "The request for {amount} is in Phoenix’s queue. When Phoenix pays it, withdraw the money from here as free USDC.",
+  },
   "funds.deposit.button": { ru: "Пополнить", en: "Add funds" },
   "funds.withdraw.button": { ru: "Вывести", en: "Withdraw" },
+
+  "history.title": { ru: "История операций", en: "Activity" },
+  "history.loading": { ru: "Читаем транзакции счёта…", en: "Reading the account’s transactions…" },
+  "history.empty": {
+    ru: "У счёта пока нет операций.",
+    en: "This account has no activity yet.",
+  },
+  "history.fromChain.note": {
+    ru: "История читается прямо из сети Solana: сначала последние транзакции счёта.",
+    en: "Activity is read straight from Solana: the account’s latest transactions first.",
+  },
+  "history.older.button": { ru: "Показать более ранние", en: "Show earlier" },
+  "history.by.owner": { ru: "Владелец", en: "Owner" },
+  "history.by.autopilot": { ru: "Автопилот", en: "Autopilot" },
+  "history.caller": { ru: "Запустил {address}.", en: "Triggered by {address}." },
+  "history.event.created": { ru: "Счёт создан", en: "Account created" },
+  "history.event.settings.applied": {
+    ru: "Настройки автопилота изменены",
+    en: "Autopilot settings changed",
+  },
+  "history.event.settings.scheduled": {
+    ru: "Новые настройки автопилота вступят в силу {time}",
+    en: "New autopilot settings take effect {time}",
+  },
+  "history.event.settings.appliedAfterDelay": {
+    ru: "Отложенные настройки автопилота вступили в силу",
+    en: "Scheduled autopilot settings took effect",
+  },
+  "history.event.venue.kamino": {
+    ru: "Открыта позиция в Kamino",
+    en: "Kamino position opened",
+  },
+  "history.event.venue.phoenix": {
+    ru: "Подключён торговый аккаунт Phoenix",
+    en: "Phoenix trading account connected",
+  },
+  "history.event.depositCollateral": {
+    ru: "Внесён залог в Kamino: {amount}",
+    en: "Collateral added on Kamino: {amount}",
+  },
+  "history.event.withdrawCollateral": {
+    ru: "Залог выведен из Kamino: {amount}",
+    en: "Collateral withdrawn from Kamino: {amount}",
+  },
+  "history.event.borrow": { ru: "Заём в Kamino: {amount}", en: "Borrowed on Kamino: {amount}" },
+  "history.event.repay": {
+    ru: "Погашен долг в Kamino: {amount}",
+    en: "Kamino debt repaid: {amount}",
+  },
+  "history.event.depositMargin": {
+    ru: "Внесена маржа на Phoenix: {amount}",
+    en: "Margin added on Phoenix: {amount}",
+  },
+  "history.event.withdrawMargin": {
+    ru: "Маржа выведена с Phoenix: {amount}",
+    en: "Margin withdrawn from Phoenix: {amount}",
+  },
+  "history.event.withdrawMargin.queued": {
+    ru: "Вывод {amount} с Phoenix встал в очередь",
+    en: "Withdrawal of {amount} from Phoenix was queued",
+  },
+  "history.event.claimMargin": {
+    ru: "Получена выплата из очереди Phoenix: {amount}",
+    en: "Queued Phoenix withdrawal received: {amount}",
+  },
+  "history.event.withdrawTokens": {
+    ru: "Выведено на кошелёк владельца: {amount}",
+    en: "Withdrawn to the owner’s wallet: {amount}",
+  },
+  "history.event.withdrawTokens.other": {
+    ru: "Токены выведены на кошелёк владельца",
+    en: "Tokens withdrawn to the owner’s wallet",
+  },
+  "history.event.closeTokenAccount": {
+    ru: "Закрыт пустой токен-аккаунт, владельцу вернулось {amount}",
+    en: "An empty token account was closed; {amount} went back to the owner",
+  },
+  "history.event.order.placed": {
+    ru: "Ордер на Phoenix: {side} {size}",
+    en: "Phoenix order: {side} {size}",
+  },
+  "history.event.order.reduced": {
+    ru: "Сокращение позиции на Phoenix: {side} {size}",
+    en: "Phoenix position reduced: {side} {size}",
+  },
+  "history.event.order.cancelled": {
+    ru: "Отменены ордера на рынке {market}",
+    en: "Orders cancelled on the {market} market",
+  },
+  "history.side.buy": { ru: "покупка", en: "buy" },
+  "history.side.sell": { ru: "продажа", en: "sell" },
+  "history.event.protected.queued": {
+    ru: "Phoenix поставил вывод в очередь. Долг погасится, когда придёт выплата.",
+    en: "Phoenix queued the withdrawal. The debt is repaid once it pays out.",
+  },
+  "history.event.withdrawalFinished": {
+    ru: "Пришла выплата из очереди Phoenix: {amount}. Погашено долга: {repaid}",
+    en: "The queued Phoenix withdrawal arrived: {amount}. Debt repaid: {repaid}",
+  },
+  "history.event.withdrawalFinished.missed": {
+    ru: "Выплата {amount} из очереди Phoenix не пришла вовремя. Автопилот продолжает работу без неё",
+    en: "The queued Phoenix withdrawal of {amount} didn’t arrive in time. The autopilot goes on without it",
+  },
+  "history.event.withdrawalUnpaid": {
+    ru: "Выплата {amount} из очереди Phoenix задерживается",
+    en: "The queued Phoenix withdrawal of {amount} is late",
+  },
+  "history.event.other": { ru: "Операция со счётом", en: "Account operation" },
 
   "closeAll.title": { ru: "Закрыть всё", en: "Close everything" },
   "closeAll.intro": {

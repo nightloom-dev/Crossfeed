@@ -36,11 +36,11 @@ export const account = {
     en: "Crypto can rise {upRange, select, beyond {more than {up}} within {{up}} other {{up}}} or fall {downRange, select, beyond {more than {down}} within {{down}} other {{down}}} before your portfolio is at risk.",
   },
   "headroom.compare": {
-    ru: "Без Ballast Phoenix ликвидировал бы хедж при росте крипты {phoenixRange, select, beyond {больше чем на {phoenix}} within {на {phoenix}} other {на {phoenix}}}, а Kamino — заём при падении {kaminoRange, select, beyond {больше чем на {kamino}} within {на {kamino}} other {на {kamino}}}.",
-    en: "Without Ballast, Phoenix would liquidate the hedge if crypto rose {phoenixRange, select, beyond {more than {phoenix}} within {{phoenix}} other {{phoenix}}}, and Kamino the loan if it fell {kaminoRange, select, beyond {more than {kamino}} within {{kamino}} other {{kamino}}}.",
+    ru: "Без Crossfeed Phoenix ликвидировал бы хедж при росте крипты {phoenixRange, select, beyond {больше чем на {phoenix}} within {на {phoenix}} other {на {phoenix}}}, а Kamino — заём при падении {kaminoRange, select, beyond {больше чем на {kamino}} within {на {kamino}} other {на {kamino}}}.",
+    en: "Without Crossfeed, Phoenix would liquidate the hedge if crypto rose {phoenixRange, select, beyond {more than {phoenix}} within {{phoenix}} other {{phoenix}}}, and Kamino the loan if it fell {kaminoRange, select, beyond {more than {kamino}} within {{kamino}} other {{kamino}}}.",
   },
-  "headroom.withBallast": { ru: "Портфель с Ballast", en: "Portfolio with Ballast" },
-  "headroom.alone": { ru: "{venue} без Ballast", en: "{venue} alone" },
+  "headroom.withBallast": { ru: "Портфель с Crossfeed", en: "Portfolio with Crossfeed" },
+  "headroom.alone": { ru: "{venue} без Crossfeed", en: "{venue} alone" },
   "headroom.liquidationAt": { ru: "Ликвидация при {move}", en: "Liquidation at {move}" },
   "headroom.atRiskAt": { ru: "Под угрозой при {move}", en: "At risk from {move}" },
   "headroom.afterAction.note": {
@@ -55,12 +55,12 @@ export const account = {
     en: "No positions, nothing to liquidate",
   },
   "headroom.autopilotOff": {
-    ru: "Автопилот выключен, поэтому запас хода такой же, как без Ballast.",
-    en: "The autopilot is off, so your headroom is the same as without Ballast.",
+    ru: "Автопилот выключен, поэтому запас хода такой же, как без Crossfeed.",
+    en: "The autopilot is off, so your headroom is the same as without Crossfeed.",
   },
   "headroom.warnOnly": {
-    ru: "Автопилот только предупреждает, а переносить деньги будете вы. Пока вы не отреагируете, запас хода такой же, как без Ballast.",
-    en: "The autopilot only warns, and you move money yourself. Until you act, your headroom is the same as without Ballast.",
+    ru: "Автопилот только предупреждает, а переносить деньги будете вы. Пока вы не отреагируете, запас хода такой же, как без Crossfeed.",
+    en: "The autopilot only warns, and you move money yourself. Until you act, your headroom is the same as without Crossfeed.",
   },
   "headroom.axis.label": { ru: "Движение цены крипты", en: "Crypto price move" },
   "headroom.axis.now": { ru: "Сейчас", en: "Now" },
@@ -120,20 +120,20 @@ export const account = {
     en: "{mode, select, warnOnly {The autopilot only warns you, and moving money is up to you.} off {The autopilot is off and won’t do anything.} other {The autopilot isn’t protecting the account.}}",
   },
   "headroom.whatIf.aloneLiquidated": {
-    ru: "Без Ballast {venue} уже ликвидировал бы позицию.",
-    en: "Without Ballast, {venue} would already have liquidated your position.",
+    ru: "Без Crossfeed {venue} уже ликвидировал бы позицию.",
+    en: "Without Crossfeed, {venue} would already have liquidated your position.",
   },
   "headroom.whatIf.liquidated": {
-    ru: "Даже с Ballast {venue} уже ликвидировал бы позицию.",
-    en: "Even with Ballast, {venue} would already have liquidated your position.",
+    ru: "Даже с Crossfeed {venue} уже ликвидировал бы позицию.",
+    en: "Even with Crossfeed, {venue} would already have liquidated your position.",
   },
   "headroom.whatIf.venueLiquidated": {
     ru: "{venue} уже ликвидировал бы позицию.",
     en: "{venue} would already have liquidated your position.",
   },
   "headroom.whatIf.beyond": {
-    ru: "Это за пределами запаса хода: портфель под угрозой даже с Ballast.",
-    en: "This is past your headroom: the portfolio is at risk even with Ballast.",
+    ru: "Это за пределами запаса хода: портфель под угрозой даже с Crossfeed.",
+    en: "This is past your headroom: the portfolio is at risk even with Crossfeed.",
   },
   "headroom.whatIf.beyondUnprotected": {
     ru: "Это за пределами запаса хода: портфель под угрозой.",
@@ -161,6 +161,17 @@ export const account = {
   "account.trade.button": { ru: "Торговать", en: "Trade" },
   "account.deposit.button": { ru: "Пополнить", en: "Add funds" },
   "account.withdraw.button": { ru: "Вывести", en: "Withdraw" },
+  "account.loading": { ru: "Читаем счёт и площадки…", en: "Reading the account and the venues…" },
+  "account.notFound.title": { ru: "Счёта Crossfeed здесь нет", en: "No Crossfeed account here" },
+  "account.notFound.body": {
+    ru: "По этому адресу нет счёта Crossfeed. Проверьте адрес или посмотрите, что Crossfeed дал бы кошельку.",
+    en: "There is no Crossfeed account at this address. Check the address, or see what Crossfeed would do for a wallet.",
+  },
+  "account.demo.note": {
+    ru: "Это пример, а не чей-то счёт: стратегия «{strategy}» на {capital} своих денег. Цены условные.",
+    en: "This is an example, not anyone’s account: the {strategy} strategy on {capital} of the owner’s money. The prices are illustrative.",
+  },
+  "account.demo.button": { ru: "Посмотреть пример счёта", en: "See an example account" },
 
   "yield.breakdown.title": { ru: "Из чего складывается доход", en: "Where the yield comes from" },
   "yield.jlp": { ru: "Доход JLP", en: "JLP yield" },
@@ -221,8 +232,8 @@ export const account = {
     en: "{venue} is liquidating a position",
   },
   "banner.liquidation.body": {
-    ru: "Это процесс площадки, Ballast не может его остановить. Посмотрите, что осталось на счёте.",
-    en: "This is the venue’s process, and Ballast can’t stop it. Check what remains in your account.",
+    ru: "Это процесс площадки, Crossfeed не может его остановить. Посмотрите, что осталось на счёте.",
+    en: "This is the venue’s process, and Crossfeed can’t stop it. Check what remains in your account.",
   },
   "banner.noRemedy.title": {
     ru: "Автопилоту нужна ваша помощь",

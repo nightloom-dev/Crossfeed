@@ -12,8 +12,8 @@ export const channels = {
     en: "The signature proves you own the account. It spends no money and gives no access to the account.",
   },
   "notify.subscribe.message": {
-    ru: "Ballast: подписка на уведомления о счёте {account}. Эта подпись не тратит деньги и не даёт доступа к счёту. Код: {nonce}",
-    en: "Ballast: subscribe to notifications about account {account}. This signature spends no money and gives no access to the account. Code: {nonce}",
+    ru: "Crossfeed: подписка на уведомления о счёте {account}. Эта подпись не тратит деньги и не даёт доступа к счёту. Код: {nonce}",
+    en: "Crossfeed: subscribe to notifications about account {account}. This signature spends no money and gives no access to the account. Code: {nonce}",
   },
   "notify.events.title": { ru: "О чём сообщать", en: "What to notify about" },
   "notify.event.autopilotAction": {
@@ -34,8 +34,8 @@ export const channels = {
   },
   "notify.test.button": { ru: "Отправить тестовое", en: "Send a test" },
   "notify.test.message": {
-    ru: "Тестовое уведомление Ballast. Канал работает.",
-    en: "Ballast test notification. This channel works.",
+    ru: "Тестовое уведомление Crossfeed. Канал работает.",
+    en: "Crossfeed test notification. This channel works.",
   },
 
   "status.title": { ru: "Состояние системы", en: "System status" },
@@ -50,7 +50,7 @@ export const channels = {
     ru: "Проверка совместимости не прошла {ago}. Автопилот не действует на {venue}.",
     en: "The compatibility check failed {ago}. The autopilot isn’t acting on {venue}.",
   },
-  "status.bot.label": { ru: "Бот Ballast", en: "Ballast’s bot" },
+  "status.bot.label": { ru: "Бот Crossfeed", en: "Crossfeed’s bot" },
   "status.bot.down": {
     ru: "Не отвечает с {time}. Запустить защиту может любой бот.",
     en: "Not responding since {time}. Any bot can trigger protection.",
@@ -75,12 +75,12 @@ export const channels = {
   },
 
   "disclosure.notGuaranteed": {
-    ru: "Ballast снижает риск ликвидации, но не убирает его. Резкое движение цены или сбой площадки или сети могут опередить автопилот.",
-    en: "Ballast lowers the risk of liquidation but doesn’t remove it. A sharp price move or a venue or network failure can outrun the autopilot.",
+    ru: "Crossfeed снижает риск ликвидации, но не убирает его. Резкое движение цены или сбой площадки или сети могут опередить автопилот.",
+    en: "Crossfeed lowers the risk of liquidation but doesn’t remove it. A sharp price move or a venue or network failure can outrun the autopilot.",
   },
   "disclosure.venueRisk": {
-    ru: "Риск Kamino, Phoenix и Jupiter остаётся вашим. Ballast не добавляет общего хранилища, но и не страхует от взлома площадок.",
-    en: "Kamino, Phoenix and Jupiter risk stays with you. Ballast adds no shared vault, but it doesn’t insure you against a venue being hacked.",
+    ru: "Риск Kamino, Phoenix и Jupiter остаётся вашим. Crossfeed не добавляет общего хранилища, но и не страхует от взлома площадок.",
+    en: "Kamino, Phoenix and Jupiter risk stays with you. Crossfeed adds no shared vault, but it doesn’t insure you against a venue being hacked.",
   },
   "disclosure.estimates": {
     ru: "Запас хода и доход — оценки по текущим данным. Решения автопилота принимает программа по фактическому состоянию площадок.",
@@ -91,8 +91,8 @@ export const channels = {
     en: "A sharp move between two checks can outrun the autopilot.",
   },
   "disclosure.hedgeDrift": {
-    ru: "Состав JLP меняется, и хедж со временем расходится с ним. Ballast предложит пересобрать хедж, но сам его не увеличит.",
-    en: "JLP’s mix changes, so the hedge drifts over time. Ballast will offer to rebalance it but never grows it on its own.",
+    ru: "Состав JLP меняется, и хедж со временем расходится с ним. Crossfeed предложит пересобрать хедж, но сам его не увеличит.",
+    en: "JLP’s mix changes, so the hedge drifts over time. Crossfeed will offer to rebalance it but never grows it on its own.",
   },
   "disclosure.upgrades": {
     ru: "Обновления программы вступают в силу с задержкой, чтобы вы успели выйти.",

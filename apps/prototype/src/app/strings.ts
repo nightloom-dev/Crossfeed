@@ -7,7 +7,7 @@ import type { Locale } from "@ballast/copy";
 
 export const PROTOTYPE_STRINGS = {
   "bar.label": { ru: "Панель прототипа", en: "Prototype controls" },
-  "bar.title": { ru: "Прототип Ballast", en: "Ballast prototype" },
+  "bar.title": { ru: "Прототип Crossfeed", en: "Crossfeed prototype" },
   "bar.note": {
     ru: "Цифры посчитаны настоящим правилом автопилота на модели стратегии. Транзакции никуда не отправляются.",
     en: "The numbers come from the autopilot’s real rule on a model of the strategy. No transaction is sent anywhere.",
@@ -45,7 +45,7 @@ export const PROTOTYPE_STRINGS = {
     ru: "Прототип не отправляет транзакции, поэтому в explorer её нет.",
     en: "The prototype sends no transactions, so there’s nothing to see in an explorer.",
   },
-  "title.suffix": { ru: "Ballast, прототип", en: "Ballast prototype" },
+  "title.suffix": { ru: "Crossfeed, прототип", en: "Crossfeed prototype" },
   "account.name": { ru: "Счёт", en: "Account" },
 } as const satisfies Record<string, Readonly<Record<Locale, string>>>;
 

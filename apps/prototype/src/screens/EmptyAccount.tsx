@@ -2,9 +2,9 @@
  * An account without a strategy: a wallet that has not opened one, or an account after
  * "close everything". Every account screen says so the same way, with the two ways on.
  */
+
+import { ButtonLink, Card } from "@ballast/ui";
 import { useI18n } from "../app/context.js";
-import { ButtonLink } from "../components/Button.js";
-import { Card } from "../components/Card.js";
 import { useHref } from "../shell/nav.js";
 
 export function EmptyAccount() {

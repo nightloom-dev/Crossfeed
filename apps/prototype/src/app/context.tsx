@@ -3,6 +3,7 @@
  * language, which scenario, what the participant has done (the session), and the clock.
  */
 import { type Locale, negotiateLocale } from "@ballast/copy";
+import { I18nContext as SharedI18n } from "@ballast/ui";
 import {
   createContext,
   type ReactNode,
@@ -136,7 +137,9 @@ export function PrototypeProvider({ children }: { readonly children: ReactNode }
 
   return (
     <PrototypeContext.Provider value={value}>
-      <I18nContext.Provider value={i18n}>{children}</I18nContext.Provider>
+      <SharedI18n.Provider value={i18n}>
+        <I18nContext.Provider value={i18n}>{children}</I18nContext.Provider>
+      </SharedI18n.Provider>
     </PrototypeContext.Provider>
   );
 }

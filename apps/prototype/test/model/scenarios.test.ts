@@ -1,8 +1,8 @@
 import { loadBallastMath } from "@ballast/math";
+import { DEFAULT_SETTINGS, OPENING } from "@ballast/sdk/risk";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { PrototypeData, Scenario, ScenarioId, State } from "../../src/model/data.js";
 import { generate } from "../../src/model/generate.js";
-import { DEFAULT_SETTINGS, OPENING } from "../../src/model/market.js";
 import { DAY, HOUR, SCENARIOS } from "../../src/model/scenarios.js";
 
 let data: PrototypeData;

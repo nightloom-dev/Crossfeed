@@ -24,7 +24,9 @@
   },
   "dependencies": {
     "@ballast/copy": "workspace:*",
+    "@ballast/sdk": "workspace:*",
     "@ballast/tokens": "workspace:*",
+    "@ballast/ui": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   }

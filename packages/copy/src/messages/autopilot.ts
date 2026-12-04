@@ -29,8 +29,8 @@ export const autopilot = {
   "autopilot.noActions": { ru: "Пока ничего не делал", en: "No actions yet" },
   "autopilot.manage.button": { ru: "Режим и настройки", en: "Mode and settings" },
   "autopilot.botDown.body": {
-    ru: "Бот Ballast сейчас не отвечает. Запустить защиту может любой бот, но если других нет, автопилот не сработает, пока наш бот не вернётся.",
-    en: "Ballast’s bot isn’t responding. Any bot can trigger protection, but if none does, the autopilot won’t act until ours is back.",
+    ru: "Бот Crossfeed сейчас не отвечает. Запустить защиту может любой бот, но если других нет, автопилот не сработает, пока наш бот не вернётся.",
+    en: "Crossfeed’s bot isn’t responding. Any bot can trigger protection, but if none does, the autopilot won’t act until ours is back.",
   },
 
   "autopilot.settings.title": { ru: "Настройки", en: "Settings" },
@@ -158,7 +158,10 @@ export const autopilot = {
   "autopilot.history.why.label": { ru: "Почему", en: "Why" },
   "autopilot.history.result.label": { ru: "Результат", en: "Result" },
   "autopilot.history.cost.label": { ru: "Стоимость", en: "Cost" },
-  "autopilot.history.by.ballast": { ru: "Запустил бот Ballast", en: "Triggered by Ballast’s bot" },
+  "autopilot.history.by.ballast": {
+    ru: "Запустил бот Crossfeed",
+    en: "Triggered by Crossfeed’s bot",
+  },
   "autopilot.history.by.other": {
     ru: "Запустил сторонний бот",
     en: "Triggered by a third-party bot",

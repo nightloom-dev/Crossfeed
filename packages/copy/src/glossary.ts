@@ -51,7 +51,7 @@ export const TERMS: Readonly<Record<TermId, TermRules>> = {
   },
   health: {
     avoid: { ru: ["health factor", "хелс*", "фактор здоровья"], en: ["health factor"] },
-    note: "У Ballast нет одного «health factor»: здоровье — это уровень из четырёх, его выводит правило решений.",
+    note: "У Crossfeed нет одного «health factor»: здоровье — это уровень из четырёх, его выводит правило решений.",
   },
   debtLoad: {
     code: "LendingHealth: debt ÷ liquidation_debt",

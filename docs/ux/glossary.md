@@ -46,9 +46,9 @@
 
 ### Счёт · Account
 
-Ваш счёт в Ballast. Им управляет программа Ballast, а выводить деньги можно только на кошелёк владельца. Внутри — позиция в Kamino и торговый аккаунт на Phoenix.
+Ваш счёт в Crossfeed. Им управляет программа Crossfeed, а выводить деньги можно только на кошелёк владельца. Внутри — позиция в Kamino и торговый аккаунт на Phoenix.
 
-*Your Ballast account. The Ballast program runs it, and money can only be withdrawn to the owner’s wallet. It holds a Kamino position and a Phoenix trading account.*
+*Your Crossfeed account. The Crossfeed program runs it, and money can only be withdrawn to the owner’s wallet. It holds a Kamino position and a Phoenix trading account.*
 
 - **В коде:** `BallastAccount`
 - **Не говорим:** PDA, obligation…, облигаци… · *PDA, obligation…*
@@ -89,9 +89,9 @@
 
 ### Запас хода · Headroom
 
-На сколько может вырасти или упасть цена крипты, прежде чем портфель окажется под угрозой. Для каждой площадки отдельно — пока она не ликвидирует позицию, для портфеля с Ballast — пока автопилоту хватает переносов денег.
+На сколько может вырасти или упасть цена крипты, прежде чем портфель окажется под угрозой. Для каждой площадки отдельно — пока она не ликвидирует позицию, для портфеля с Crossfeed — пока автопилоту хватает переносов денег.
 
-*How far crypto prices can rise or fall before your portfolio is at risk. For each venue alone, until it liquidates your position; for the portfolio with Ballast, as long as moving money is enough for the autopilot.*
+*How far crypto prices can rise or fall before your portfolio is at risk. For each venue alone, until it liquidates your position; for the portfolio with Crossfeed, as long as moving money is enough for the autopilot.*
 
 - **В коде:** `headroom`
 - **Не говорим:** буфер…, безопасн… зон…, запас прочности · *runway, buffer…, safety zone…, cushion…*
@@ -106,7 +106,7 @@
 *How far a venue or the portfolio is from danger: Healthy, Watch, At risk or Liquidating.*
 
 - **Не говорим:** health factor, хелс…, фактор здоровья · *health factor*
-- **Почему:** У Ballast нет одного «health factor»: здоровье — это уровень из четырёх, его выводит правило решений.
+- **Почему:** У Crossfeed нет одного «health factor»: здоровье — это уровень из четырёх, его выводит правило решений.
 
 <a id="debtLoad"></a>
 
@@ -174,9 +174,9 @@
 
 ### Автопилот · Autopilot
 
-Правила в программе Ballast, по которым деньги переносятся между площадками, а при необходимости сокращаются позиции. Вывести деньги со счёта автопилот не может.
+Правила в программе Crossfeed, по которым деньги переносятся между площадками, а при необходимости сокращаются позиции. Вывести деньги со счёта автопилот не может.
 
-*Rules in the Ballast program that move money between venues and reduce positions when needed. The autopilot can’t move money out of the account.*
+*Rules in the Crossfeed program that move money between venues and reduce positions when needed. The autopilot can’t move money out of the account.*
 
 - **В коде:** `decide(), protect_*, return_excess, deleverage`
 - **Не говорим:** робот…, ИИ · *robot…, AI*
@@ -186,9 +186,9 @@
 
 ### Бот · Bot
 
-Программа, которая следит за счетами и запускает защиту. Запустить её может любой бот, а что делать, решает программа Ballast.
+Программа, которая следит за счетами и запускает защиту. Запустить её может любой бот, а что делать, решает программа Crossfeed.
 
-*A program that watches accounts and triggers protection. Any bot can trigger it; the Ballast program decides what to do.*
+*A program that watches accounts and triggers protection. Any bot can trigger it; the Crossfeed program decides what to do.*
 
 - **В коде:** `keeper`
 - **Не говорим:** кипер…, keeper… · *keeper…*
@@ -270,9 +270,9 @@
 
 ### Закрыть всё · Close everything
 
-Закрыть позиции на Phoenix, погасить долг в Kamino и вернуть залог и остатки на кошелёк. Работает и без сайта Ballast.
+Закрыть позиции на Phoenix, погасить долг в Kamino и вернуть залог и остатки на кошелёк. Работает и без сайта Crossfeed.
 
-*Close Phoenix positions, repay Kamino debt, and return collateral and balances to your wallet. Works without Ballast’s website too.*
+*Close Phoenix positions, repay Kamino debt, and return collateral and balances to your wallet. Works without Crossfeed’s website too.*
 
 - **В коде:** `close_*`
 - **Не говорим:** закрыть все · *close all*

@@ -1,7 +1,7 @@
 # Single entry point for every check. CI runs exactly these targets.
 # `make check` must pass on a clean machine before any merge.
 
-.PHONY: help check rust-check ts-check ux-check fmt install test stress coverage wasm vectors copy tokens prototype-data prototype-html fork fork-snapshot fork-test backtest backtest-data
+.PHONY: help check rust-check ts-check ux-check fmt install test stress coverage wasm vectors copy tokens prototype-data prototype-html fork fork-snapshot fork-test backtest backtest-data replay-data
 
 # The decision rule as WebAssembly for the TypeScript clients (ADR 0002).
 WASM_TARGET := wasm32-unknown-unknown
@@ -37,6 +37,7 @@ wasm: ## Build the decision rule as WebAssembly and embed it in @ballast/math
 vectors: ## Rewrite the golden vectors and the program's references after an intended change; review the diff
 	BALLAST_UPDATE_VECTORS=1 cargo test --package ballast-math --locked --test vectors
 	BALLAST_UPDATE_VECTORS=1 cargo test --package ballast-program --locked --test golden
+	BALLAST_UPDATE_SDK=1 pnpm --filter @ballast/sdk run test
 
 copy: ## Rewrite the files generated from the messages (argument types, glossary page); review the diff
 	BALLAST_UPDATE_COPY=1 pnpm --filter @ballast/copy run test
@@ -83,6 +84,12 @@ backtest-data: ## Fetch the minute prices the backtest replays into crates/balla
 
 backtest: ## Replay the decision rule on the fetched prices; rewrites docs/research/backtest-results.md
 	cargo run --package ballast-backtest --release --locked -- --out docs/research/backtest-results.md
+
+# The two days the wallet check replays (docs/ux/flows.md, 2): 5 and 6 February 2026, as
+# levels of their opening price, from the fetched minute prices. Committed, unlike the
+# backtest's data: the check must not depend on an external API.
+replay-data: ## Rewrite packages/sdk/src/risk/feb2026.generated.ts from the fetched minute prices
+	python3 -I packages/sdk/scripts/replay_prices.py
 
 test: wasm ## Tests only
 	cargo test --workspace --locked

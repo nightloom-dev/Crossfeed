@@ -1,5 +1,5 @@
 import "@ballast/tokens/tokens.css";
-import "./styles/app.css";
+import "@ballast/ui/app.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.js";

@@ -4,13 +4,11 @@
  * their cause is gone; the others can be hidden. A banner that appears while the page is
  * open is announced, at once for priorities 1–2; those present at load read as text.
  */
+
+import { type BannerView, Button, ButtonLink, bannersFor, Icon, useAnnounce } from "@ballast/ui";
 import { type ReactNode, useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { lastUpdate, useCurrent } from "../app/account.js";
 import { useI18n, useNow, usePrototype } from "../app/context.js";
-import { useAnnounce } from "../components/Announcer.js";
-import { Button, ButtonLink } from "../components/Button.js";
-import { Icon } from "../components/Icon.js";
-import { type BannerView, bannersFor } from "../view/account.js";
 import { useHref } from "./nav.js";
 
 type BannerId = BannerView["id"];

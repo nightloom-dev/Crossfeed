@@ -4,17 +4,14 @@
  * the owner and what to do. Doing it opens a dialog with "before → after" and the signature;
  * what became of it then stays in the same place.
  */
+
+import { Button, Dialog, Icon, Preview, SignActions, suggestionChange } from "@ballast/ui";
 import { useId, useRef, useState } from "react";
 import { useI18n, usePrototype } from "../../app/context.js";
 import { type Transaction, useTransaction } from "../../app/wallet.js";
-import { Button } from "../../components/Button.js";
-import { Dialog, SignActions } from "../../components/Dialog.js";
-import { Icon } from "../../components/Icon.js";
-import { Preview } from "../../components/Preview.js";
 import { ExplorerLink, TxStatus } from "../../components/Transaction.js";
 import type { State, Suggestion } from "../../model/data.js";
 import { suggestionLine, whyLine } from "../../view/autopilot.js";
-import { suggestionChange } from "../../view/preview.js";
 
 export function SuggestionCard({
   state,

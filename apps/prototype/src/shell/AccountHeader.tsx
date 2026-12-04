@@ -4,13 +4,17 @@
  * the data is, and "Close everything" (principle 6). The headroom line is read as the
  * summary sentence, so that the slash is not read as "slash".
  */
+
+import {
+  Address,
+  AutopilotActing,
+  ButtonLink,
+  Freshness,
+  HealthBadge,
+  headroomWords,
+} from "@ballast/ui";
 import { lastUpdate, useCurrent } from "../app/account.js";
 import { useI18n, useNow, usePrototype } from "../app/context.js";
-import { Address } from "../components/Address.js";
-import { ButtonLink } from "../components/Button.js";
-import { Freshness } from "../components/Freshness.js";
-import { AutopilotActing, HealthBadge } from "../components/Status.js";
-import { headroomWords } from "../view/headroom.js";
 import { useHref } from "./nav.js";
 
 export function AccountHeader() {

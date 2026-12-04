@@ -1,8 +1,8 @@
+import { moveValueText, parseMove, whatIfAnswer, whatIfAt } from "@ballast/ui";
 import { describe, expect, it } from "vitest";
 import { createI18n } from "../../src/app/i18n.js";
 import { DATA } from "../../src/data/scenarios.generated.js";
 import type { WhatIf } from "../../src/model/data.js";
-import { moveValueText, parseMove, whatIfAnswer, whatIfAt } from "../../src/view/whatIf.js";
 
 const ru = createI18n("ru");
 const en = createI18n("en");
@@ -50,7 +50,7 @@ describe("what if: the answer", () => {
       "Borrows on Kamino and adds to Phoenix 5 times, $8,485 in all",
     ]);
     expect(answer.venues).toEqual([
-      "Without Ballast, Phoenix would already have liquidated your position.",
+      "Without Crossfeed, Phoenix would already have liquidated your position.",
     ]);
     expect(answer.beyond).toBeNull();
   });
@@ -59,7 +59,7 @@ describe("what if: the answer", () => {
     const answer = whatIfAnswer(whatIfAt(points("calm", "protect"), 6_100), "protect", ru);
     expect(answer.actions.items).toHaveLength(2);
     expect(answer.beyond).toBe(
-      "Это за пределами запаса хода: портфель под угрозой даже с Ballast.",
+      "Это за пределами запаса хода: портфель под угрозой даже с Crossfeed.",
     );
   });
 
