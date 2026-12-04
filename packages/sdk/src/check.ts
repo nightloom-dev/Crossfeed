@@ -1,0 +1,350 @@
+/**
+ * «Проверь кошелёк» (`docs/ux/flows.md`, 2): what a wallet holds on Kamino's JLP market
+ * and on Phoenix, where each venue liquidates it, and what Ballast's strategy would do
+ * with the same capital. Read-only: nothing here needs the Ballast program.
+ */
+import type { Settings } from "@ballast/math";
+import type { Address, GetMultipleAccountsApi, GetProgramAccountsApi, Rpc } from "@solana/kit";
+import { getBase64Encoder } from "@solana/kit";
+import { FEB_2026_LEVELS } from "./risk/feb2026.generated.js";
+import {
+  type Account,
+  type Asset,
+  aloneHeadroom,
+  BPS,
+  DEFAULT_SETTINGS,
+  JLP_WEIGHTS,
+  type Jlp,
+  jlpBasket,
+  jlpPrice,
+  max,
+  OPENING,
+  open,
+  type PerAsset,
+  type Position,
+  type Prices,
+  perAsset,
+  portfolio,
+  type RiskMap,
+  type Rule,
+  replay,
+  riskMap,
+  tokenValue,
+} from "./risk/index.js";
+import {
+  decodeKaminoReserve,
+  findKaminoObligations,
+  JLP_MARKET_ADDRESS,
+  JLP_RESERVE_ADDRESS,
+  type KaminoObligation,
+  type KaminoReserve,
+  kaminoOwed,
+  kaminoRedeemable,
+  kaminoValue,
+  sfToMicroUsd,
+} from "./venues/kamino.js";
+import {
+  fetchPhoenixMarkets,
+  fetchPhoenixTrader,
+  type PhoenixApi,
+  type PhoenixMarketInfo,
+  type PhoenixTrader,
+} from "./venues/phoenix.js";
+
+/** Phoenix's symbols for the assets JLP holds. */
+const SYMBOLS: PerAsset<string> = { sol: "SOL", eth: "ETH", btc: "BTC" };
+
+/** One Kamino obligation in the JLP market, valued now. */
+export interface KaminoHolding {
+  readonly address: Address;
+  /** JLP deposited, in billionths, if every deposit is JLP; `null` otherwise. */
+  readonly jlp: bigint | null;
+  /** Collateral at today's prices, in micro-dollars. */
+  readonly collateralValue: bigint;
+  /** Owed now, in micro-dollars. */
+  readonly debt: bigint;
+}
+
+/** What a wallet holds, with the prices to value it. */
+export interface WalletPositions {
+  readonly wallet: Address;
+  readonly kamino: readonly KaminoHolding[];
+  readonly phoenix: PhoenixTrader;
+  readonly markets: ReadonlyMap<string, PhoenixMarketInfo>;
+  readonly prices: Prices;
+  readonly jlp: Jlp;
+}
+
+/** Reads `wallet`'s obligations in the JLP market and its Phoenix account. */
+export async function readWallet(
+  rpc: Rpc<GetProgramAccountsApi & GetMultipleAccountsApi>,
+  wallet: Address,
+  phoenixApi: PhoenixApi = {},
+): Promise<WalletPositions> {
+  const [obligations, phoenix, markets] = await Promise.all([
+    findKaminoObligations(rpc, wallet, JLP_MARKET_ADDRESS),
+    fetchPhoenixTrader(wallet, phoenixApi),
+    fetchPhoenixMarkets(phoenixApi),
+  ]);
+  const reserves = await fetchReserves(rpc, [
+    JLP_RESERVE_ADDRESS,
+    ...obligations.flatMap(({ obligation }) => [
+      ...obligation.deposits.map((d) => d.reserve),
+      ...obligation.borrows.map((b) => b.reserve),
+    ]),
+  ]);
+  const prices = perAsset((asset) => {
+    const market = markets.get(SYMBOLS[asset]);
+    if (market === undefined) {
+      throw new Error(`Phoenix has no ${SYMBOLS[asset]} mark price`);
+    }
+    return market.markPrice;
+  });
+  const jlpReserve = reserves.get(JLP_RESERVE_ADDRESS) as KaminoReserve;
+  return {
+    wallet,
+    kamino: obligations
+      .map(({ address, obligation }) => holding(address, obligation, reserves))
+      .filter((h) => h.collateralValue > 0n || h.debt > 0n),
+    phoenix,
+    markets,
+    prices,
+    jlp: jlpBasket(prices, sfToMicroUsd(jlpReserve.marketPriceSf, "down"), JLP_WEIGHTS),
+  };
+}
+
+async function fetchReserves(
+  rpc: Rpc<GetMultipleAccountsApi>,
+  addresses: readonly Address[],
+): Promise<ReadonlyMap<Address, KaminoReserve>> {
+  const unique = [...new Set(addresses)];
+  const { value } = await rpc.getMultipleAccounts(unique, { encoding: "base64" }).send();
+  const base64 = getBase64Encoder();
+  return new Map(
+    unique.map((address, i) => {
+      const account = value[i];
+      if (account === null || account === undefined) {
+        throw new Error(`reserve ${address} not found`);
+      }
+      return [address, decodeKaminoReserve(base64.encode(account.data[0]) as Uint8Array)];
+    }),
+  );
+}
+
+function holding(
+  address: Address,
+  obligation: KaminoObligation,
+  reserves: ReadonlyMap<Address, KaminoReserve>,
+): KaminoHolding {
+  let jlp: bigint | null = 0n;
+  let collateralValue = 0n;
+  for (const deposit of obligation.deposits) {
+    const reserve = reserves.get(deposit.reserve) as KaminoReserve;
+    const amount = kaminoRedeemable(reserve, deposit.amount);
+    collateralValue += kaminoValue(reserve, amount, "down");
+    jlp =
+      jlp !== null && deposit.reserve === JLP_RESERVE_ADDRESS
+        ? jlp + amount * 10n ** BigInt(9 - reserve.mintDecimals)
+        : null;
+  }
+  let debt = 0n;
+  for (const borrow of obligation.borrows) {
+    const reserve = reserves.get(borrow.reserve) as KaminoReserve;
+    debt += kaminoValue(reserve, kaminoOwed(borrow, reserve), "up");
+  }
+  return { address, jlp, collateralValue, debt };
+}
+
+/**
+ * Ballast's strategy opened with the wallet's capital: JLP as Kamino collateral, its SOL,
+ * ETH and BTC shorted on Phoenix, the autopilot on with default settings.
+ */
+export interface BallastEstimate {
+  /** The wallet's own money in its JLP obligations: collateral less debt, in micro-dollars. */
+  readonly capital: bigint;
+  /** The JLP the wallet holds as collateral, in micro-dollars. */
+  readonly walletJlp: bigint;
+  /**
+   * The JLP the strategy holds, in micro-dollars: as much as the wallet's if the autopilot's
+   * default settings carry that loan, otherwise the most they carry (`reduced`).
+   */
+  readonly jlp: bigint;
+  /** The strategy holds less JLP than the wallet: the wallet's loan is beyond the default settings. */
+  readonly reduced: boolean;
+  /** The strategy's headroom, and what the autopilot does at each move of crypto. */
+  readonly risk: RiskMap;
+}
+
+/** What 5 and 6 February 2026 would do to the wallet's leveraged JLP as it is today. */
+export interface CrashReplay {
+  /** Kamino would liquidate the wallet's JLP obligations, taken together. */
+  readonly alone: boolean;
+  /** A venue would liquidate {@link BallastEstimate}'s strategy. */
+  readonly withBallast: boolean;
+}
+
+/** The check's result. Moves are in signed basis points, `null` where nothing happens. */
+export interface WalletCheck {
+  readonly positions: WalletPositions;
+  /** Where Kamino liquidates each obligation, in `positions.kamino`'s order; `null` for one with collateral other than JLP, which the model doesn't price. */
+  readonly kaminoAlone: readonly (number | null)[];
+  /**
+   * Where Phoenix liquidates the cross-margin account if crypto moves together; `null` if
+   * nowhere, or if it holds markets the model doesn't cover (`unsupported`): then each
+   * position's own liquidation price is in `positions.phoenix`.
+   */
+  readonly phoenixAlone: number | null;
+  /** Phoenix markets the model doesn't cover, and isolated subaccounts' as `SYMBOL#n`. */
+  readonly unsupported: readonly string[];
+  /**
+   * The estimate with Ballast, and the replay of the crash; `null` without a loan against
+   * JLP in Kamino's JLP market: then there is nothing for the strategy to protect.
+   */
+  readonly withBallast: (BallastEstimate & { readonly replay: CrashReplay }) | null;
+}
+
+/** What the model takes of an address's positions. */
+export interface ModelPositions {
+  /** The obligations whose collateral is JLP alone, as one; `null` without any. */
+  readonly lending: KaminoHolding | null;
+  /** Phoenix's cross-margin subaccount: its collateral and its positions on JLP's assets. */
+  readonly trading: Pick<Account, "margin" | "positions">;
+  /** Positions the model doesn't cover: other markets, isolated subaccounts. */
+  readonly unsupported: readonly string[];
+}
+
+export function modelPositions(positions: WalletPositions): ModelPositions {
+  const unsupported: string[] = [];
+  const sizes: Record<Asset, Position> = perAsset<Position>(() => ({ size: 0n, entry: 0n }));
+  let margin = 0n;
+  for (const sub of positions.phoenix.subaccounts) {
+    for (const position of sub.positions) {
+      const asset = (Object.keys(SYMBOLS) as Asset[]).find((a) => SYMBOLS[a] === position.symbol);
+      const market = positions.markets.get(position.symbol);
+      if (sub.index !== 0 || asset === undefined || market === undefined) {
+        unsupported.push(sub.index === 0 ? position.symbol : `${position.symbol}#${sub.index}`);
+        continue;
+      }
+      sizes[asset] = {
+        size: position.baseLots * 10n ** BigInt(9 - market.baseLotsDecimals),
+        entry: position.entryPrice,
+      };
+    }
+    if (sub.index === 0) {
+      margin = sub.collateral;
+    }
+  }
+  const jlpOnly = positions.kamino.filter((h) => h.jlp !== null);
+  return {
+    lending:
+      jlpOnly.length === 0
+        ? null
+        : {
+            address: jlpOnly[0]?.address as Address,
+            jlp: jlpOnly.reduce((sum, h) => sum + (h.jlp ?? 0n), 0n),
+            collateralValue: jlpOnly.reduce((sum, h) => sum + h.collateralValue, 0n),
+            debt: jlpOnly.reduce((sum, h) => sum + h.debt, 0n),
+          },
+    trading: { margin, positions: sizes },
+    unsupported,
+  };
+}
+
+/** Runs the check on what {@link readWallet} read. `rule` is `loadBallastMath()`'s result. */
+export function checkWallet(positions: WalletPositions, rule: Rule): WalletCheck {
+  const { jlp, prices } = positions;
+  const none = perAsset<Position>(() => ({ size: 0n, entry: 0n }));
+  const empty: Account = { jlp: 0n, debt: 0n, margin: 0n, positions: none, idle: 0n };
+  const { lending: merged, trading, unsupported } = modelPositions(positions);
+
+  return {
+    positions,
+    kaminoAlone: positions.kamino.map((h) =>
+      h.jlp === null
+        ? null
+        : aloneHeadroom({ ...empty, jlp: h.jlp, debt: h.debt }, jlp, prices).kamino,
+    ),
+    phoenixAlone:
+      unsupported.length === 0
+        ? aloneHeadroom({ ...empty, ...trading }, jlp, prices).phoenix
+        : null,
+    unsupported,
+    withBallast: merged === null || merged.debt === 0n ? null : estimate(merged, jlp, prices, rule),
+  };
+}
+
+/** How far the strategy's leverage steps down while the default settings don't carry it: 0.05×. */
+const LEVERAGE_STEP = 500n;
+
+function estimate(
+  kamino: KaminoHolding,
+  jlp: Jlp,
+  prices: Prices,
+  rule: Rule,
+): WalletCheck["withBallast"] {
+  const walletJlp = kamino.collateralValue;
+  const capital = walletJlp - kamino.debt;
+  if (capital <= 0n) {
+    return null;
+  }
+  const settings = { ...DEFAULT_SETTINGS, returnThreshold: (capital * 50n) / 10_000n };
+  /** The strategy at `leverage`, if Kamino lends that much and the autopilot would leave it alone. */
+  const opened = (leverage: bigint): Account | null => {
+    try {
+      const account = open({ ...OPENING, capital, jlpLeverage: leverage }, jlp, prices);
+      const action = rule.decide(portfolio(account, jlp, prices), settings);
+      return action.kind === "none" ? account : null;
+    } catch (error) {
+      if (error instanceof RangeError) {
+        return null;
+      }
+      throw error;
+    }
+  };
+  const wallet = max((walletJlp * BPS) / capital, BPS);
+  let leverage = wallet;
+  let account = opened(leverage);
+  // ponytail: a linear walk down, at most a hundred or so steps of a cheap check.
+  while (account === null && leverage > BPS) {
+    leverage = max(leverage - 1n - ((leverage - 1n) % LEVERAGE_STEP), BPS);
+    account = opened(leverage);
+  }
+  if (account === null) {
+    return null;
+  }
+  const alone: Account = {
+    jlp: kamino.jlp ?? 0n,
+    debt: kamino.debt,
+    margin: 0n,
+    positions: perAsset<Position>(() => ({ size: 0n, entry: 0n })),
+    idle: 0n,
+  };
+  return {
+    capital,
+    walletJlp,
+    jlp: leverage < wallet ? tokenValue(account.jlp, jlpPrice(jlp, prices), "down") : walletJlp,
+    reduced: leverage < wallet,
+    risk: riskMap(account, jlp, prices, rule, settings),
+    replay: {
+      alone: liquidated(alone, jlp, prices, rule, { ...settings, mode: "off" }),
+      withBallast: liquidated(account, jlp, prices, rule, settings),
+    },
+  };
+}
+
+const CRASH_MINUTES = FEB_2026_LEVELS.sol.length - 1;
+
+/** Whether a venue liquidates `account` if crypto moves from `prices` as on 5 and 6 February 2026. */
+function liquidated(
+  account: Account,
+  jlp: Jlp,
+  prices: Prices,
+  rule: Rule,
+  settings: Settings,
+): boolean {
+  const at = (minute: number): Prices =>
+    perAsset((asset) => (prices[asset] * BigInt(FEB_2026_LEVELS[asset][minute] ?? 0)) / 1_000_000n);
+  return replay(account, jlp, at, CRASH_MINUTES, rule, settings).events.some(
+    ({ event }) => event.kind === "kaminoLiquidation" || event.kind === "phoenixLiquidation",
+  );
+}
