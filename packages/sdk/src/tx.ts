@@ -1,0 +1,222 @@
+/**
+ * Transactions (`ballast-plan.md`, 4.1, `tx`): one versioned transaction from instructions,
+ * with its compute budget; a simulation that says what it would cost or why it would fail;
+ * sending and waiting for it to land. The SDK never signs: a wallet does, between
+ * {@link compile} and {@link sendTransaction}.
+ *
+ * The network is polled, never subscribed to: the web reads through an HTTP proxy.
+ */
+import {
+  type Address,
+  type AddressesByLookupTableAddress,
+  address,
+  appendTransactionMessageInstructions,
+  type Blockhash,
+  compileTransaction,
+  compressTransactionMessageUsingAddressLookupTables,
+  createTransactionMessage,
+  type GetBlockHeightApi,
+  type GetSignatureStatusesApi,
+  getBase64Decoder,
+  getTransactionEncoder,
+  type Instruction,
+  pipe,
+  type Rpc,
+  type SendTransactionApi,
+  type Signature,
+  type SimulateTransactionApi,
+  setTransactionMessageFeePayer,
+  setTransactionMessageLifetimeUsingBlockhash,
+} from "@solana/kit";
+import { ByteWriter } from "./core.js";
+import { findProgramError, type ProgramError } from "./errors.js";
+
+export const COMPUTE_BUDGET_PROGRAM_ADDRESS = address(
+  "ComputeBudget111111111111111111111111111111",
+);
+
+/** The most compute units a transaction may ask for. */
+export const MAX_COMPUTE_UNITS = 1_400_000;
+
+/** `SetComputeUnitLimit`: the most compute units the transaction may use. */
+export function computeUnitLimitInstruction(units: number): Instruction {
+  return {
+    programAddress: COMPUTE_BUDGET_PROGRAM_ADDRESS,
+    accounts: [],
+    data: new ByteWriter(5).u8(2, "tag").u32(units, "units").finish(),
+  };
+}
+
+/** `SetComputeUnitPrice`: the priority fee, in micro-lamports per compute unit. */
+export function computeUnitPriceInstruction(microLamports: bigint): Instruction {
+  return {
+    programAddress: COMPUTE_BUDGET_PROGRAM_ADDRESS,
+    accounts: [],
+    data: new ByteWriter(9).u8(3, "tag").u64(microLamports, "microLamports").finish(),
+  };
+}
+
+/** Until when a transaction may land: `getLatestBlockhash`'s value. */
+export interface Lifetime {
+  readonly blockhash: Blockhash;
+  readonly lastValidBlockHeight: bigint;
+}
+
+/** What a transaction is made of. */
+export interface TransactionPlan {
+  /** Who pays the fee: the owner's wallet. */
+  readonly payer: Address;
+  readonly instructions: readonly Instruction[];
+  readonly lifetime: Lifetime;
+  /** The compute unit limit; {@link MAX_COMPUTE_UNITS} when not given, as a simulation wants. */
+  readonly units?: number;
+  /** The priority fee in micro-lamports per compute unit; none when not given. */
+  readonly price?: bigint;
+  /** Address lookup tables to shorten the account list with, each with its addresses. */
+  readonly lookupTables?: AddressesByLookupTableAddress;
+}
+
+/**
+ * The plan as the unsigned transaction a wallet signs, in wire bytes: the compute budget
+ * first, then the instructions in order.
+ */
+export function compile(plan: TransactionPlan): Uint8Array {
+  const message = pipe(
+    createTransactionMessage({ version: 0 }),
+    (m) => setTransactionMessageFeePayer(plan.payer, m),
+    (m) => setTransactionMessageLifetimeUsingBlockhash(plan.lifetime, m),
+    (m) =>
+      appendTransactionMessageInstructions(
+        [
+          computeUnitLimitInstruction(plan.units ?? MAX_COMPUTE_UNITS),
+          ...(plan.price === undefined ? [] : [computeUnitPriceInstruction(plan.price)]),
+          ...plan.instructions,
+        ],
+        m,
+      ),
+    (m) =>
+      plan.lookupTables === undefined
+        ? m
+        : compressTransactionMessageUsingAddressLookupTables(m, plan.lookupTables),
+  );
+  return getTransactionEncoder().encode(compileTransaction(message)) as Uint8Array;
+}
+
+/** What a simulation found. */
+export type Simulation =
+  | {
+      readonly ok: true;
+      /** The compute units the transaction used. */
+      readonly units: number;
+      /** The payer's lamports after it: what it had, less the fee and the rent it paid. */
+      readonly payerAfter: bigint | null;
+      readonly logs: readonly string[];
+    }
+  | {
+      readonly ok: false;
+      /** The transaction error, as the RPC gives it. */
+      readonly error: unknown;
+      /** The program's error, if it was the program that refused. */
+      readonly programError: ProgramError | undefined;
+      readonly logs: readonly string[];
+    };
+
+/**
+ * Runs the plan without signatures, on the latest blockhash. Nothing is sent. Throws only
+ * if the RPC does.
+ */
+export async function simulate(
+  rpc: Rpc<SimulateTransactionApi>,
+  plan: TransactionPlan,
+): Promise<Simulation> {
+  const { value } = await rpc
+    .simulateTransaction(wire(compile(plan)), {
+      encoding: "base64",
+      commitment: "confirmed",
+      sigVerify: false,
+      replaceRecentBlockhash: true,
+      accounts: { encoding: "base64", addresses: [plan.payer] },
+    })
+    .send();
+  const logs = value.logs ?? [];
+  return value.err === null
+    ? {
+        ok: true,
+        units: Number(value.unitsConsumed ?? 0n),
+        payerAfter: value.accounts?.[0]?.lamports ?? null,
+        logs,
+      }
+    : {
+        ok: false,
+        error: value.err,
+        programError: findProgramError(value.err) ?? findProgramError(logs),
+        logs,
+      };
+}
+
+/**
+ * The compute unit limit for a transaction that used `units` in simulation: a tenth more,
+ * since the state it meets on the chain is not quite the simulated one.
+ */
+export function unitLimit(units: number): number {
+  return Math.min(MAX_COMPUTE_UNITS, units + Math.ceil(units / 10) + 1_000);
+}
+
+/** Sends a transaction a wallet signed, in wire bytes. Returns its signature. */
+export async function sendTransaction(
+  rpc: Rpc<SendTransactionApi>,
+  signed: Uint8Array,
+): Promise<Signature> {
+  return await rpc
+    .sendTransaction(wire(signed), { encoding: "base64", preflightCommitment: "confirmed" })
+    .send();
+}
+
+/** How a sent transaction ended. */
+export type Landing =
+  | { readonly status: "confirmed" }
+  | {
+      readonly status: "failed";
+      readonly error: unknown;
+      readonly programError: ProgramError | undefined;
+    }
+  /** Its blockhash ran out before it landed: nothing happened, and it never will. */
+  | { readonly status: "expired" };
+
+/**
+ * Waits until the transaction is confirmed, has failed, or can no longer land because the
+ * chain is past `lastValidBlockHeight`.
+ */
+export async function confirmTransaction(
+  rpc: Rpc<GetSignatureStatusesApi & GetBlockHeightApi>,
+  signature: Signature,
+  lastValidBlockHeight: bigint,
+  options: { readonly interval?: number; readonly wait?: (ms: number) => Promise<void> } = {},
+): Promise<Landing> {
+  const wait = options.wait ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+  for (let expired = false; ; ) {
+    const { value } = await rpc.getSignatureStatuses([signature]).send();
+    const status = value[0];
+    if (status?.err) {
+      return { status: "failed", error: status.err, programError: findProgramError(status.err) };
+    }
+    if (status?.confirmationStatus === "confirmed" || status?.confirmationStatus === "finalized") {
+      return { status: "confirmed" };
+    }
+    // The status was read once more after the height passed: a transaction may land in the
+    // last block it could.
+    if (expired) {
+      return { status: "expired" };
+    }
+    expired = (await rpc.getBlockHeight({ commitment: "confirmed" }).send()) > lastValidBlockHeight;
+    if (!expired) {
+      await wait(options.interval ?? 1_000);
+    }
+  }
+}
+
+function wire(transaction: Uint8Array) {
+  return getBase64Decoder().decode(transaction) as Parameters<
+    SendTransactionApi["sendTransaction"]
+  >[0];
+}

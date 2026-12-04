@@ -6,8 +6,14 @@
   "type": "module",
   "exports": {
     ".": {
+      "source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./risk": {
+      "source": "./src/risk/index.ts",
+      "types": "./dist/risk/index.d.ts",
+      "default": "./dist/risk/index.js"
     }
   },
   "files": [
@@ -17,5 +23,9 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run"
+  },
+  "dependencies": {
+    "@ballast/math": "workspace:*",
+    "@solana/kit": "8.6.0"
   }
 }

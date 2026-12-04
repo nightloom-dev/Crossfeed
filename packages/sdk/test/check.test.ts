@@ -1,0 +1,262 @@
+/**
+ * The wallet check: Phoenix's API read through a fake `fetch`, Kamino's valuation
+ * helpers, and the check on positions built by hand. Nothing here touches the network.
+ */
+import { loadBallastMath } from "@ballast/math";
+import { address } from "@solana/kit";
+import { describe, expect, it } from "vitest";
+import {
+  checkWallet,
+  decimalToMicros,
+  fetchPhoenixTrader,
+  type KaminoReserve,
+  kaminoOwed,
+  kaminoRedeemable,
+  type PhoenixMarketInfo,
+  type PhoenixTrader,
+  type WalletPositions,
+} from "../src/index.js";
+import { FEB_2026_LEVELS } from "../src/risk/feb2026.generated.js";
+import { JLP_PRICE, jlpBasket, NANO, OPENING_PRICES } from "../src/risk/index.js";
+
+const WALLET = address("4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi");
+const SF = 1n << 60n;
+const math = await loadBallastMath();
+
+describe("decimalToMicros", () => {
+  it.each([
+    ["89.66", 89_660_000n],
+    ["0.1396", 139_600n],
+    ["-1.5", -1_500_000n],
+    ["1.1234567", 1_123_456n],
+    ["52183", 52_183_000_000n],
+  ])("%s is %s millionths", (decimal, micros) => {
+    expect(decimalToMicros(decimal)).toBe(micros);
+  });
+
+  it("refuses what is not a decimal", () => {
+    expect(() => decimalToMicros("1e5")).toThrow(TypeError);
+  });
+});
+
+describe("fetchPhoenixTrader", () => {
+  const amount = (value: number, decimals = 6) => ({ value, decimals });
+  const state = {
+    authority: WALLET,
+    traderPdaIndex: 0,
+    slot: 477_000_000,
+    snapshot: {
+      subaccounts: [
+        {
+          subaccountIndex: 0,
+          collateral: "1500000000",
+          positions: [
+            { symbol: "SOL", basePositionLots: "-1250", entryPriceUsd: "66.4" },
+            { symbol: "BTC", basePositionLots: "3", entryPriceUsd: "52000" },
+          ],
+          margin: {
+            effectiveCollateral: amount(1_480_000_000),
+            maintenanceMargin: amount(40_000_000),
+            riskTier: "safe",
+            positions: {
+              SOL: { liquidationPrice: amount(9_012, 2) },
+              BTC: { liquidationPrice: amount(-1, 0) },
+            },
+          },
+        },
+        { subaccountIndex: 2, collateral: "0", positions: [], marginError: "stale" },
+      ],
+    },
+  };
+  const fetch = (async (url: string) => {
+    expect(url).toBe(`https://example.test/v1/trader/state/${WALLET}`);
+    return new Response(JSON.stringify(state));
+  }) as typeof globalThis.fetch;
+
+  it("reads positions, collateral and Phoenix's margin view in micro-dollars", async () => {
+    const trader = await fetchPhoenixTrader(WALLET, { url: "https://example.test", fetch });
+    expect(trader).toEqual({
+      slot: 477_000_000n,
+      subaccounts: [
+        {
+          index: 0,
+          collateral: 1_500_000_000n,
+          positions: [
+            {
+              symbol: "SOL",
+              baseLots: -1250n,
+              entryPrice: 66_400_000n,
+              liquidationPrice: 90_120_000n,
+            },
+            { symbol: "BTC", baseLots: 3n, entryPrice: 52_000_000_000n, liquidationPrice: null },
+          ],
+          margin: {
+            effectiveCollateral: 1_480_000_000n,
+            maintenance: 40_000_000n,
+            riskTier: "safe",
+          },
+        },
+        { index: 2, collateral: 0n, positions: [], margin: null },
+      ],
+    });
+  });
+
+  it("fails on an HTTP error", async () => {
+    const failing = (async () => new Response("", { status: 503 })) as typeof globalThis.fetch;
+    await expect(fetchPhoenixTrader(WALLET, { fetch: failing })).rejects.toThrow("HTTP 503");
+  });
+});
+
+describe("Kamino valuation", () => {
+  const reserve = (fields: Partial<KaminoReserve>) => fields as KaminoReserve;
+
+  it("redeems collateral at the reserve's exchange rate, rounding down", () => {
+    expect(kaminoRedeemable(reserve({ collateralMintTotalSupply: 0n }), 7n)).toBe(7n);
+    const rate = reserve({ collateralMintTotalSupply: 200n, totalSupplySf: 301n * SF });
+    expect(kaminoRedeemable(rate, 100n)).toBe(150n);
+  });
+
+  it("grows a borrow by the interest accrued since the obligation's refresh, rounding up", () => {
+    const borrow = { reserve: WALLET, amountSf: 1_000n * SF, cumulativeBorrowRateBsf: 10n * SF };
+    expect(kaminoOwed(borrow, reserve({ cumulativeBorrowRateBsf: 11n * SF }))).toBe(1_100n);
+    expect(kaminoOwed(borrow, reserve({ cumulativeBorrowRateBsf: 10n * SF + 1n }))).toBe(1_001n);
+  });
+});
+
+describe("checkWallet", () => {
+  const prices = OPENING_PRICES;
+  const jlp = jlpBasket(prices);
+  const markets: ReadonlyMap<string, PhoenixMarketInfo> = new Map<string, PhoenixMarketInfo>(
+    (
+      [
+        ["SOL", 2],
+        ["ETH", 3],
+        ["BTC", 4],
+        ["AAVE", 2],
+      ] as const
+    ).map(([symbol, baseLotsDecimals]) => [symbol, { symbol, baseLotsDecimals, markPrice: 0n }]),
+  );
+  /** `dollars` of JLP against `debt` dollars of USDC. */
+  const kamino = (dollars: bigint, debt: bigint, jlpOnly = true) => ({
+    address: WALLET,
+    jlp: jlpOnly ? (dollars * 1_000_000n * NANO) / JLP_PRICE : null,
+    collateralValue: dollars * 1_000_000n,
+    debt: debt * 1_000_000n,
+  });
+  const noTrader: PhoenixTrader = { slot: 0n, subaccounts: [] };
+  const wallet = ({
+    kamino = [],
+    phoenix = noTrader,
+  }: {
+    readonly kamino?: WalletPositions["kamino"];
+    readonly phoenix?: PhoenixTrader;
+  }): WalletPositions => ({ wallet: WALLET, kamino, phoenix, markets, prices, jlp });
+
+  it("finds where Kamino liquidates leveraged JLP and estimates the hedged strategy", () => {
+    const check = checkWallet(wallet({ kamino: [kamino(20_000n, 10_000n)] }), math);
+    // 50% LTV reaches 85% when JLP loses 41%; crypto is 62% of JLP, so crypto falls ~66%.
+    expect(check.kaminoAlone[0]).toBeLessThan(-6_000);
+    expect(check.kaminoAlone[0]).toBeGreaterThan(-7_000);
+    expect(check.phoenixAlone).toBeNull();
+    // The default settings carry 2×: the strategy holds the wallet's JLP, hedged, and a fall
+    // within the search never puts it at risk.
+    expect(check.withBallast).toMatchObject({
+      capital: 10_000_000_000n,
+      reduced: false,
+      risk: { headroom: { down: null } },
+    });
+    expect(check.withBallast?.jlp).toBe(check.withBallast?.walletJlp);
+    expect(check.withBallast?.risk.headroom.up).toBeGreaterThan(5_000);
+  });
+
+  it("prices each obligation alone and merges them for the estimate", () => {
+    const check = checkWallet(
+      wallet({
+        kamino: [kamino(20_000n, 10_000n), kamino(5_000n, 4_000n), kamino(1_000n, 0n, false)],
+      }),
+      math,
+    );
+    expect(check.kaminoAlone).toHaveLength(3);
+    expect(check.kaminoAlone[1]).toBeGreaterThan(check.kaminoAlone[0] as number);
+    expect(check.kaminoAlone[2]).toBeNull();
+    // $25 000 of JLP against $14 000: the obligation of other collateral is left out.
+    expect(check.withBallast?.capital).toBe(11_000_000_000n);
+  });
+
+  it("gives no estimate without a loan against JLP", () => {
+    expect(checkWallet(wallet({}), math).withBallast).toBeNull();
+    expect(checkWallet(wallet({ kamino: [kamino(20_000n, 0n)] }), math).withBallast).toBeNull();
+  });
+
+  it("estimates the most JLP the default settings carry for a loan beyond them", () => {
+    const estimate = checkWallet(wallet({ kamino: [kamino(20_000n, 16_500n)] }), math).withBallast;
+    expect(estimate).toMatchObject({ capital: 3_500_000_000n, reduced: true });
+    // About 2.6× of the capital, where the wallet holds 5.7×.
+    expect(estimate?.jlp).toBeGreaterThan(8_500_000_000n);
+    expect(estimate?.jlp).toBeLessThan(9_500_000_000n);
+    expect(estimate?.risk.headroom.up).toBeGreaterThan(1_000);
+  });
+
+  it("replays 5 and 6 February 2026 on the wallet's JLP and on the strategy", () => {
+    // JLP fell 15% at the bottom: Kamino liquidates what was above 72% of its value in debt.
+    const replay = (debt: bigint) =>
+      checkWallet(wallet({ kamino: [kamino(20_000n, debt)] }), math).withBallast?.replay;
+    expect(replay(10_000n)).toEqual({ alone: false, withBallast: false });
+    expect(replay(14_000n)).toEqual({ alone: false, withBallast: false });
+    expect(replay(15_000n)).toEqual({ alone: true, withBallast: false });
+    expect(replay(16_500n)).toEqual({ alone: true, withBallast: false });
+  });
+
+  it("has every minute of the two days, as levels of their opening price", () => {
+    for (const levels of Object.values(FEB_2026_LEVELS)) {
+      expect(levels).toHaveLength(2 * 24 * 60 + 1);
+      expect(levels[0]).toBe(1_000_000);
+    }
+    // The bottom, at 00:19 UTC on the 6th: SOL −26%, ETH and BTC −18%.
+    expect(Math.min(...FEB_2026_LEVELS.sol)).toBe(FEB_2026_LEVELS.sol[1460]);
+    expect(FEB_2026_LEVELS.sol[1460]).toBe(737_299);
+    expect(FEB_2026_LEVELS.eth[1460]).toBe(815_590);
+    expect(FEB_2026_LEVELS.btc[1460]).toBe(821_172);
+  });
+
+  it("finds where Phoenix liquidates shorts on the assets JLP holds", () => {
+    const trader: PhoenixTrader = {
+      slot: 0n,
+      subaccounts: [
+        {
+          index: 0,
+          collateral: 1_000_000_000n,
+          positions: [
+            { symbol: "SOL", baseLots: -10_000n, entryPrice: prices.sol, liquidationPrice: null },
+          ],
+          margin: null,
+        },
+      ],
+    };
+    const check = checkWallet(wallet({ phoenix: trader }), math);
+    expect(check.unsupported).toEqual([]);
+    // $18 000 short on $1 000 of margin, maintenance 2% of notional: liquidated after a
+    // rise of about 3.5% (equity $1 000 − $18 000·m meets $360·(1 + m)).
+    expect(check.phoenixAlone).toBeGreaterThan(340);
+    expect(check.phoenixAlone).toBeLessThan(360);
+  });
+
+  it("names markets and isolated subaccounts the model doesn't cover", () => {
+    const position = (symbol: string) => ({
+      symbol,
+      baseLots: 1n,
+      entryPrice: 1n,
+      liquidationPrice: null,
+    });
+    const trader: PhoenixTrader = {
+      slot: 0n,
+      subaccounts: [
+        { index: 0, collateral: 1n, positions: [position("SOL"), position("AAVE")], margin: null },
+        { index: 3, collateral: 1n, positions: [position("SOL")], margin: null },
+      ],
+    };
+    const check = checkWallet(wallet({ phoenix: trader }), math);
+    expect(check.unsupported).toEqual(["AAVE", "SOL#3"]);
+    expect(check.phoenixAlone).toBeNull();
+  });
+});
