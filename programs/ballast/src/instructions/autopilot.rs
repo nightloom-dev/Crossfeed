@@ -23,8 +23,9 @@
 //! 2. the composition guard ([`guard::check`]): the remedy runs at the top level, among only
 //!    what a keeper needs;
 //! 3. refuses unless the mode in force is `Protect` ([`BallastError::AutopilotOff`]);
-//! 4. reads both venues' health for a decision, in base units of USDC, and runs `decide()` on
-//!    it with the settings in force.
+//! 4. reads both venues' health for a decision, in base units of USDC, and the account's
+//!    positions on the trading venue, and runs `decide()` on the health with the settings in
+//!    force.
 //!
 //! The remedy then refuses unless the rule's action is its own ([`refusal`]), and refuses while
 //! a withdrawal is pending if it may not run then ([`Autopilot::require_no_withdrawal`]). It
@@ -216,7 +217,7 @@ impl<'a> Frame<'a> {
     }
 
     /// Counts an event in the account and emits the one `event` makes of its sequence number.
-    /// The instruction's last step.
+    /// The instruction's last steps: its events follow every check.
     ///
     /// # Errors
     /// [`BallastError::MathOverflow`] after `u64::MAX` events; a borrow error; the event
@@ -273,6 +274,8 @@ pub struct Autopilot<'a> {
     pub trading: trading::Session<'a>,
     /// What the trading venue holds in its queue for the account, whoever asked.
     pub queued: trading::QueuedWithdrawals,
+    /// The account's positions on the trading venue, as the decision read them.
+    pub positions: trading::Positions,
     /// The settings in force.
     pub settings: Settings,
     /// When the remedy runs.
@@ -322,10 +325,10 @@ impl<'a> Autopilot<'a> {
         }
         let now = env.now()?;
         let lending_health = lending.decision_health(now, &settings.lending)?;
-        let (trading_health, queued) = trading.decision_health(env)?;
+        let reading = trading.read(env)?;
         let before = Portfolio {
             lending: lending_health,
-            trading: trading_health,
+            trading: reading.health,
         };
         let action = decide(&before, &settings).map_err(BallastError::from)?;
         Ok(Self {
@@ -333,7 +336,8 @@ impl<'a> Autopilot<'a> {
             recorded,
             lending,
             trading,
-            queued,
+            queued: reading.queued,
+            positions: reading.positions,
             settings,
             now,
             before,

@@ -9,6 +9,7 @@
 //! - [`ops`]: the trading role's operations, as steps of the calls above;
 //! - [`protect`]: the trading venue as an autopilot instruction reads it for its decision;
 //! - [`queue`]: Phoenix's withdraw queue, read for the trader's requests;
+//! - [`reduce`]: the orders of an autopilot's reduction, limited by the index price;
 //! - [`error`]: the adapter's error codes.
 
 pub mod accounts;
@@ -20,6 +21,7 @@ pub mod margin;
 pub mod ops;
 pub mod protect;
 pub mod queue;
+pub mod reduce;
 
 pub use config::{MAX_MARKETS, PhoenixConfig, PhoenixMarket};
 pub use error::PhoenixError;

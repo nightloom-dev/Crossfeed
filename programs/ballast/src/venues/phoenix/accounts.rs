@@ -37,7 +37,7 @@ use super::error::PhoenixError;
 use crate::checked::{self, Ballast};
 use crate::env::Env;
 use crate::error::BallastError;
-use crate::instruction::AccountSpec;
+use crate::instruction::{AccountSpec, concat};
 use crate::state::{BallastAccount, PdaSeeds};
 
 /// Phoenix's discriminant of a trader account, its first eight bytes.
@@ -689,6 +689,17 @@ impl<'a> Crank<'a> {
     }
 }
 
+/// The accounts an order or a cancellation takes before its market's order book and splines.
+const BEFORE_THE_MARKET: [AccountSpec; 7] = [
+    spec::ETERNAL_PROGRAM,
+    spec::LOG_AUTHORITY_ACCOUNT,
+    spec::GLOBAL_CONFIG_ACCOUNT.writable(),
+    spec::TRADER_ACCOUNT.writable(),
+    spec::PERP_ASSET_MAP_ACCOUNT.writable(),
+    spec::GLOBAL_TRADER_INDEX_ACCOUNT.writable(),
+    spec::ACTIVE_TRADER_BUFFER_ACCOUNT.writable(),
+];
+
 /// The accounts of an order or a cancellation on one market: `PlaceMarketOrder` and
 /// `CancelAll`.
 ///
@@ -717,17 +728,13 @@ pub struct Market<'a> {
 
 impl<'a> Market<'a> {
     /// The accounts, in order, as an instruction lists them.
-    pub const ACCOUNTS: [AccountSpec; 9] = [
-        spec::ETERNAL_PROGRAM,
-        spec::LOG_AUTHORITY_ACCOUNT,
-        spec::GLOBAL_CONFIG_ACCOUNT.writable(),
-        spec::TRADER_ACCOUNT.writable(),
-        spec::PERP_ASSET_MAP_ACCOUNT.writable(),
-        spec::GLOBAL_TRADER_INDEX_ACCOUNT.writable(),
-        spec::ACTIVE_TRADER_BUFFER_ACCOUNT.writable(),
-        AccountSpec::new("orderbook", "the order book of a market the venue pinned").writable(),
-        AccountSpec::new("splines", "that market's splines").writable(),
-    ];
+    pub const ACCOUNTS: [AccountSpec; 9] = concat(&[
+        &BEFORE_THE_MARKET,
+        &[
+            AccountSpec::new("orderbook", "the order book of a market the venue pinned").writable(),
+            AccountSpec::new("splines", "that market's splines").writable(),
+        ],
+    ]);
 
     /// The number of accounts.
     pub const LEN: usize = Self::ACCOUNTS.len();
@@ -774,6 +781,146 @@ impl<'a> Market<'a> {
     #[must_use]
     pub fn market(&self) -> &PhoenixMarket {
         &self.pinned
+    }
+}
+
+/// The accounts of an order on every pinned market at once: an autopilot's reduction, which
+/// closes a share of every position (ADR 0009). [`Market`]'s accounts, with the order book and
+/// splines of each pinned market in the configuration's order, so that a caller has no market
+/// to choose: reducing one market at a time would let it close the same hedge again and again.
+/// A place without a pinned market takes this program's address for both, as [`Open`] does.
+/// That address is checked alone, writable or not: the runtime passes a program the
+/// transaction calls read-only, whatever the transaction asks.
+///
+/// Accounts, in order:
+/// 0. Eternal;
+/// 1. Eternal's log authority;
+/// 2. `[writable]` the global configuration;
+/// 3. `[writable]` the trader account;
+/// 4. `[writable]` the perp asset map;
+/// 5. `[writable]` the global trader index;
+/// 6. `[writable]` the active trader buffer;
+/// 7. and 8. `[writable]` the first pinned market's order book and splines;
+/// 9. and 10. `[writable]` the second's; if there is none, this program's address for both,
+///    read-only;
+/// 11. and 12. `[writable]` the third's, likewise.
+pub struct Markets<'a> {
+    markets: [Option<Market<'a>>; MAX_MARKETS],
+}
+
+impl<'a> Markets<'a> {
+    /// The accounts, in order, as an instruction lists them.
+    pub const ACCOUNTS: [AccountSpec; BEFORE_THE_MARKET.len() + 2 * MAX_MARKETS] = concat(&[
+        &BEFORE_THE_MARKET,
+        &[
+            orderbook(
+                "orderbook_0",
+                "the order book of the first market the venue pinned",
+            )
+            .writable(),
+            splines("splines_0", "the first market's splines").writable(),
+            orderbook(
+                "orderbook_1",
+                "the order book of the second market the venue pinned; if none, this program's \
+                 address, read-only",
+            )
+            .writable(),
+            splines(
+                "splines_1",
+                "the second market's splines; if none, this program's address, read-only",
+            )
+            .writable(),
+            orderbook(
+                "orderbook_2",
+                "the order book of the third market the venue pinned; if none, this program's \
+                 address, read-only",
+            )
+            .writable(),
+            splines(
+                "splines_2",
+                "the third market's splines; if none, this program's address, read-only",
+            )
+            .writable(),
+        ],
+    ]);
+
+    /// The number of accounts.
+    pub const LEN: usize = Self::ACCOUNTS.len();
+
+    /// Checks the accounts of an order on every market `ballast`'s configuration pins.
+    ///
+    /// # Errors
+    /// See the module; an error of [`Trader::writable`]; and [`PhoenixError::UnknownMarket`]
+    /// if an order book and splines are not the market pinned at their place, or not this
+    /// program's address where none is.
+    pub fn new(
+        ballast: &'a AccountInfo,
+        accounts: &'a [AccountInfo],
+    ) -> Result<Self, ProgramError> {
+        let [
+            eternal,
+            log_authority,
+            global_config,
+            trader_account,
+            perp_asset_map,
+            global_trader_index,
+            active_trader_buffer,
+            orderbook_0,
+            splines_0,
+            orderbook_1,
+            splines_1,
+            orderbook_2,
+            splines_2,
+        ] = checked::exactly(accounts)?;
+        writable(trader_account)?;
+        let (trader, pinned) = Trader::with_config(ballast, trader_account, |config| {
+            let mut pinned = [None; MAX_MARKETS];
+            for (place, market) in pinned.iter_mut().zip(config.markets()) {
+                *place = Some(*market);
+            }
+            Ok(pinned)
+        })?;
+        let eternal = program(eternal, &ETERNAL)?;
+        let log_authority = shared(log_authority, &LOG_AUTHORITY)?;
+        let global_config = shared_mut(global_config, &GLOBAL_CONFIG)?;
+        let perp_asset_map = shared_mut(perp_asset_map, &PERP_ASSET_MAP)?;
+        let global_trader_index = shared_mut(global_trader_index, &GLOBAL_TRADER_INDEX)?;
+        let active_trader_buffer = shared_mut(active_trader_buffer, &ACTIVE_TRADER_BUFFER)?;
+        let given = [
+            (orderbook_0, splines_0),
+            (orderbook_1, splines_1),
+            (orderbook_2, splines_2),
+        ];
+        let mut markets = [const { None }; MAX_MARKETS];
+        for ((market, (orderbook, splines)), pinned) in markets.iter_mut().zip(given).zip(pinned) {
+            let Some(pinned) = pinned else {
+                if orderbook.key() != &crate::ID || splines.key() != &crate::ID {
+                    return Err(PhoenixError::UnknownMarket.into());
+                }
+                continue;
+            };
+            if orderbook.key() != &pinned.orderbook || splines.key() != &pinned.splines {
+                return Err(PhoenixError::UnknownMarket.into());
+            }
+            *market = Some(Market {
+                eternal,
+                log_authority,
+                global_config,
+                trader,
+                perp_asset_map,
+                global_trader_index,
+                active_trader_buffer,
+                orderbook: writable(orderbook)?,
+                splines: writable(splines)?,
+                pinned,
+            });
+        }
+        Ok(Self { markets })
+    }
+
+    /// The pinned markets, at their places in the configuration; `None` where none is.
+    pub fn markets(&self) -> impl Iterator<Item = Option<&Market<'a>>> {
+        self.markets.iter().map(Option::as_ref)
     }
 }
 

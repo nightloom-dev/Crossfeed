@@ -25,7 +25,9 @@ pub enum PhoenixError {
     WrongTraderAccount = 0xBA11_0502,
     /// The account is not a Phoenix trader account whose authority is the Ballast account.
     NotTheTrader = 0xBA11_0503,
-    /// The order book and splines are not a market pinned in the venue's configuration.
+    /// The order book and splines are not a market pinned in the venue's configuration; for
+    /// an instruction that takes every pinned market, not the market pinned at their place, or
+    /// not this program's address where none is.
     UnknownMarket = 0xBA11_0504,
     /// A token account is not an initialized SPL Token account of the Ballast account for
     /// the mint the call takes.
@@ -74,6 +76,12 @@ pub enum PhoenixError {
     /// A withdrawal Phoenix did not pay is not in its queue as the trader's one request for
     /// the amount asked.
     WithdrawalNotQueued = 0xBA11_0512,
+
+    // Reductions.
+    /// Hawkeye reports no index price for a market a reduction trades, or one older than
+    /// [`super::reduce::INDEX_PRICE_MAX_AGE_SLOTS`]: the order's limit would rest on a price
+    /// Phoenix's oracle no longer vouches for.
+    IndexPriceUnavailable = 0xBA11_0513,
 }
 
 impl PhoenixError {
@@ -98,6 +106,7 @@ impl PhoenixError {
         Self::NotAMarket,
         Self::UnreadableWithdrawQueue,
         Self::WithdrawalNotQueued,
+        Self::IndexPriceUnavailable,
     ];
 
     /// The code the program returns for this error.
@@ -170,6 +179,7 @@ mod tests {
             (PhoenixError::NotAMarket, 0xBA11_0510),
             (PhoenixError::UnreadableWithdrawQueue, 0xBA11_0511),
             (PhoenixError::WithdrawalNotQueued, 0xBA11_0512),
+            (PhoenixError::IndexPriceUnavailable, 0xBA11_0513),
         ];
         assert_eq!(
             expected.map(|(error, _)| error).as_slice(),

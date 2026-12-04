@@ -2,7 +2,8 @@
 //! Phoenix registered for the Ballast account, three markets with made-up addresses and
 //! Phoenix's layouts built by `phoenix-rise-accounts`, the exchange's accounts at their real
 //! addresses, the account's token accounts, and what Hawkeye's views return, built with
-//! `phoenix-rise-ix`'s own types.
+//! `phoenix-rise-ix`'s own types: a trader's margin, its position in an asset, a market's
+//! prices.
 //!
 //! Off-chain a CPI does nothing, so Phoenix changes nothing here: a withdrawal reads as queued,
 //! and a test queues what each view would have returned ([`super::TestEnv::will_return`]).
@@ -20,7 +21,9 @@ use bytemuck::Zeroable;
 use phoenix_rise_accounts::PhoenixAccount;
 use phoenix_rise_accounts::orderbook::OrderbookHeader;
 use phoenix_rise_accounts::trader::TraderHeader;
-use phoenix_rise_ix::hawkeye::{HAWKEYE_RETURN_VERSION, ViewAssetReturn, ViewMarginReturn};
+use phoenix_rise_ix::hawkeye::{
+    HAWKEYE_RETURN_VERSION, ViewAssetReturn, ViewBboReturn, ViewMarginReturn,
+};
 use phoenix_rise_ix::sha2_const;
 use pinocchio::pubkey::Pubkey;
 use solana_address::Address;
@@ -184,7 +187,8 @@ pub fn accounts_of(ballast: &Pubkey, specs: &[AccountSpec], market: &Market) -> 
 }
 
 /// The fixtures' account of the name a Phoenix group gives it, for the Ballast account at
-/// `ballast`.
+/// `ballast`. The order book and splines of `market` for an order on one market; those of
+/// the market at their place in [`MARKETS`] for an order on every market (`orderbook_0`, ...).
 fn named(name: &str, ballast: &Pubkey, market: &Market) -> Account {
     let exchange = |key| Account::owned(key, ETERNAL, vec![0; 64]);
     match name {
@@ -215,7 +219,11 @@ fn named(name: &str, ballast: &Pubkey, market: &Market) -> Account {
         "orderbook" => market.orderbook_account(),
         "splines" => market.splines_account(),
         "hawkeye" => Account::program(HAWKEYE),
-        _ => unreachable!("no Phoenix fixture named {name}"),
+        _ => match name.split_once('_') {
+            Some(("orderbook", at)) => MARKETS[at.parse::<usize>().unwrap()].orderbook_account(),
+            Some(("splines", at)) => MARKETS[at.parse::<usize>().unwrap()].splines_account(),
+            _ => unreachable!("no Phoenix fixture named {name}"),
+        },
     }
 }
 
@@ -253,6 +261,34 @@ pub fn position(market: &Market, value: i64) -> ViewAssetReturn {
         base_lots: value.signum(),
         position_value_quote_lots: value * 1_000_000,
         ..ViewAssetReturn::default()
+    }
+}
+
+/// A position in `market`'s asset as Hawkeye's `ViewMarginForAsset` would return it: `base_lots`
+/// lots, long if positive and short if negative, worth `value` dollars at the mark, of the
+/// same sign.
+pub fn holding(market: &Market, base_lots: i64, value: i64) -> ViewAssetReturn {
+    ViewAssetReturn {
+        base_lots,
+        ..position(market, value)
+    }
+}
+
+/// A market's prices as Hawkeye's `ViewBbo` would return them, in ticks: the index price
+/// `index`, updated in `index_slot`, and a book one tick on either side of it, the mark price
+/// at the index.
+pub fn prices(index: u64, index_slot: u64) -> ViewBboReturn {
+    ViewBboReturn {
+        magic: sha2_const(b"return:phoenix_hawkeye_bbo"),
+        version: HAWKEYE_RETURN_VERSION,
+        flags: 0b11,
+        _padding: [0; 5],
+        best_bid_ticks: index.saturating_sub(1),
+        best_ask_ticks: index + 1,
+        mark_price_ticks: index,
+        index_price_ticks: index,
+        mark_price_last_updated_slot: index_slot,
+        index_price_last_updated_slot: index_slot,
     }
 }
 

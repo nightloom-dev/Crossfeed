@@ -1,8 +1,9 @@
 //! Golden files written from the program crate.
 //!
 //! - `programs/ballast/vectors/*.json`, for the SDK and the indexer: each instruction, account,
-//!   event and error in bytes, and what it decodes to. Their encoders and decoders must match
-//!   every vector exactly (ADR 0004, ADR 0005).
+//!   event and error in bytes, and what it decodes to; and the autopilot's decision on the
+//!   venues' data. Their encoders, decoders and readers must match every vector exactly (ADR
+//!   0004, ADR 0005, ADR 0009).
 //! - `docs/reference/*.md`, for people: the instructions, accounts, events and errors, and the
 //!   venues' data the program reads in place, made of the program's own doc comments and
 //!   layouts ([`source`]).
@@ -27,6 +28,7 @@
 mod common;
 
 mod accounts;
+mod decisions;
 mod errors;
 mod events;
 mod instructions;
@@ -35,6 +37,7 @@ mod markdown;
 mod source;
 mod venues;
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
@@ -69,7 +72,8 @@ fn golden(path: &str, text: &str) {
 
 /// Where the references describe `name`, as a link from the reference `here`: the
 /// instructions, the events and their enumeration, the account and its venues, the errors,
-/// the views of Phoenix's margin, and the constants the docs name.
+/// the views of Phoenix's margin, the arithmetic of Kamino's health for a decision, and the
+/// constants the docs name.
 fn place(name: &str, here: &str) -> Option<String> {
     let head = name.split("::").next().unwrap_or(name);
     let (file, anchor) = if Tag::ALL.iter().any(|tag| tag.name() == name) {
@@ -90,6 +94,12 @@ fn place(name: &str, here: &str) -> Option<String> {
             "PhoenixMarket" => ("accounts.md", "phoenixconfig".to_owned()),
             "Margin" => ("venues.md", "viewmargin".to_owned()),
             "AssetMargin" => ("venues.md", "viewmarginforasset".to_owned()),
+            "Prices" => ("venues.md", "viewbbo".to_owned()),
+            "INDEX_PRICE_MAX_AGE_SLOTS" => ("venues.md", "constants-1".to_owned()),
+            "decision_health" | "no_position" | "borrow_factor_sf" | "Weight" | "in_units"
+            | "with_room" | "ReserveRoom" | "WithdrawalCap" | "OriginationFee" | "PriceChecks" => {
+                ("venues.md", head.to_lowercase())
+            }
             "SEED" | "DISCRIMINATOR" | "VERSION" => ("accounts.md", "constants".to_owned()),
             "BallastError" => ("errors.md", String::new()),
             "KaminoError" | "PhoenixError" => ("errors.md", errors::section(head)?),
@@ -129,6 +139,14 @@ fn event_vectors_are_current() {
 }
 
 #[test]
+fn decision_vectors_are_current() {
+    golden(
+        "programs/ballast/vectors/decisions.json",
+        &decisions::vectors(),
+    );
+}
+
+#[test]
 fn error_vectors_are_current() {
     golden("programs/ballast/vectors/errors.json", &errors::vectors());
 }
@@ -156,4 +174,72 @@ fn error_reference_is_current() {
 #[test]
 fn venue_reference_is_current() {
     golden("docs/reference/venues.md", &venues::reference());
+}
+
+/// Every link from a reference to a reference names a page the generator writes, and a heading
+/// of it if it names one: a link a doc's intra-doc link became, or one the generator wrote.
+#[test]
+fn links_between_references_resolve() {
+    let pages = [
+        ("instructions.md", instructions::reference()),
+        ("accounts.md", accounts::reference()),
+        ("events.md", events::reference()),
+        ("errors.md", errors::reference()),
+        ("venues.md", venues::reference()),
+    ];
+    let anchors: BTreeMap<&str, BTreeSet<String>> = pages
+        .iter()
+        .map(|(page, text)| (*page, anchors(text)))
+        .collect();
+    for (page, text) in &pages {
+        let targets = text
+            .match_indices("](")
+            .filter_map(|(at, _)| text[at + 2..].split_once(')'))
+            .map(|(target, _)| target)
+            .filter(|target| !target.contains("://"));
+        for target in targets {
+            let (file, anchor) = target.split_once('#').unwrap_or((target, ""));
+            let file = if file.is_empty() { page } else { file };
+            let headings = anchors
+                .get(file)
+                .unwrap_or_else(|| panic!("{page} links to {target}: no such reference"));
+            assert!(
+                anchor.is_empty() || headings.contains(anchor),
+                "{page} links to {target}: no such heading"
+            );
+        }
+    }
+}
+
+/// The anchors GitHub gives the headings of `text`: each heading in lower case, without
+/// punctuation other than hyphens and underscores, its spaces made hyphens; a repeated one
+/// with `-1`, `-2` after it.
+fn anchors(text: &str) -> BTreeSet<String> {
+    let mut seen: BTreeMap<String, usize> = BTreeMap::new();
+    let mut fenced = false;
+    let mut anchors = BTreeSet::new();
+    for line in text.lines() {
+        if line.starts_with("```") {
+            fenced = !fenced;
+        }
+        let heading = line.trim_start_matches('#');
+        if fenced || heading.len() == line.len() || !heading.starts_with(' ') {
+            continue;
+        }
+        let slug: String = heading
+            .trim()
+            .to_lowercase()
+            .chars()
+            .filter(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_'))
+            .map(|c| if c == ' ' { '-' } else { c })
+            .collect();
+        let count = seen.entry(slug.clone()).or_default();
+        anchors.insert(if *count == 0 {
+            slug
+        } else {
+            format!("{slug}-{count}")
+        });
+        *count += 1;
+    }
+    anchors
 }

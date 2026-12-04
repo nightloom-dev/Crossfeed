@@ -3,8 +3,8 @@
 //! Each operation takes accounts checked by [`super::accounts`] and buffers to encode the call
 //! in, and sends one instruction; reading the trader's health sends one view of each pinned
 //! market besides. `phoenix-rise-ix` encodes the instructions it has a CPI wrapper for. The
-//! two it has none for, `ConsumeWithdrawQueue` and Hawkeye's `ViewMarginForAsset`, are
-//! encoded here, as their IDL describes them.
+//! three it has none for, `ConsumeWithdrawQueue` and Hawkeye's `ViewMarginForAsset` and
+//! `ViewBbo`, are encoded here, as `phoenix-rise-ix`'s off-chain builders encode them.
 //!
 //! Where Phoenix asks the trader wallet to sign, the Ballast account signs with its seeds.
 //! Off-chain, Pinocchio checks a CPI's accounts and sends nothing: the host tests read the
@@ -27,7 +27,7 @@ use super::accounts::{Crank, Deposit, Ember, Market, Register, Views, Wallet, Wi
 use super::address::{MAX_POSITIONS, TRADER_PDA_INDEX, TRADER_SUBACCOUNT};
 use super::config::MAX_MARKETS;
 use super::error::PhoenixError;
-use super::margin::{self, AssetMargin, Margin};
+use super::margin::{self, AssetMargin, Margin, Prices};
 use crate::env::Env;
 use crate::token;
 
@@ -40,7 +40,8 @@ pub type Scratch<'a> = CpiScratch<'a, MAX_ACCOUNTS, MAX_DATA_LEN>;
 
 // Every call fits the scratch. With one trader index and one active trader buffer account,
 // a withdrawal names twelve accounts, an order or a cancellation ten, a registration seven
-// and Ember eight; the crank (twelve) and the asset view (six) are encoded here.
+// and Ember eight; the crank (twelve), the asset view (six) and the prices view (seven) are
+// encoded here.
 const _: () = {
     assert!(phoenix::PHOENIX_WITHDRAW_MIN_ACCOUNT_COUNT + 2 == MAX_ACCOUNTS);
     assert!(phoenix::PLACE_MARKET_ORDER_MIN_ACCOUNT_COUNT + 2 <= MAX_ACCOUNTS);
@@ -458,17 +459,74 @@ pub fn view_asset_data(asset_id: u32) -> [u8; 16] {
     [d0, d1, d2, d3, d4, d5, d6, d7, a0, a1, a2, a3, 0, 0, 0, 0]
 }
 
-/// The trader account's health, as [`margin::trading_health`] computes it: one view of the
-/// margin, then, when the account has a position or orders, one view of each pinned market.
+/// A market's prices (Hawkeye's `ViewBbo`), for the market of `market`, with Hawkeye as
+/// `views` checked it. Hawkeye only reads the market's accounts.
 ///
 /// # Errors
-/// An error of [`view_margin`], [`view_asset`] or [`margin::trading_health`], which refuses
-/// a position or orders in a market the configuration does not pin.
-pub fn trading_health<'a>(
+/// Hawkeye's error if it refuses, or an error of [`margin::read_prices`].
+pub fn view_prices<'a>(
+    views: &Views<'a>,
+    market: &Market<'a>,
+    buffers: &mut CpiBuffers<'a, '_>,
+    env: &impl Env,
+) -> Result<Prices, ProgramError> {
+    invoke_encoded(
+        views.hawkeye.key(),
+        [
+            (market.eternal, false),
+            (market.global_config, false),
+            (market.global_trader_index, false),
+            (market.active_trader_buffer, false),
+            (market.perp_asset_map, false),
+            (market.orderbook, false),
+            (market.splines, false),
+        ],
+        &HawkeyeInstruction::ViewBbo.discriminant(),
+        buffers,
+    )?;
+    Ok(margin::read_prices(env)?)
+}
+
+/// What Hawkeye's views report of the trader account: its margin, and, when it has a
+/// position or orders anywhere, its position in each pinned market.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TraderView {
+    /// The trader's margin.
+    pub margin: Margin,
+    /// Its position in each pinned market, in the configuration's order; `None` for a place
+    /// without a market, and for every place when it has no position and no order.
+    pub assets: [Option<AssetMargin>; MAX_MARKETS],
+}
+
+impl TraderView {
+    /// The trader's health, as [`margin::trading_health`] computes it.
+    ///
+    /// # Errors
+    /// An error of [`margin::trading_health`], which refuses a position or orders in a
+    /// market the configuration does not pin.
+    pub fn health(&self) -> Result<TradingHealth, ProgramError> {
+        margin::trading_health(&self.margin, self.assets.iter().flatten())
+    }
+
+    /// The trader's position in each pinned market, in base lots, in the configuration's
+    /// order: positive long, negative short, zero where the views report none.
+    #[must_use]
+    pub fn positions(&self) -> [i64; MAX_MARKETS] {
+        self.assets
+            .map(|asset| asset.map_or(0, |asset| asset.base_lots))
+    }
+}
+
+/// What Hawkeye's views report of the trader account: one view of the margin, then, when the
+/// account has a position or orders, one view of each pinned market.
+///
+/// # Errors
+/// An error of [`view_margin`] or [`view_asset`].
+pub fn view_trader<'a>(
     accounts: &Views<'a>,
     buffers: &mut CpiBuffers<'a, '_>,
     env: &impl Env,
-) -> Result<TradingHealth, ProgramError> {
+) -> Result<TraderView, ProgramError> {
     let margin = view_margin(accounts, buffers, env)?;
     let mut assets: [Option<AssetMargin>; MAX_MARKETS] = [None; MAX_MARKETS];
     if margin.position_count > 0 {
@@ -476,7 +534,20 @@ pub fn trading_health<'a>(
             *asset = Some(view_asset(accounts, asset_id, buffers, env)?);
         }
     }
-    margin::trading_health(&margin, assets.iter().flatten())
+    Ok(TraderView { margin, assets })
+}
+
+/// The trader account's health, as [`margin::trading_health`] computes it from
+/// [`view_trader`].
+///
+/// # Errors
+/// An error of [`view_trader`] or [`TraderView::health`].
+pub fn trading_health<'a>(
+    accounts: &Views<'a>,
+    buffers: &mut CpiBuffers<'a, '_>,
+    env: &impl Env,
+) -> Result<TradingHealth, ProgramError> {
+    view_trader(accounts, buffers, env)?.health()
 }
 
 /// Calls `call` with the Ballast account's signature.
@@ -540,11 +611,28 @@ mod tests {
     const CONSUME_WITHDRAW_QUEUE: [u8; 8] = [228, 40, 211, 139, 39, 212, 116, 113];
     const VIEW_MARGIN_FOR_ASSET: [u8; 8] = [32, 18, 175, 254, 161, 237, 77, 155];
 
+    /// Anchor's discriminator of the instruction `name`: the first 8 bytes of
+    /// `sha256("global:<name>")`, the rule the pinned discriminators follow.
+    fn anchors(name: &str) -> [u8; 8] {
+        use sha2::{Digest, Sha256};
+        let hash = Sha256::digest(format!("global:{name}").as_bytes());
+        hash.get(..8)
+            .and_then(|prefix| prefix.try_into().ok())
+            .unwrap()
+    }
+
     #[test]
     fn the_instructions_encoded_here_match_the_idl() {
         assert_eq!(
             PhoenixInstruction::ConsumeWithdrawQueue.discriminant(),
             CONSUME_WITHDRAW_QUEUE
+        );
+        assert_eq!(anchors("consume_withdraw_queue"), CONSUME_WITHDRAW_QUEUE);
+        assert_eq!(anchors("view_margin_for_asset"), VIEW_MARGIN_FOR_ASSET);
+        // No discriminator of `view_bbo` is pinned from an IDL: it is checked against the rule.
+        assert_eq!(
+            HawkeyeInstruction::ViewBbo.discriminant(),
+            anchors("view_bbo")
         );
         let data = view_asset_data(0x0102_0304);
         assert_eq!(data[..8], VIEW_MARGIN_FOR_ASSET);
@@ -571,6 +659,7 @@ mod tests {
         }
     }
 
+    /// Threat: T-19, T-27.
     #[test]
     fn a_reduction_is_reduce_only_with_a_limit_and_no_minimum() {
         let order = reduce_only(Side::Ask, 1_423, 14_000);

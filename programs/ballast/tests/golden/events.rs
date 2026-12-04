@@ -1209,7 +1209,7 @@ fn health_json(health: &Health) -> Value {
 }
 
 /// What a reader decodes both venues' health for a decision to.
-fn decision_health_json(health: &DecisionHealth) -> Value {
+pub(crate) fn decision_health_json(health: &DecisionHealth) -> Value {
     json!({
         "lending": lending_json(&health.lending),
         "trading": trading_json(&health.trading),

@@ -151,11 +151,11 @@ fn a_top_up_borrows_deposits_and_emits_protected() {
     assert_eq!(event.fraction_bps.get(), 0);
     assert_eq!(event.queued, 0);
     // $10,000 of collateral and $4,000 of debt: the borrow cap of 50% allows $5,000, the
-    // nearest of the obligation's $7,000 and the trigger's $6,000.
-    assert_eq!(
-        lending_dollars(&event.before),
-        [10_000, 4_000, 5_000, 8_000]
-    );
+    // nearest of the obligation's $7,000 and the trigger's $6,000, less the unit the read
+    // after a borrow may round up.
+    let [collateral, debt, _, liquidation] = lending_dollars(&event.before);
+    assert_eq!([collateral, debt, liquidation], [10_000, 4_000, 8_000]);
+    assert_eq!(event.before.lending.allowed_debt.get(), 5_000 * USDC - 1);
     assert_eq!(trading_dollars(&event.before), [1_000, 200]);
     // klend's accounts read the same after, off-chain; Hawkeye's views say the top-up landed.
     assert_eq!(event.after.lending, event.before.lending);
@@ -167,6 +167,7 @@ fn a_top_up_borrows_deposits_and_emits_protected() {
     assert_eq!(read(&outcome.accounts[1]), expected);
 }
 
+/// Threat: T-20, T-25.
 #[test]
 fn a_top_up_takes_no_arguments() {
     let accounts = top_up_accounts(&Venues::healthy(Tag::TopUpTrading));
@@ -177,6 +178,7 @@ fn a_top_up_takes_no_arguments() {
     assert_refused(&outcome, &accounts, BallastError::InvalidInstructionData);
 }
 
+/// Threat: T-23.
 #[test]
 fn a_top_up_runs_only_while_the_autopilot_protects() {
     for mode in [Mode::Off, Mode::WarnOnly] {
@@ -191,6 +193,7 @@ fn a_top_up_runs_only_while_the_autopilot_protects() {
     }
 }
 
+/// Threat: T-53.
 #[test]
 fn settings_waiting_for_their_delay_are_not_in_force() {
     // Protection off, waiting: the settings in force still protect.
@@ -209,6 +212,7 @@ fn settings_waiting_for_their_delay_are_not_in_force() {
     assert_eq!(outcome.result, Ok(()));
 }
 
+/// Threat: T-22.
 #[test]
 fn a_trader_within_its_band_needs_no_top_up() {
     let accounts = top_up_accounts(&Venues::healthy(Tag::TopUpTrading));
@@ -217,6 +221,7 @@ fn a_trader_within_its_band_needs_no_top_up() {
     assert_refused(&outcome, &accounts, BallastError::NotTriggered);
 }
 
+/// Threat: T-22, T-44.
 #[test]
 fn another_action_belongs_to_another_remedy() {
     let refused = |venues: &Venues, before: (i64, u64)| {
@@ -254,6 +259,7 @@ fn another_action_belongs_to_another_remedy() {
     refused(&little, BELOW);
 }
 
+/// Threat: T-24, T-36.
 #[test]
 fn a_lending_venue_without_a_position_to_act_on_lends_nothing() {
     // klend closed the obligation: no position, nothing to borrow against.
@@ -277,6 +283,7 @@ fn a_lending_venue_without_a_position_to_act_on_lends_nothing() {
     assert_refused(&outcome, &accounts, BallastError::OtherRemedy);
 }
 
+/// Threat: T-24.
 #[test]
 fn a_top_up_reads_only_fresh_health() {
     // Off-chain klend's refresh does nothing, so an obligation of another slot stays stale.
@@ -291,6 +298,7 @@ fn a_top_up_reads_only_fresh_health() {
     assert_refused(&outcome, &accounts, KaminoError::ObligationStale);
 }
 
+/// Threat: T-14.
 #[test]
 fn the_trading_venue_must_be_healthier_after() {
     let accounts = top_up_accounts(&Venues::healthy(Tag::TopUpTrading));
@@ -302,6 +310,7 @@ fn the_trading_venue_must_be_healthier_after() {
     assert_refused(&outcome, &accounts, BallastError::NotHealthier);
 }
 
+/// Threat: T-42.
 #[test]
 fn a_top_up_runs_while_a_withdrawal_is_pending() {
     // The autopilot's own withdrawal, recorded.
@@ -330,6 +339,7 @@ fn a_top_up_runs_while_a_withdrawal_is_pending() {
     assert_eq!(event.after.trading.equity.get(), 1_699_500_000);
 }
 
+/// Threat: T-42.
 #[test]
 fn another_traders_request_is_not_the_accounts() {
     let theirs = Request {
@@ -348,6 +358,7 @@ fn another_traders_request_is_not_the_accounts() {
     assert_eq!(event.before.trading.equity.get(), 999_500_000);
 }
 
+/// Threat: T-04, T-17.
 #[test]
 fn the_token_accounts_are_the_accounts_associated_ones() {
     for (name, elsewhere) in [
@@ -377,6 +388,7 @@ fn the_token_accounts_are_the_accounts_associated_ones() {
     }
 }
 
+/// Threat: T-03.
 #[test]
 fn the_lending_venue_must_lend_the_usdc_the_trading_venue_takes() {
     let other_dollar = Venues {
@@ -399,6 +411,7 @@ fn in_transaction(instructions: &[(Pubkey, Vec<u8>)], current: u16) -> Vec<Accou
     top_up_accounts(&venues)
 }
 
+/// Threat: T-29, T-30, T-31, T-33.
 #[test]
 fn a_top_up_runs_at_the_top_level_among_what_a_keeper_needs() {
     let top_up = (ballast_program::ID, vec![Tag::TopUpTrading as u8]);
@@ -420,6 +433,7 @@ fn a_top_up_runs_at_the_top_level_among_what_a_keeper_needs() {
     assert_refused(&outcome, &accounts, BallastError::CalledByProgram);
 }
 
+/// Threat: T-66.
 #[test]
 fn anyone_may_call_a_remedy() {
     let mut accounts = top_up_accounts(&Venues::healthy(Tag::TopUpTrading));
@@ -463,6 +477,7 @@ fn repayment(tag: Tag, accounts: &[Account]) -> Outcome {
     remedy(tag, accounts, triggering(tag).1, None)
 }
 
+/// Threat: T-42.
 #[test]
 fn a_withdrawal_phoenix_neither_paid_nor_queued_is_refused() {
     for tag in REPAYMENTS {
@@ -476,6 +491,7 @@ fn a_withdrawal_phoenix_neither_paid_nor_queued_is_refused() {
     }
 }
 
+/// Threat: T-42.
 #[test]
 fn a_repayment_waits_for_any_pending_withdrawal() {
     for tag in REPAYMENTS {
@@ -496,6 +512,7 @@ fn a_repayment_waits_for_any_pending_withdrawal() {
     }
 }
 
+/// Threat: T-22.
 #[test]
 fn each_repayment_runs_only_its_own_action() {
     let refused = |tag: Tag, values: Values, trader: (i64, u64), error: BallastError| {
@@ -532,6 +549,7 @@ fn each_repayment_runs_only_its_own_action() {
     );
 }
 
+/// Threat: T-25.
 #[test]
 fn the_rule_returns_at_most_the_debt_once_it_reaches_the_threshold() {
     // $40 of debt: the most the rule would return, below the threshold of $50.
@@ -547,6 +565,7 @@ fn the_rule_returns_at_most_the_debt_once_it_reaches_the_threshold() {
     }
 }
 
+/// Threat: T-23.
 #[test]
 fn a_repayment_runs_only_while_the_autopilot_protects() {
     for tag in REPAYMENTS {
@@ -561,6 +580,7 @@ fn a_repayment_runs_only_while_the_autopilot_protects() {
     }
 }
 
+/// Threat: T-25.
 #[test]
 fn a_repayment_takes_no_arguments() {
     for tag in REPAYMENTS {
@@ -572,6 +592,7 @@ fn a_repayment_takes_no_arguments() {
     }
 }
 
+/// Threat: T-04, T-17.
 #[test]
 fn a_repayments_token_accounts_are_the_accounts_associated_ones() {
     for tag in REPAYMENTS {
@@ -598,6 +619,7 @@ fn a_repayments_token_accounts_are_the_accounts_associated_ones() {
     }
 }
 
+/// Threat: T-03.
 #[test]
 fn the_repayments_accounts_are_checked_before_anything_is_sent() {
     for tag in REPAYMENTS {
@@ -613,6 +635,7 @@ fn the_repayments_accounts_are_checked_before_anything_is_sent() {
     }
 }
 
+/// Threat: T-29, T-30, T-31, T-33.
 #[test]
 fn a_repayment_runs_at_the_top_level_among_what_a_keeper_needs() {
     for tag in REPAYMENTS {

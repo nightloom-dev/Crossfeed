@@ -23,7 +23,7 @@ use ballast_program::error::BallastError;
 use ballast_program::instruction::AccountSpec;
 use ballast_program::state::SEED;
 use ballast_program::venues::phoenix::accounts::{
-    Crank, Deposit, Ember, Market, Register, TRADER_DISCRIMINANT, Views, Wallet, Withdraw,
+    Crank, Deposit, Ember, Market, Markets, Register, TRADER_DISCRIMINANT, Views, Wallet, Withdraw,
 };
 use ballast_program::venues::phoenix::address::{
     ACTIVE_TRADER_BUFFER, EMBER, EMBER_STATE, EMBER_VAULT, ETERNAL, GLOBAL_CONFIG,
@@ -38,8 +38,8 @@ use phoenix_rise_ix::deposit_funds::{DepositFundsParams, create_deposit_funds_ix
 use phoenix_rise_ix::ember_deposit::{EmberDepositParams, create_ember_deposit_ix};
 use phoenix_rise_ix::ember_withdraw::{EmberWithdrawParams, create_ember_withdraw_ix};
 use phoenix_rise_ix::hawkeye::{
-    HawkeyeTraderViewAccounts, create_hawkeye_view_margin_for_asset_ix,
-    create_hawkeye_view_margin_ix,
+    HawkeyeBboViewAccounts, HawkeyeTraderViewAccounts, create_hawkeye_view_bbo_ix,
+    create_hawkeye_view_margin_for_asset_ix, create_hawkeye_view_margin_ix,
 };
 use phoenix_rise_ix::market_order::{MarketOrderParams, create_place_market_order_ix};
 use phoenix_rise_ix::register_trader::{RegisterTraderParams, create_register_trader_ix};
@@ -179,6 +179,8 @@ enum Op {
     Crank,
     Place,
     Reduce,
+    /// An autopilot's reduction: an order on every pinned market ([`Markets`]).
+    Reduction,
     CancelAll,
     ViewMargin,
     ViewAsset,
@@ -186,7 +188,7 @@ enum Op {
 }
 
 impl Op {
-    const ALL: [Self; 12] = [
+    const ALL: [Self; 13] = [
         Self::Register,
         Self::Wrap,
         Self::Unwrap,
@@ -195,6 +197,7 @@ impl Op {
         Self::Crank,
         Self::Place,
         Self::Reduce,
+        Self::Reduction,
         Self::CancelAll,
         Self::ViewMargin,
         Self::ViewAsset,
@@ -306,6 +309,23 @@ impl Op {
                 (Book, exchange(eth().orderbook).writable()),
                 (Book, exchange(eth().splines).writable()),
             ],
+            // The configuration pins two markets: the third place holds this program, which
+            // the runtime passes read-only whatever the transaction asks.
+            Self::Reduction => vec![
+                eternal,
+                log,
+                config,
+                trader,
+                map,
+                index,
+                buffer,
+                (Book, exchange(sol().orderbook).writable()),
+                (Book, exchange(sol().splines).writable()),
+                (Book, exchange(eth().orderbook).writable()),
+                (Book, exchange(eth().splines).writable()),
+                (Book, Account::program(ballast_program::ID)),
+                (Book, Account::program(ballast_program::ID)),
+            ],
             Self::ViewMargin | Self::ViewAsset | Self::Health => [
                 (Program, Account::program(HAWKEYE)),
                 eternal,
@@ -372,6 +392,15 @@ impl Op {
             Self::Reduce => checked(Market::new(ballast, venue), |accounts| {
                 capture(ballast, |buffers| {
                     cpi::reduce(&accounts, Side::Ask, LOTS, LIMIT, buffers)
+                })
+            }),
+            // A reduction on each market in turn: the last sent, ETH's, is the one captured.
+            Self::Reduction => checked(Markets::new(ballast, venue), |accounts| {
+                capture(ballast, |buffers| {
+                    accounts
+                        .markets()
+                        .flatten()
+                        .try_for_each(|market| cpi::reduce(market, Side::Ask, LOTS, LIMIT, buffers))
                 })
             }),
             Self::CancelAll => checked(Market::new(ballast, venue), |accounts| {
@@ -593,14 +622,14 @@ fn the_crank_is_consume_withdraw_queue_as_the_idl_lists_it() {
     );
 }
 
-#[test]
-fn a_reduction_is_a_reduce_only_market_order_with_a_limit() {
+/// The reduce-only sell of [`LOTS`] at [`LIMIT`] on `market`, as `phoenix-rise-ix` builds it.
+fn reduce_only_sell(market: &PhoenixMarket) -> Instruction {
     let params = MarketOrderParams::builder()
         .trader(BALLAST.into())
         .trader_account(TRADER.into())
         .perp_asset_map(PERP_ASSET_MAP.into())
-        .orderbook(eth().orderbook.into())
-        .spline_collection(eth().splines.into())
+        .orderbook(market.orderbook.into())
+        .spline_collection(market.splines.into())
         .global_trader_index(vec![GLOBAL_TRADER_INDEX.into()])
         .active_trader_buffer(vec![ACTIVE_TRADER_BUFFER.into()])
         .side(Side::Ask)
@@ -610,8 +639,78 @@ fn a_reduction_is_a_reduce_only_market_order_with_a_limit() {
         .order_flags(OrderFlags::ReduceOnly)
         .build()
         .unwrap();
-    let instruction = create_place_market_order_ix(params).unwrap();
+    create_place_market_order_ix(params).unwrap()
+}
+
+#[test]
+fn a_reduction_is_a_reduce_only_market_order_with_a_limit() {
+    let instruction = reduce_only_sell(&eth());
     assert_sends(Op::Reduce, &ETERNAL, &instruction, PLACE_MARKET_ORDER);
+    assert_sends(Op::Reduction, &ETERNAL, &instruction, PLACE_MARKET_ORDER);
+}
+
+#[test]
+fn a_reduction_takes_every_pinned_market_in_the_configurations_order() {
+    let accounts = accounts_of(Op::Reduction);
+    let (wallet, venue) = accounts.infos().split_first().unwrap();
+    let markets = Markets::new(wallet, venue).unwrap();
+    let pinned: Vec<Option<PhoenixMarket>> = markets
+        .markets()
+        .map(|market| market.map(|market| *market.market()))
+        .collect();
+    assert_eq!(pinned, [Some(sol()), Some(eth()), None]);
+    // Each market's order goes to its own book.
+    for (market, pinned) in markets.markets().flatten().zip([sol(), eth()]) {
+        let sent = capture(wallet, |buffers| {
+            cpi::reduce(market, Side::Ask, LOTS, LIMIT, buffers)
+        });
+        let (_, expected) = built(&reduce_only_sell(&pinned));
+        assert_eq!(sent, (Ok(()), expected), "{pinned:?}");
+    }
+}
+
+#[test]
+fn a_reduction_takes_each_market_at_its_place_and_nothing_where_there_is_none() {
+    let run = |edit: fn(&mut Vec<Account>)| {
+        let mut venue = Op::Reduction.venue();
+        edit(&mut venue);
+        Op::Reduction.run(&ballast(), &venue)
+    };
+    let unknown = (Err(PhoenixError::UnknownMarket.into()), Sent::default());
+    // The markets swapped: a caller does not choose which market comes first.
+    assert_eq!(
+        run(|venue| {
+            venue.swap(7, 9);
+            venue.swap(8, 10);
+        }),
+        unknown
+    );
+    // SOL's order book with ETH's splines.
+    assert_eq!(run(|venue| venue[8].key = eth().splines), unknown);
+    // This program's address in a pinned market's place: a caller cannot leave one out.
+    assert_eq!(
+        run(|venue| {
+            venue[7] = Account::program(ballast_program::ID);
+            venue[8] = Account::program(ballast_program::ID);
+        }),
+        unknown
+    );
+    // A pinned market's books where there is no market.
+    assert_eq!(
+        run(|venue| {
+            venue[11] = venue[7].clone();
+            venue[12] = venue[8].clone();
+        }),
+        unknown
+    );
+    // Where there is no market, this program's address is checked alone, whatever the flags.
+    assert_eq!(
+        run(|venue| {
+            venue[11].writable = true;
+            venue[12].writable = true;
+        }),
+        Op::Reduction.sent()
+    );
 }
 
 #[test]
@@ -678,19 +777,65 @@ fn the_views_are_hawkeyes() {
 }
 
 #[test]
+fn a_markets_prices_are_hawkeyes_view_bbo() {
+    // The views' accounts, then those of an order on ETH's market.
+    let accounts = Accounts::new(
+        &iter::once(ballast())
+            .chain(Op::ViewMargin.venue())
+            .chain(Op::Reduce.venue())
+            .collect::<Vec<_>>(),
+    );
+    let (wallet, venue) = accounts.infos().split_first().unwrap();
+    let (views, market) = venue.split_at(Views::LEN);
+    let views = Views::new(wallet, views).unwrap();
+    let market = Market::new(wallet, market).unwrap();
+    let (result, sent) = capture(wallet, |buffers| {
+        cpi::view_prices(&views, &market, buffers, &Syscalls).map(drop)
+    });
+    // Off-chain the view sets no return data.
+    assert_eq!(result, Err(PhoenixError::MissingReturnData.into()));
+    let bbo = create_hawkeye_view_bbo_ix(HawkeyeBboViewAccounts {
+        phoenix_program_id: ETERNAL.into(),
+        global_config: GLOBAL_CONFIG.into(),
+        global_trader_index: vec![GLOBAL_TRADER_INDEX.into()],
+        active_trader_buffer: vec![ACTIVE_TRADER_BUFFER.into()],
+        perp_asset_map: PERP_ASSET_MAP.into(),
+        orderbook: eth().orderbook.into(),
+        spline_collection: eth().splines.into(),
+    });
+    assert_eq!(built(&bbo), (HAWKEYE, sent.clone()));
+    // The view takes no arguments: the data is its discriminator alone. Every account is read
+    // only, the market's included, though an order on it changes them.
+    assert_eq!(sent.data.len(), 8);
+    assert!(
+        sent.accounts
+            .iter()
+            .all(|meta| !meta.writable && !meta.signer)
+    );
+}
+
+#[test]
 fn each_group_lists_its_accounts_as_the_operations_take_them() {
-    let groups: [(&[AccountSpec], Op); 5] = [
+    let groups: [(&[AccountSpec], Op); 6] = [
         (&Ember::ACCOUNTS, Op::Wrap),
         (&Deposit::ACCOUNTS, Op::Deposit),
         (&Withdraw::ACCOUNTS, Op::Withdraw),
         (&Market::ACCOUNTS, Op::Reduce),
+        (&Markets::ACCOUNTS, Op::Reduction),
         (&Views::ACCOUNTS, Op::ViewMargin),
     ];
     for (specs, op) in groups {
         let accounts = op.accounts();
         assert_eq!(specs.len(), accounts.len(), "{op:?}");
         for (spec, (role, account)) in specs.iter().zip(accounts) {
-            assert_eq!(spec.writable, account.writable, "{op:?} {}", spec.name);
+            // A place without a market holds this program, which the runtime passes read-only.
+            let placeholder = account.key == ballast_program::ID;
+            assert_eq!(
+                spec.writable && !placeholder,
+                account.writable,
+                "{op:?} {}",
+                spec.name
+            );
             assert!(!spec.signer && !account.signer, "{op:?} {}", spec.name);
             // A program or an exchange account is at a fixed address; the adapter checks
             // every other account against the configuration or the Ballast account.
@@ -706,11 +851,12 @@ fn each_group_lists_its_accounts_as_the_operations_take_them() {
 
 #[test]
 fn a_shared_account_has_the_same_name_in_every_group() {
-    let groups: [&[AccountSpec]; 5] = [
+    let groups: [&[AccountSpec]; 6] = [
         &Ember::ACCOUNTS,
         &Deposit::ACCOUNTS,
         &Withdraw::ACCOUNTS,
         &Market::ACCOUNTS,
+        &Markets::ACCOUNTS,
         &Views::ACCOUNTS,
     ];
     let specs: Vec<&AccountSpec> = groups.into_iter().flatten().collect();
@@ -745,6 +891,7 @@ fn the_ballast_account_signs_only_where_phoenix_asks_the_wallet_to() {
                 | Op::Withdraw
                 | Op::Place
                 | Op::Reduce
+                | Op::Reduction
                 | Op::CancelAll
         );
         let named = !matches!(op, Op::ViewMargin | Op::ViewAsset | Op::Health);

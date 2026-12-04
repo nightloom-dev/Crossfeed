@@ -38,6 +38,7 @@ Program: `Ba11ast1111111111111111111111111111111111111`.
 | `0x41` | [`top_up_trading`](#top_up_trading) | anyone | 42 | 0 |
 | `0x42` | [`repay_lending`](#repay_lending) | anyone | 42 | 0 |
 | `0x43` | [`return_excess`](#return_excess) | anyone | 42 | 0 |
+| `0x44` | [`reduce_trading`](#reduce_trading) | anyone | 35 | 0 |
 | `0x45` | [`finish_withdrawal`](#finish_withdrawal) | anyone | 33 | 0 |
 
 ## `create_account`
@@ -1084,6 +1085,82 @@ trading venue queued the withdrawal.
 | 39 | `ember_vault` |  | yes | `FKcEb4TdPDTRuMnQDpSEPQBcrm15S73xiUD6Qf8ZLUkq` | Ember's vault of the USDC it wraps |
 | 40 | `event_authority` |  |  | `B4cBfcrD6f1MdU4PVRrHXZewnuUZEQrhzKqBhXSJMUpi` | the event authority, which signs the instruction's events |
 | 41 | `program` |  |  | `Ba11ast1111111111111111111111111111111111111` | this program, which the instruction's events call |
+
+### Arguments
+
+None: the data is the tag alone.
+
+## `reduce_trading`
+
+Tag `0x44`.
+
+`reduce_trading`, anyone, when the autopilot's rule says so: close a share of every position
+on the trading venue with reduce-only orders (ADR 0009).
+
+The rule is the precondition, run on what the instruction reads (`autopilot`): the
+instruction refuses unless its action is `ReduceTrading`, and takes the fraction from it.
+While a withdrawal is pending it refuses, unless the trading venue is below its minimum:
+above it, the rule reduces the hedge only to free margin for lending, and that margin
+cannot leave the venue before the pending request is paid.
+
+It then:
+1. sends, on each pinned market with a position, a reduce-only order for the fraction of
+   the position the decision read, rounded up, limited by the venue's index price worsened
+   by the settings' maximum slippage (`Session::reduce`). The
+   index price must be fresh, and every limit is set before the first order is sent;
+2. reads the trading venue again, as the decision read it: no position may be larger than
+   before or on the other side ([`BallastError::PositionGrew`](errors.md)), and equity over
+   maintenance margin must have risen ([`BallastError::NotHealthier`](errors.md)). A book that fills
+   nothing within the limits leaves the health as it was, and the instruction fails.
+
+It takes every pinned market's order book and splines, in the configuration's order, so
+that a caller cannot choose which hedge to cut.
+
+On-chain the transaction holds more accounts than fit in it by address: a keeper sends it
+with an address lookup table.
+
+Emits [`OrderSent`](events.md#ordersent), reduced, for each order it sent, then
+[`Protected`](events.md#protected): the fraction, and no amount.
+
+### Accounts
+
+| # | Account | Signs | Writable | Address | What it is |
+| --- | --- | --- | --- | --- | --- |
+| 0 | `caller` | yes |  |  | whoever sends the instruction: anyone, a keeper |
+| 1 | `account` |  | yes |  | the Ballast account the autopilot protects |
+| 2 | `klend` |  |  | `KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD` | Kamino Lend |
+| 3 | `token_program` |  |  | `TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA` | SPL Token |
+| 4 | `farms` |  |  | `FarmsPZpWu9i7Kky8tPN37rs2TpmMrAZrC7S7vJa91Hr` | Kamino Farms |
+| 5 | `instructions_sysvar` |  |  | `Sysvar1nstructions1111111111111111111111111` | the instructions sysvar |
+| 6 | `lending_market` |  |  |  | the lending market the venue pinned |
+| 7 | `obligation` |  | yes |  | the account's obligation, the one the venue pinned |
+| 8 | `collateral_reserve` |  | yes |  | the collateral reserve the venue pinned |
+| 9 | `collateral_pyth` |  |  |  | the collateral reserve's Pyth price, or the klend program if it has none |
+| 10 | `collateral_switchboard_price` |  |  |  | the collateral reserve's Switchboard price, or the klend program if it has none |
+| 11 | `collateral_switchboard_twap` |  |  |  | the collateral reserve's Switchboard TWAP, or the klend program if it has none |
+| 12 | `collateral_scope_prices` |  |  |  | the collateral reserve's Scope prices, or the klend program if it has none |
+| 13 | `debt_reserve` |  | yes |  | the debt reserve the venue pinned |
+| 14 | `debt_pyth` |  |  |  | the debt reserve's Pyth price, or the klend program if it has none |
+| 15 | `debt_switchboard_price` |  |  |  | the debt reserve's Switchboard price, or the klend program if it has none |
+| 16 | `debt_switchboard_twap` |  |  |  | the debt reserve's Switchboard TWAP, or the klend program if it has none |
+| 17 | `debt_scope_prices` |  |  |  | the debt reserve's Scope prices, or the klend program if it has none |
+| 18 | `hawkeye` |  |  | `RiSeVw3ZjNfsaXPRb4mgaqYaEEt41pNNJoDvVh7pgQj` | Phoenix's program that reports margin, Hawkeye |
+| 19 | `eternal` |  |  | `EtrnLzgbS7nMMy5fbD42kXiUzGg8XQzJ972Xtk1cjWih` | Phoenix's exchange program, Eternal |
+| 20 | `global_config` |  | yes | `2zskx2iyCvb6Stg7RBZkt1f6MrF4dpYtMG3yMvKwqtUZ` | Phoenix's global configuration |
+| 21 | `global_trader_index` |  | yes | `HCrPXLByGqRh2szQi3gj7oRdRVBNi1gccAyn4CQCT3HK` | Phoenix's index of trader accounts |
+| 22 | `active_trader_buffer` |  | yes | `2U32rSzzrQS3eVmGHsnbw5kcqKF3wQXpHGd3hMq5YJok` | Phoenix's buffer of active traders |
+| 23 | `perp_asset_map` |  | yes | `2nHGAaEw3D5dd4hVueaUNoygkQFmoeKqRQWnSPqSMFUC` | Phoenix's map of its perp assets |
+| 24 | `trader_account` |  | yes |  | the account's Phoenix trader account, the one the venue pinned |
+| 25 | `withdraw_queue` |  |  | `3c3NTwpg7yW91FxijkHBXwVH1xUifun3Z8TC5eW5Si3K` | Phoenix's queue of withdrawals |
+| 26 | `log_authority` |  |  | `GdxfTLSsdSY37G6fZoYtdGDSfgFnbT2EmRpuePZxWShS` | Eternal's log authority |
+| 27 | `orderbook_0` |  | yes |  | the order book of the first market the venue pinned |
+| 28 | `splines_0` |  | yes |  | the first market's splines |
+| 29 | `orderbook_1` |  | yes |  | the order book of the second market the venue pinned; if none, this program's address, read-only |
+| 30 | `splines_1` |  | yes |  | the second market's splines; if none, this program's address, read-only |
+| 31 | `orderbook_2` |  | yes |  | the order book of the third market the venue pinned; if none, this program's address, read-only |
+| 32 | `splines_2` |  | yes |  | the third market's splines; if none, this program's address, read-only |
+| 33 | `event_authority` |  |  | `B4cBfcrD6f1MdU4PVRrHXZewnuUZEQrhzKqBhXSJMUpi` | the event authority, which signs the instruction's events |
+| 34 | `program` |  |  | `Ba11ast1111111111111111111111111111111111111` | this program, which the instruction's events call |
 
 ### Arguments
 

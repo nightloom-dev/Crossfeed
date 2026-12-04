@@ -53,6 +53,7 @@ pub fn process(
         Tag::TopUpTrading => instructions::top_up_trading::process(accounts, args, env),
         Tag::RepayLending => instructions::repay_lending::process(accounts, args, env),
         Tag::ReturnExcess => instructions::return_excess::process(accounts, args, env),
+        Tag::ReduceTrading => instructions::reduce_trading::process(accounts, args, env),
         Tag::FinishWithdrawal => instructions::finish_withdrawal::process(accounts, args, env),
     }
 }

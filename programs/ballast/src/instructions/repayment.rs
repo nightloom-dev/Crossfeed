@@ -103,7 +103,7 @@ pub fn process(
     let withdrawn = autopilot
         .trading
         .withdraw(autopilot.account(), &withdraw_accounts, amount)?;
-    let (trading, _) = autopilot.trading.decision_health(env)?;
+    let trading = autopilot.trading.read(env)?.health;
     envelope::trading(&trading, &autopilot.settings.trading)?;
     let done = match withdrawn {
         Withdrawn::Paid(received) => {

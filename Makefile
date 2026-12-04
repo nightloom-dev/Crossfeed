@@ -1,7 +1,7 @@
 # Single entry point for every check. CI runs exactly these targets.
 # `make check` must pass on a clean machine before any merge.
 
-.PHONY: help check rust-check ts-check ux-check fmt install test stress coverage wasm vectors copy tokens prototype-data prototype-html fork fork-snapshot fork-test backtest backtest-data replay-data
+.PHONY: help check rust-check ts-check ux-check fmt install test stress fuzz mutants coverage wasm vectors copy tokens prototype-data prototype-html fork fork-snapshot fork-test backtest backtest-data replay-data
 
 # The decision rule as WebAssembly for the TypeScript clients (ADR 0002).
 WASM_TARGET := wasm32-unknown-unknown
@@ -24,11 +24,12 @@ rust-check: ## Rust: format, clippy (warnings are errors), tests
 ts-check: install wasm ## TypeScript: lint/format, typecheck, tests
 	pnpm run check
 
-# The prototype in a real browser (docs/ux/accessibility.md, "Как проверяем"). Chromium is
-# downloaded once; CI installs it with the system libraries it needs.
-ux-check: install ## Prototype in Chromium: axe (WCAG A/AA), layout, keyboard and focus, targets, motion, contrast themes, one file
+# The prototype and the web app in a real browser (docs/ux/accessibility.md, "Как
+# проверяем"). Chromium is downloaded once; CI installs it with the system libraries it needs.
+ux-check: install ## Prototype and web app in Chromium: axe (WCAG A/AA), layout, keyboard and focus, targets, motion, contrast themes, one file
 	pnpm --filter @ballast/prototype exec playwright install chromium
 	pnpm --filter @ballast/prototype run ux-check
+	pnpm --filter @ballast/web run ux-check
 
 wasm: ## Build the decision rule as WebAssembly and embed it in @ballast/math
 	cargo build --package ballast-math-wasm --release --locked --target $(WASM_TARGET)
@@ -51,8 +52,19 @@ prototype-data: wasm ## Rewrite the prototype's scenarios from the model and the
 prototype-html: install ## The prototype as one HTML file for usability sessions: apps/prototype/dist/ballast-prototype.html
 	pnpm --filter @ballast/prototype run build:single
 
-stress: ## Property tests of ballast-math on a million cases each
+stress: ## Property tests of ballast-math on a million cases each; ten thousand instruction sequences
 	PROPTEST_CASES=1000000 cargo test --package ballast-math --release --locked --test properties
+	PROPTEST_CASES=10000 cargo test --package ballast-program --release --locked --test sequences
+
+# Random sequences of the program's instructions, every invariant checked after each step
+# (ADR 0011). Nightly in CI; before a release: make fuzz FUZZ_SEQUENCES=2000000.
+FUZZ_SEQUENCES ?= 200000
+
+fuzz: ## The long run of instruction sequences on the host: FUZZ_SEQUENCES of them
+	PROPTEST_CASES=$(FUZZ_SEQUENCES) cargo test --package ballast-program --release --locked --test sequences
+
+mutants: ## Break each of the program's checks in turn: the sequences must catch every one (about ten minutes)
+	python3 -I scripts/mutants.py
 
 COVERAGE_JSON := target/llvm-cov/ballast-math.json
 

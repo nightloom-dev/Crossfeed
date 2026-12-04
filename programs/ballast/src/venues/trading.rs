@@ -13,17 +13,18 @@
 //! ([`super::lending`]).
 //!
 //! An autopilot instruction reads the venue through a [`Session`] (ADR 0009): its health for
-//! the decision, with what the venue holds in its queue of withdrawals counted as paid; and it
-//! withdraws margin through it to repay lending debt ([`Session::withdraw`]).
-//! `finish_withdrawal` reads the queue ([`Venue::queued`]) and turns the payout back into USDC
-//! ([`Payout`]).
+//! the decision, with what the venue holds in its queue of withdrawals counted as paid, and the
+//! account's positions ([`Session::read`]). It withdraws margin through it to repay lending
+//! debt ([`Session::withdraw`]), and reduces every position through it
+//! ([`Session::reduce`]). `finish_withdrawal` reads the queue ([`Venue::queued`]) and turns
+//! the payout back into USDC ([`Payout`]).
 
-use ballast_math::TradingHealth;
+use ballast_math::{Bps, TradingHealth};
 use pinocchio::account_info::AccountInfo;
 use pinocchio::program_error::ProgramError;
 use pinocchio::pubkey::Pubkey;
 
-use super::phoenix::{self, PhoenixConfig};
+use super::phoenix::{self, MAX_MARKETS, PhoenixConfig};
 use crate::env::Env;
 use crate::error::BallastError;
 use crate::state::{BallastAccount, VenueKind};
@@ -137,6 +138,61 @@ impl QueuedWithdrawals {
     pub const fn any(&self) -> bool {
         self.requests > 0
     }
+}
+
+/// The account's position in each market the trading venue pins, in the market's base lots,
+/// in the order of the venue's configuration: positive long, negative short, zero for none and
+/// for a place without a market.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Positions(pub [i64; MAX_MARKETS]);
+
+impl Positions {
+    /// Whether a position grew from these to `after`: it is larger, or on the other side, or
+    /// open where there was none (ADR 0009).
+    #[must_use]
+    pub fn grew(&self, after: &Self) -> bool {
+        self.0.iter().zip(&after.0).any(|(&before, &after)| {
+            after != 0
+                && (after.signum() != before.signum()
+                    || after.unsigned_abs() > before.unsigned_abs())
+        })
+    }
+}
+
+/// The trading venue as an autopilot instruction reads it (ADR 0009).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Reading {
+    /// Its health for a decision: what it holds in its queue of withdrawals for the account
+    /// counts as paid, with whatever the venue charges for it, since the venue keeps the
+    /// collateral until it pays.
+    pub health: TradingHealth,
+    /// What it holds in that queue, whoever asked.
+    pub queued: QueuedWithdrawals,
+    /// The account's positions.
+    pub positions: Positions,
+}
+
+/// What an autopilot's reduction closes (ADR 0009).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Reduction {
+    /// The positions, as the decision read them.
+    pub positions: Positions,
+    /// The share of each to close.
+    pub fraction: Bps,
+    /// How far from the venue's index price an order may fill: the settings' maximum
+    /// slippage.
+    pub max_slippage: Bps,
+    /// The slot the reduction runs in: the index price must be fresh in it.
+    pub slot: u64,
+}
+
+/// An order an autopilot's reduction sent, reduce-only.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MarketOrder {
+    /// The market's asset, as the venue numbers it.
+    pub asset_id: u32,
+    /// The order.
+    pub order: Order,
 }
 
 /// What a margin withdrawal by an autopilot instruction did (ADR 0009).
@@ -341,27 +397,45 @@ impl Session<'_> {
         }
     }
 
-    /// The venue's health for a decision, read in the instruction, and what it holds in its
-    /// queue of withdrawals for the account. A queued withdrawal counts as paid, with
-    /// whatever the venue charges for it: the venue keeps the collateral until it pays.
+    /// The venue as a decision reads it, in the instruction: its health, what it holds in its
+    /// queue of withdrawals for the account, and the account's positions.
     ///
     /// # Errors
-    /// The adapter's: a health or a queue it cannot read.
-    pub fn decision_health(
-        &self,
-        env: &impl Env,
-    ) -> Result<(TradingHealth, QueuedWithdrawals), ProgramError> {
+    /// The adapter's: a health, a queue or a position it cannot read.
+    pub fn read(&self, env: &impl Env) -> Result<Reading, ProgramError> {
         match self {
             Self::Phoenix(trading) => {
-                let (health, queued) = trading.decision_health(env)?;
-                Ok((
-                    health,
-                    QueuedWithdrawals {
-                        requests: queued.requests,
-                        amount: queued.amount,
+                let reading = trading.read(env)?;
+                Ok(Reading {
+                    health: reading.health,
+                    queued: QueuedWithdrawals {
+                        requests: reading.queued.requests,
+                        amount: reading.queued.amount,
                     },
-                ))
+                    positions: Positions(reading.positions),
+                })
             }
+        }
+    }
+
+    /// Closes `reduction.fraction` of every position of `reduction` for the Ballast account
+    /// `ballast`, with `accounts`, the venue's accounts of a reduction in the order its adapter
+    /// documents ([`phoenix::accounts::Markets`]): a reduce-only order on each market with a
+    /// position, limited by the venue's index price worsened by the slippage. Returns the
+    /// orders sent, at their markets' places.
+    ///
+    /// # Errors
+    /// The adapter's: an account it refuses, an index price missing or stale, or the venue's
+    /// own refusal.
+    pub fn reduce(
+        &self,
+        ballast: &AccountInfo,
+        accounts: &[AccountInfo],
+        reduction: &Reduction,
+        env: &impl Env,
+    ) -> Result<[Option<MarketOrder>; MAX_MARKETS], ProgramError> {
+        match self {
+            Self::Phoenix(trading) => trading.reduce(ballast, accounts, reduction, env),
         }
     }
 }
@@ -391,6 +465,29 @@ mod tests {
         assert!(OrderOperation::Place(order).adds_risk());
         assert!(!OrderOperation::Reduce(order).adds_risk());
         assert!(!OrderOperation::Cancel.adds_risk());
+    }
+
+    /// Threat: T-19.
+    #[test]
+    fn a_position_grows_larger_on_the_other_side_or_from_nothing() {
+        let before = Positions([100, -100, 0]);
+        // Smaller, closed, or the same: none grew.
+        assert!(!before.grew(&Positions([60, -60, 0])));
+        assert!(!before.grew(&Positions([0, 0, 0])));
+        assert!(!before.grew(&before));
+        // Larger, on either side.
+        assert!(before.grew(&Positions([101, -100, 0])));
+        assert!(before.grew(&Positions([100, -101, 0])));
+        // Through zero to the other side, however small.
+        assert!(before.grew(&Positions([-1, -100, 0])));
+        assert!(before.grew(&Positions([100, 1, 0])));
+        // Open where there was none.
+        assert!(before.grew(&Positions([100, -100, 1])));
+        assert!(before.grew(&Positions([100, -100, -1])));
+        // At the ends of the type.
+        let shortest = Positions([i64::MIN, 0, 0]);
+        assert!(!shortest.grew(&shortest));
+        assert!(Positions([i64::MAX, 0, 0]).grew(&shortest));
     }
 
     #[test]

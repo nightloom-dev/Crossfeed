@@ -3,10 +3,12 @@
 //! the USDC reserve lending the USDC Phoenix takes, refreshed with every price check and far
 //! from its limits; the instructions sysvar of the transaction; Phoenix's withdraw queue as
 //! Phoenix writes it; the token account that holds a queued withdrawal's payout; and what
-//! Hawkeye's views return before and after the action.
+//! Hawkeye's views return before and after the action, the markets' prices for a reduction
+//! among them.
 //!
 //! A remedy's accounts are built by name from the groups that list them, each the first
-//! group's, as the program merges its lists ([`by_name`]).
+//! group's, as the program merges its lists ([`by_name`]). The places of markets the
+//! configuration does not pin hold this program, read-only, as the runtime passes it.
 //!
 //! Off-chain a CPI does nothing: a borrow pays nothing in and a deposit takes nothing out, so
 //! the amounts a remedy measures are zero, and the venues' health after is what klend's
@@ -24,8 +26,9 @@ use ballast_program::venues::phoenix::address::{
     ETERNAL, PHOENIX_USDC_MINT, SPL_TOKEN, USDC_MINT, WITHDRAW_QUEUE,
 };
 use ballast_program::venues::phoenix::queue::{QUEUE_DISCRIMINANT, QUEUE_LEN};
+use ballast_program::venues::phoenix::{MAX_MARKETS, PhoenixConfig};
 use klend_interface::state::{PodU128, Reserve};
-use phoenix_rise_ix::hawkeye::ViewMarginReturn;
+use phoenix_rise_ix::hawkeye::{ViewAssetReturn, ViewMarginReturn};
 use pinocchio::pubkey::Pubkey;
 use solana_address::Address;
 use solana_instruction::{BorrowedAccountMeta, BorrowedInstruction};
@@ -97,6 +100,13 @@ pub const ABOVE_TRIGGER: Values = Values {
     ..HEALTHY
 };
 
+/// An obligation at the fixtures' borrow cap of 50%: $5,000 of debt against $10,000 of
+/// collateral, nothing left to borrow. A trader below its minimum is then reduced.
+pub const AT_CAP: Values = Values {
+    debt: 5_000,
+    ..HEALTHY
+};
+
 /// A trader with $700 free above its target of 900%: $2,500 of equity against $200 of
 /// maintenance margin. With the lending venue [`ABOVE_TRIGGER`], the rule repays $700.
 pub const FREE: (i64, u64) = (2_500, 200);
@@ -117,6 +127,13 @@ pub fn our_withdrawal() -> PendingWithdrawal {
 /// The account's state: the fixtures' settings in force, both venues open.
 pub fn opened() -> BallastAccount {
     kamino::opened(phoenix::opened(state(&settings(), PendingSettings::NONE)))
+}
+
+/// [`opened`], with Phoenix open on the first `markets` of the fixtures' markets only.
+pub fn opened_on(markets: usize) -> BallastAccount {
+    let mut state = state(&settings(), PendingSettings::NONE);
+    state.open_venue(&phoenix::config(markets)).unwrap();
+    kamino::opened(state)
 }
 
 /// The keys of the debt reserve a remedy borrows from: the fixtures' USDC reserve, lending
@@ -302,6 +319,20 @@ pub fn accounts(tag: Tag, venues: &Venues) -> Vec<Account> {
     named.insert("event_authority", event_authority());
     named.insert("program", program());
     by_name(&mut named, &lending_specs, lending);
+    // A reduction's places of markets the configuration does not pin.
+    let pinned = venues
+        .state
+        .venue::<PhoenixConfig>()
+        .map_or(0, |config| config.markets().count());
+    for spec in tag.accounts() {
+        let place = spec
+            .name
+            .strip_prefix("orderbook_")
+            .or_else(|| spec.name.strip_prefix("splines_"));
+        if place.is_some_and(|at| at.parse::<usize>().unwrap() >= pinned) {
+            named.insert(spec.name, program());
+        }
+    }
     by_name_phoenix(&mut named, tag.accounts());
     tag.accounts()
         .iter()
@@ -309,7 +340,8 @@ pub fn accounts(tag: Tag, venues: &Venues) -> Vec<Account> {
             let Some(account) = named.get(spec.name).cloned() else {
                 unreachable!("no fixture named {}", spec.name)
             };
-            if spec.writable {
+            // This program in a place without a market: the runtime passes it read-only.
+            if spec.writable && account.key != ballast_program::ID {
                 account.writable()
             } else {
                 account.read_only()
@@ -346,4 +378,97 @@ fn by_name_phoenix(named: &mut HashMap<&'static str, Account>, specs: &[AccountS
 pub fn views(equity: i64, maintenance: u64) -> Vec<Vec<u8>> {
     let margin: ViewMarginReturn = phoenix::margin(equity, maintenance, 1);
     phoenix::views(&margin, &[phoenix::position(&MARKETS[0], 5_000)])
+}
+
+/// A trader as Hawkeye's views report it: dollars of equity and of maintenance margin, and in
+/// each of the fixtures' markets, in order, its position: base lots, long if positive, and
+/// their value in dollars, of the same sign.
+#[derive(Clone, Copy, Debug)]
+pub struct Trader {
+    pub equity: i64,
+    pub maintenance: u64,
+    pub positions: [(i64, i64); MAX_MARKETS],
+}
+
+impl Trader {
+    /// What Hawkeye's views of the trader return, in the order the program reads them, with
+    /// the fixtures' three markets pinned.
+    pub fn views(&self) -> Vec<Vec<u8>> {
+        self.views_on(MAX_MARKETS)
+    }
+
+    /// As [`Self::views`], with the first `pinned` markets pinned.
+    pub fn views_on(&self, pinned: usize) -> Vec<Vec<u8>> {
+        let held = self.positions.iter().filter(|(lots, _)| *lots != 0).count();
+        let margin = phoenix::margin(self.equity, self.maintenance, u16::try_from(held).unwrap());
+        let positions: Vec<ViewAssetReturn> = MARKETS
+            .iter()
+            .zip(self.positions)
+            .map(|(market, (lots, value))| phoenix::holding(market, lots, value))
+            .collect();
+        let mut views = phoenix::views(&margin, &positions);
+        views.truncate(1 + pinned);
+        views
+    }
+
+    /// What `ViewBbo` returns for each market the trader holds a position in, in order: the
+    /// market's index price ([`INDEX_PRICES`]), updated in this slot.
+    pub fn prices(&self) -> Vec<Vec<u8>> {
+        self.positions
+            .iter()
+            .zip(INDEX_PRICES)
+            .filter(|((lots, _), _)| *lots != 0)
+            .map(|(_, index)| bytemuck::bytes_of(&phoenix::prices(index, TestEnv::SLOT)).to_vec())
+            .collect()
+    }
+}
+
+/// The index prices of the fixtures' markets, SOL, BTC and ETH, in ticks.
+pub const INDEX_PRICES: [u64; MAX_MARKETS] = [16_000, 1_000_000, 3_000];
+
+/// A trader below the fixtures' minimum of 600%, at 500%: $1,000 of equity against $200 of
+/// maintenance margin, with a long of 1,000 lots of SOL worth $3,000 and a short of 400 lots of
+/// ETH worth $2,000. With the lending venue [`AT_CAP`], the rule closes 45.08% of each
+/// position: what reaches the target of 900% at the settings' slippage of 0.5%.
+pub const HEDGED: Trader = Trader {
+    equity: 1_000,
+    maintenance: 200,
+    positions: [(1_000, 3_000), (0, 0), (-400, -2_000)],
+};
+
+/// [`HEDGED`] once the reduction filled: 451 lots of SOL sold and 181 of ETH bought back, at
+/// $11 of slippage. $989 of equity against $110, 899%.
+pub const REDUCED: Trader = Trader {
+    equity: 989,
+    maintenance: 110,
+    positions: [(549, 1_647), (0, 0), (-219, -1_095)],
+};
+
+/// A trader within the fixtures' band, at 1,100%: $2,200 of equity against $200, hedging as
+/// [`HEDGED`] does. With the lending venue [`ABOVE_TRIGGER`], its $400 free above the target do
+/// not repay the $500 that bring lending back to its trigger, so the rule closes 73.24% of the
+/// hedge: what frees the $1,700 that repay lending to its target.
+pub const HEDGED_IN_BAND: Trader = Trader {
+    equity: 2_200,
+    ..HEDGED
+};
+
+/// [`HEDGED_IN_BAND`] once the reduction filled: 733 lots of SOL sold and 293 of ETH bought
+/// back.
+pub const HEDGE_REDUCED: Trader = Trader {
+    equity: 2_182,
+    maintenance: 54,
+    positions: [(267, 801), (0, 0), (-107, -535)],
+};
+
+/// What Hawkeye's views return in a reduction of `before` that leaves `after`: the trader
+/// before, the prices of the markets it holds positions in, the trader after.
+pub fn reduction_views(before: &Trader, after: &Trader) -> Vec<Vec<u8>> {
+    [before.views(), before.prices(), after.views()].concat()
+}
+
+/// As [`reduction_views`], with Phoenix open on the first two markets only: a trader without a
+/// position in the third.
+pub fn two_market_reduction_views(before: &Trader, after: &Trader) -> Vec<Vec<u8>> {
+    [before.views_on(2), before.prices(), after.views_on(2)].concat()
 }

@@ -49,6 +49,25 @@ pub(crate) fn block(doc: &str, places: Places<'_>) -> String {
     lines.join("\n")
 }
 
+/// A doc whose sections, such as `# Errors`, open with their name as a paragraph: a reference's
+/// headings are its own.
+pub(crate) fn with_sections(doc: &str) -> String {
+    let mut fenced = false;
+    let lines: Vec<String> = doc
+        .lines()
+        .map(|line| {
+            if line.trim_start().starts_with("```") {
+                fenced = !fenced;
+            }
+            match line.strip_prefix("# ") {
+                Some(name) if !fenced => format!("{name}:\n"),
+                _ => line.to_owned(),
+            }
+        })
+        .collect();
+    lines.join("\n")
+}
+
 /// A doc on one line, for a table's cell.
 pub(crate) fn cell(doc: &str, places: Places<'_>) -> String {
     let text = block(doc, places);
@@ -136,7 +155,7 @@ pub(crate) fn capitalized(name: &str) -> String {
     })
 }
 
-/// `line` with its intra-doc links, "[`path`]", made code spans or links.
+/// `line` with its intra-doc links, "[`path`]" or "[`text`](path)", made code spans or links.
 fn links(line: &str, places: Places<'_>) -> String {
     let mut text = String::new();
     let mut rest = line;
@@ -147,21 +166,39 @@ fn links(line: &str, places: Places<'_>) -> String {
             rest = from;
             break;
         };
+        let written = &from[2..end];
         let after = &from[end + 2..];
-        if after.starts_with(['(', '[']) {
-            // A link with a target of its own, kept as written.
-            text.push_str(&from[..end + 2]);
-        } else {
-            let name = short(&from[2..end]);
-            match places(&name) {
-                Some(target) => write!(text, "[`{name}`]({target})").unwrap(),
-                None => write!(text, "`{name}`").unwrap(),
+        let target = after
+            .strip_prefix('(')
+            .and_then(|target| target.split_once(')'))
+            .filter(|(path, _)| is_path(path));
+        let (name, path, after) = match target {
+            // The text as written, linked by the path.
+            Some((path, after)) => (written.to_owned(), path, after),
+            None if after.starts_with(['(', '[']) => {
+                // A link with a target of its own, kept as written.
+                text.push_str(&from[..end + 2]);
+                rest = after;
+                continue;
             }
+            None => (short(written), written, after),
+        };
+        match places(&short(path)) {
+            Some(target) => write!(text, "[`{name}`]({target})").unwrap(),
+            None => write!(text, "`{name}`").unwrap(),
         }
         rest = after;
     }
     text.push_str(rest);
     text
+}
+
+/// Whether a link's target is a Rust path, such as `Self::ALL`, rather than a page.
+fn is_path(target: &str) -> bool {
+    !target.is_empty()
+        && target
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == ':')
 }
 
 /// A Rust path as a reader of the references knows it: from its first type on, without the
@@ -219,6 +256,13 @@ mod tests {
             block("[`kept`](https://example.com)", &nowhere),
             "[`kept`](https://example.com)"
         );
+        assert_eq!(
+            block(
+                "[`ALL`](Self::ALL) and [`set`](super::apply_settings)",
+                &places
+            ),
+            "`ALL` and [`set`](#apply_settings)"
+        );
     }
 
     #[test]
@@ -230,6 +274,14 @@ mod tests {
         assert_eq!(
             block("```text\n<kept>\n```", &nowhere),
             "```text\n<kept>\n```"
+        );
+    }
+
+    #[test]
+    fn sections_open_with_their_name() {
+        assert_eq!(
+            with_sections("Does.\n\n# Errors\n- one;\n- two.\n```\n# kept\n```"),
+            "Does.\n\nErrors:\n\n- one;\n- two.\n```\n# kept\n```"
         );
     }
 

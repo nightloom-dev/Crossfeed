@@ -216,6 +216,7 @@ mod tests {
         assert_eq!(run(&[remedy()], 0, Tag::ApplySettings), Ok(()));
     }
 
+    /// Threat: T-31.
     #[test]
     fn what_a_keeper_needs_passes() {
         let instructions = [
@@ -252,6 +253,7 @@ mod tests {
         }
     }
 
+    /// Threat: T-29, T-30, T-38.
     #[test]
     fn anything_else_is_foreign() {
         let foreign = [
@@ -320,6 +322,7 @@ mod tests {
         }
     }
 
+    /// Threat: T-33.
     #[test]
     fn a_remedy_called_by_another_program_is_refused() {
         // While the remedy runs, the sysvar names the top-level instruction that called it.

@@ -209,7 +209,7 @@ const fn funds_operation(operation: MarginOperation) -> FundsOperation {
 }
 
 /// How an [`OrderSent`] event records `order`.
-const fn sent(order: Order) -> events::Order {
+pub(super) const fn sent(order: Order) -> events::Order {
     events::Order {
         side: order.side as u8,
         base_lots: order.base_lots,

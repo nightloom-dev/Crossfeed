@@ -172,8 +172,17 @@ impl TestEnv {
     pub const SLOT: u64 = 1_000;
 
     pub fn at(unix_timestamp: i64) -> Self {
+        Self::in_slot(Self::SLOT, unix_timestamp)
+    }
+
+    /// A runtime in `slot` at `unix_timestamp`, for instructions that run one after another,
+    /// each in its own slot (`tests/sequences.rs`).
+    pub fn in_slot(slot: u64, unix_timestamp: i64) -> Self {
         Self {
-            now: Self::moment(unix_timestamp),
+            now: Now {
+                slot,
+                unix_timestamp,
+            },
             events: RefCell::default(),
             return_data: RefCell::default(),
         }
@@ -542,6 +551,22 @@ fn execute(
     let result = ballast_program::processor::process(program_id, infos, data, env);
     let accounts = read_back(&buffer, entries, &headers);
     (result, accounts)
+}
+
+/// Lays `entries` out as the loader does for the Ballast program and hands `call` the accounts
+/// the entrypoint would parse from them: for a test of one of the program's functions on an
+/// instruction's accounts rather than of a whole instruction. Nothing is read back.
+pub fn with_accounts<R>(entries: &[Entry], call: impl FnOnce(&[AccountInfo]) -> R) -> R {
+    let (mut buffer, _) = serialize(&ballast_program::ID, entries, &[]);
+    let input = buffer.as_mut_ptr().cast::<u8>();
+    let mut infos = [const { MaybeUninit::<AccountInfo>::uninit() }; MAX_ACCOUNTS];
+    // SAFETY: as in `execute`: `input` is a buffer in the loader's aligned format that
+    // outlives every use of the parsed accounts, which end with `call`.
+    let (_, count, _) =
+        unsafe { pinocchio::entrypoint::deserialize::<MAX_ACCOUNTS>(input, &mut infos) };
+    // SAFETY: `deserialize` initialised the first `count` entries.
+    let infos = unsafe { core::slice::from_raw_parts(infos.as_ptr().cast::<AccountInfo>(), count) };
+    call(infos)
 }
 
 /// Lays out accounts, data and program id as the loader does. Returns the buffer and, for

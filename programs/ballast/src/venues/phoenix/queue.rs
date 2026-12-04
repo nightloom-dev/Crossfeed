@@ -585,6 +585,8 @@ mod tests {
 
     proptest! {
         /// Whatever the queue holds, the walk finds what Phoenix's own views find.
+        ///
+        /// Threat: T-42.
         #[test]
         fn the_walk_finds_what_phoenix_finds(
             entries in prop::collection::vec(
