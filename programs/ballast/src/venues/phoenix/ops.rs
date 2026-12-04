@@ -238,7 +238,7 @@ fn place(
 }
 
 /// Phoenix's side of an order: a buy is a bid, a sell an ask.
-const fn side(side: OrderSide) -> PhoenixSide {
+pub(super) const fn side(side: OrderSide) -> PhoenixSide {
     match side {
         OrderSide::Buy => PhoenixSide::Bid,
         OrderSide::Sell => PhoenixSide::Ask,

@@ -402,3 +402,51 @@ Made while implementing, with the vectors that fix them:
   - **The venues' data (B3).** `docs/reference/venues.md` gives the offsets of Phoenix's withdraw queue and the layouts of Hawkeye's return data, generated from the program's source, with the accounts and data of the views.
   - **Reserves as mainnet has them (B6).** A vector case of `top_up_trading` passes the klend program, read-only, in place of the reserves' absent oracles and debt farm, and one Scope account for both reserves. Each vector account now carries its own flags: a placeholder program is read-only where the account would be writable.
   - **The decision's health (B2)** gets vectors of its own: the venues' bytes, settings and time in, `DecisionHealth` and `decide()`'s action out.
+- **2026-12-04, `reduce_trading` (plan 3.1).**
+  - **35 accounts:**
+    1. the caller and the account;
+    2. both venues' accounts for the decision;
+    3. Phoenix's accounts of an order on every pinned market (`Markets`): the exchange's accounts and the trader account once each, then each market's order book and splines, in the configuration's order;
+    4. the event accounts.
+
+    It takes no lending accounts of an action. A keeper sends it with an address lookup table, as the other remedies.
+  - **A place without a market** takes this program's address, as in `open_phoenix`. It is checked by address alone: the runtime passes a program the transaction calls read-only, whatever the transaction asks. The vectors show it read-only, a placeholder as in B6. The fork confirms the runtime's part once the program builds for SBF.
+  - **The decision reads the positions** with the health, from the same views: one `ViewMarginForAsset` per pinned market. The reduction closes its fraction of what the decision read.
+  - **Its order, after the frame:**
+    1. the rule's action must be `ReduceTrading` (`NotTriggered`, `OtherRemedy`). A trader below its minimum without a position gets `NoRemedy`, refused as `OtherRemedy`;
+    2. `WithdrawalPending`, unless the trading venue is below its minimum;
+    3. the markets' accounts (`UnknownMarket`, `NotWritable`);
+    4. for each market with a position, `ViewBbo` and its index price (`IndexPriceUnavailable`);
+    5. the orders, once every limit is set;
+    6. the venue read again: `PositionGrew`, then `NotHealthier`;
+    7. the events.
+  - **A fresh index price** was last updated at most `INDEX_PRICE_MAX_AGE_SLOTS` (50) slots before: the threshold Phoenix's oracles keep to. An index of zero is none. Either way, `IndexPriceUnavailable` (`0xBA11_0513`).
+  - **Rounding.** The size rounds up and never passes the position. A sell's limit rounds up and a buy's down. With the fixtures' slippage of 0.5%, a long of 1,000 lots at an index of 16,000 sells 451 lots for a fraction of 45.08%, at no less than 15,920.
+  - **No position grew** (`PositionGrew`, `0xBA11_0605`): none larger than before, none on the other side, none where there was none.
+  - **Events.** An `OrderSent`, reduced, for each order, in the configuration's order, then `Protected` with the fraction and no amount. Its lending health after is the decision's: the reduction does not touch the lending venue.
+  - **`UnknownMarket`** now also covers an instruction that takes every pinned market: a market not at its place, or something else than this program's address where none is.
+  - **`ViewBbo`** joins the views in `docs/reference/venues.md`: its accounts as Phoenix's builder lists them, its data, its layout, and the rule of a reduction's limits.
+  - **Not shown on the host.** These wait for the fork once the program builds for SBF:
+    - what Phoenix fills, and the slippage it costs;
+    - the runtime's read-only program address in a place without a market;
+    - the compute of three orders and their views (plan 2.6).
+- **2026-12-04, the decision's vectors (B2).** For part B's review: the SDK's reader of the decision must match every vector.
+  - **`programs/ballast/vectors/decisions.json`:** 33 cases, each run through the program's own `Autopilot::begin` on the host.
+    - In: the obligation and its debt reserve as klend's refresh leaves them in the slot (`null` for an obligation klend closed), Phoenix's withdraw queue, Hawkeye's return data in the order the program reads it, the pinned markets, the settings in force and the moment.
+    - Out: `DecisionHealth`, the positions, the queued withdrawals and `decide()`'s action; or the name of the error the program returns.
+    - Account data is its length and its runs of 8-byte words that are not all zero.
+  - **The cases:**
+    - the lending health's unit and rounding: a price off the dollar, a borrow factor, an elevation group;
+    - each limit on the room to borrow: the borrow limit, free liquidity net of the withdrawal queue, utilization, the limit outside elevation groups, the debt withdrawal cap within and after its interval, the origination fee;
+    - lending that reads as no position: prices liquidation could not use, a closed obligation, a price of zero;
+    - the refusals: an obligation or reserve not fresh, a weight of $256 a token, a margin of another version, a position outside the pinned markets;
+    - the queue: the trader's request behind another's, another's alone, one paid;
+    - positions in three markets and in two, and none;
+    - each action of the rule.
+  - **`docs/reference/venues.md`** gains Kamino's section and "A decision's read":
+    - the fields the decision reads, at `klend-interface`'s offsets, each with the program's doc;
+    - the price checks;
+    - the arithmetic, function by function;
+    - the order of the read, and the vectors' format.
+  - **Off-chain**, as B2 said, the data comes from simulations: of klend's refresh instructions, which return the accounts as the refresh leaves them, and of Hawkeye's views.
+  - **Links between the references** are now checked: each must name a page the generator writes and a heading of it.

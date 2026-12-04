@@ -3,9 +3,9 @@
 //! - Every threat a test names in its doc comment (`/// Threat: T-17, T-18.`) is a row of the
 //!   model.
 //! - Every test or name the model cites after a file's path is in that file: a backticked path
-//!   followed by backticked names with only commas, colons, semicolons or "and" between them,
-//!   as in "`programs/ballast/tests/settings.rs`: `a_test`, `another`". A name ending in "…"
-//!   cites every name it begins.
+//!   followed by backticked names with only commas, colons, semicolons, parentheses or "and"
+//!   between them, as in "`programs/ballast/tests/settings.rs` (`a_test`, `another`)". A name
+//!   ending in "…" cites every name it begins.
 //! - Every journal row the model cites ("J 2026-12-03 «Row»", or "«Row», «Another»" after it)
 //!   is a row of the journal, `ballast-tech.md` section 15, with that date.
 
@@ -77,7 +77,7 @@ fn rust_files(dir: &Path) -> Vec<PathBuf> {
 
 /// Whether `text`, between two backticked spans, only joins them into one list.
 fn joins(text: &str) -> bool {
-    text.split([' ', ',', ':', ';'])
+    text.split([' ', ',', ':', ';', '(', ')'])
         .all(|word| word.is_empty() || word == "and")
 }
 

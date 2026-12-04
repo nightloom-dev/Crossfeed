@@ -98,7 +98,7 @@ pub fn process(accounts: &[AccountInfo], args: &[u8], env: &impl Env) -> Program
         return Err(BallastError::UnexpectedBalance.into());
     }
 
-    let (trading, _) = autopilot.trading.decision_health(env)?;
+    let trading = autopilot.trading.read(env)?.health;
     if !autopilot::trading_rose(&autopilot.before.trading, &trading) {
         return Err(BallastError::NotHealthier.into());
     }

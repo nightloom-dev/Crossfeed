@@ -2,32 +2,38 @@
 //! reads it for its decision.
 //!
 //! The instruction reads Hawkeye's views as the owner's operations do, and Phoenix's withdraw
-//! queue besides ([`Trading::decision_health`]). A request of the trader's in the queue,
-//! whoever made it, counts as paid: Phoenix keeps the collateral until its crank pays, and the
-//! crank then takes the amount and the queue's enqueueing fee from it. The decision counts
-//! both as gone, so a top-up never relies on margin that is already on its way out.
+//! queue besides ([`Trading::read`]). A request of the trader's in the queue, whoever made it,
+//! counts as paid: Phoenix keeps the collateral until its crank pays, and the crank then takes
+//! the amount and the queue's enqueueing fee from it. The decision counts both as gone, so a
+//! top-up never relies on margin that is already on its way out. The views also give the
+//! trader's position in each pinned market, which a reduction sizes its orders from and checks
+//! after.
 //!
 //! A remedy that repays lending debt from trading margin withdraws it
 //! ([`Trading::withdraw`]): Phoenix pays at once, and Ember unwraps the payout into the
 //! account's USDC; or it queues the request, which the queue must then hold as the trader's
 //! one request for the amount asked (T-42). `finish_withdrawal` reads the queue and unwraps the
 //! payout the crank sent, wherever among the account's token accounts it sent it ([`Payout`]).
+//!
+//! A reduction sends one reduce-only order on each pinned market with a position
+//! ([`Trading::reduce`]), limited by the index price ([`super::reduce`]).
 
 use ballast_math::{Rounding, TradingHealth};
 use pinocchio::account_info::AccountInfo;
 use pinocchio::program_error::ProgramError;
 
-use super::accounts::{self, Ember, Views, WITHDRAW_QUEUE_ACCOUNT, Withdraw};
+use super::accounts::{self, Ember, Markets, Views, WITHDRAW_QUEUE_ACCOUNT, Withdraw};
+use super::config::MAX_MARKETS;
 use super::cpi::{self, Scratch, Withdrawal};
 use super::queue::{Queue, Queued};
-use super::{PhoenixConfig, PhoenixError, margin};
+use super::{PhoenixConfig, PhoenixError, margin, ops, reduce};
 use crate::checked;
 use crate::env::Env;
 use crate::error::BallastError;
 use crate::instruction::{AccountSpec, concat, merge, places, replaced};
 use crate::state::BallastAccount;
 use crate::token::{self, Flow};
-use crate::venues::trading::Withdrawn;
+use crate::venues::trading::{MarketOrder, Reduction, Withdrawn};
 
 /// The trading venue's accounts every autopilot instruction takes: [`Views`]', then the
 /// withdraw queue.
@@ -59,6 +65,19 @@ pub const PAYOUT: [AccountSpec; Ember::LEN] =
 pub struct Trading<'a> {
     views: Views<'a>,
     queue: &'a AccountInfo,
+}
+
+/// The trader as an autopilot instruction reads it ([`Trading::read`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Reading {
+    /// Its health for a decision: Hawkeye's views, with its requests in the queue and their
+    /// fees counted as paid ([`after_queued`]).
+    pub health: TradingHealth,
+    /// Its active requests in the withdraw queue, whoever made them.
+    pub queued: Queued,
+    /// Its position in each pinned market, in base lots, in the configuration's order:
+    /// positive long, negative short, zero for none ([`cpi::TraderView::positions`]).
+    pub positions: [i64; MAX_MARKETS],
 }
 
 impl<'a> Trading<'a> {
@@ -94,16 +113,76 @@ impl<'a> Trading<'a> {
         Ok(Queue::new(&data)?.queued(self.views.trader.account().key())?)
     }
 
-    /// The trader's health for a decision, and what it has in the queue: Hawkeye's views, with
-    /// the queued requests and their fees counted as paid ([`after_queued`]).
+    /// The trader's health for a decision, what it has in the queue, and its positions:
+    /// Hawkeye's views, with the queued requests and their fees counted as paid
+    /// ([`after_queued`]).
     ///
     /// # Errors
-    /// An error of [`Self::queued`], [`cpi::trading_health`] or [`after_queued`].
-    pub fn decision_health(&self, env: &impl Env) -> Result<(TradingHealth, Queued), ProgramError> {
+    /// An error of [`Self::queued`], [`cpi::view_trader`], [`cpi::TraderView::health`] or
+    /// [`after_queued`].
+    pub fn read(&self, env: &impl Env) -> Result<Reading, ProgramError> {
         let queued = self.queued()?;
         let mut scratch = Scratch::new(self.views.trader.wallet().info());
-        let health = cpi::trading_health(&self.views, &mut scratch.buffers(), env)?;
-        Ok((after_queued(&health, &queued)?, queued))
+        let view = cpi::view_trader(&self.views, &mut scratch.buffers(), env)?;
+        Ok(Reading {
+            health: after_queued(&view.health()?, &queued)?,
+            queued,
+            positions: view.positions(),
+        })
+    }
+
+    /// Closes `reduction.fraction` of each of `reduction.positions` for the Ballast account
+    /// `ballast`, with `accounts`, [`Markets`]': on each pinned market with a position, the
+    /// reduce-only order of [`reduce::order`], its limit the index price Hawkeye's `ViewBbo`
+    /// reports in the slot of `reduction` ([`reduce::index_price`]). Every limit is set before
+    /// the first order is sent. Returns the orders sent, at their markets' places.
+    ///
+    /// Phoenix fills what its book allows within the limit and cancels the rest: only the
+    /// positions, read again, tell what the orders did.
+    ///
+    /// # Errors
+    /// - an error of [`Markets::new`], before anything is sent;
+    /// - what Hawkeye or Phoenix return, an error of [`cpi::view_prices`] or [`cpi::reduce`];
+    /// - [`PhoenixError::IndexPriceUnavailable`] for a market with a position whose index price
+    ///   is missing or stale.
+    pub fn reduce(
+        &self,
+        ballast: &AccountInfo,
+        accounts: &[AccountInfo],
+        reduction: &Reduction,
+        env: &impl Env,
+    ) -> Result<[Option<MarketOrder>; MAX_MARKETS], ProgramError> {
+        let markets = Markets::new(ballast, accounts)?;
+        let mut scratch = Scratch::new(ballast);
+        let mut orders = [None; MAX_MARKETS];
+        for ((order, market), &base_lots) in orders
+            .iter_mut()
+            .zip(markets.markets())
+            .zip(&reduction.positions.0)
+        {
+            let Some(market) = market.filter(|_| base_lots != 0) else {
+                continue;
+            };
+            let prices = cpi::view_prices(&self.views, market, &mut scratch.buffers(), env)?;
+            let index = reduce::index_price(&prices, reduction.slot)?;
+            *order = reduce::order(base_lots, reduction.fraction, index, reduction.max_slippage)
+                .map(|order| MarketOrder {
+                    asset_id: market.market().asset_id(),
+                    order,
+                });
+        }
+        for (order, market) in orders.iter().zip(markets.markets()) {
+            if let (Some(sent), Some(market)) = (order, market) {
+                cpi::reduce(
+                    market,
+                    ops::side(sent.order.side),
+                    sent.order.base_lots,
+                    sent.order.price_limit,
+                    &mut scratch.buffers(),
+                )?;
+            }
+        }
+        Ok(orders)
     }
 
     /// Withdraws `amount` of margin for the Ballast account `ballast` with `accounts`,

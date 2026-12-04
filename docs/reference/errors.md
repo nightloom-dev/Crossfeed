@@ -113,7 +113,7 @@ Variants of `PhoenixError`.
 | `0xba110501` | 3121677569 | `WrongExchangeAccount` | An account of the exchange is not Phoenix's: its global configuration, log authority, perp asset map, trader index, active trader buffer, global vault, withdraw queue, Ember's state or vault, or a mint. |
 | `0xba110502` | 3121677570 | `WrongTraderAccount` | The trader account is not the one pinned in the venue's configuration. |
 | `0xba110503` | 3121677571 | `NotTheTrader` | The account is not a Phoenix trader account whose authority is the Ballast account. |
-| `0xba110504` | 3121677572 | `UnknownMarket` | The order book and splines are not a market pinned in the venue's configuration. |
+| `0xba110504` | 3121677572 | `UnknownMarket` | The order book and splines are not a market pinned in the venue's configuration; for an instruction that takes every pinned market, not the market pinned at their place, or not this program's address where none is. |
 | `0xba110505` | 3121677573 | `WrongTokenAccount` | A token account is not an initialized SPL Token account of the Ballast account for the mint the call takes. |
 | `0xba110506` | 3121677574 | `InvalidMarkets` | The markets of a configuration are invalid: none, more than fit, an address of zero, or one market or asset twice. |
 | `0xba110507` | 3121677575 | `MissingReturnData` | Hawkeye left no return data, or another program set the return data. |
@@ -128,6 +128,7 @@ Variants of `PhoenixError`.
 | `0xba110510` | 3121677584 | `NotAMarket` | An account given as a market's order book is not a Phoenix order book, or its splines are not Phoenix's address of the order book's splines. |
 | `0xba110511` | 3121677585 | `UnreadableWithdrawQueue` | The withdraw queue does not read as Phoenix's: another size or discriminant, more requests than it holds, or a link to no node. |
 | `0xba110512` | 3121677586 | `WithdrawalNotQueued` | A withdrawal Phoenix did not pay is not in its queue as the trader's one request for the amount asked. |
+| `0xba110513` | 3121677587 | `IndexPriceUnavailable` | Hawkeye reports no index price for a market a reduction trades, or one older than [`INDEX_PRICE_MAX_AGE_SLOTS`](venues.md#constants-1): the order's limit would rest on a price Phoenix's oracle no longer vouches for. |
 
 ## Postconditions (`0xba1106xx`)
 
@@ -138,6 +139,7 @@ Variants of `PhoenixError`.
 | `0xba110602` | 3121677826 | `BelowTradingMinimum` | Equity over maintenance margin would be below the trading band's minimum. |
 | `0xba110603` | 3121677827 | `UnexpectedBalance` | A venue moved the account's tokens the other way than the operation moves them. |
 | `0xba110604` | 3121677828 | `NotHealthier` | The venue a remedy protects is not healthier after it: trading equity over maintenance margin did not rise, or lending debt over liquidation debt did not fall. |
+| `0xba110605` | 3121677829 | `PositionGrew` | A reduction left a position larger than before, or on the other side. |
 
 ## Autopilot (`0xba1107xx`)
 

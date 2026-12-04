@@ -36,6 +36,7 @@ pub mod open_phoenix;
 pub mod owner;
 pub mod place_order;
 pub mod reduce_position;
+pub mod reduce_trading;
 pub mod repay;
 pub mod repay_lending;
 pub mod repayment;

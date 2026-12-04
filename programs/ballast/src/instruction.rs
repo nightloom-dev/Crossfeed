@@ -15,8 +15,8 @@ use crate::error::BallastError;
 use crate::instructions::{
     apply_settings, borrow, cancel_orders, claim_margin, close_token_account, create_account,
     deposit_collateral, deposit_margin, finish_withdrawal, open_kamino, open_phoenix, place_order,
-    reduce_position, repay, repay_lending, return_excess, top_up_trading, update_settings,
-    withdraw_collateral, withdraw_lamports, withdraw_margin, withdraw_tokens,
+    reduce_position, reduce_trading, repay, repay_lending, return_excess, top_up_trading,
+    update_settings, withdraw_collateral, withdraw_lamports, withdraw_margin, withdraw_tokens,
 };
 
 /// An account an instruction takes, at its place in the instruction's list.
@@ -374,6 +374,9 @@ pub enum Tag {
     /// Anyone, when the autopilot's rule says so: withdraw trading margin above the band's
     /// maximum and repay lending debt with it ([`crate::instructions::return_excess`]).
     ReturnExcess = 0x43,
+    /// Anyone, when the autopilot's rule says so: close a share of every position on the
+    /// trading venue ([`crate::instructions::reduce_trading`]).
+    ReduceTrading = 0x44,
     /// Anyone, in every mode: repay lending debt with what the trading venue paid for a
     /// withdrawal a remedy asked for, or clear the record of a payout that never came
     /// ([`crate::instructions::finish_withdrawal`]).
@@ -404,6 +407,7 @@ impl Tag {
         Self::TopUpTrading,
         Self::RepayLending,
         Self::ReturnExcess,
+        Self::ReduceTrading,
         Self::FinishWithdrawal,
     ];
 
@@ -436,6 +440,7 @@ impl Tag {
             0x41 => Self::TopUpTrading,
             0x42 => Self::RepayLending,
             0x43 => Self::ReturnExcess,
+            0x44 => Self::ReduceTrading,
             0x45 => Self::FinishWithdrawal,
             _ => return Err(BallastError::UnknownInstruction),
         };
@@ -473,6 +478,7 @@ impl Tag {
             Self::TopUpTrading => "top_up_trading",
             Self::RepayLending => "repay_lending",
             Self::ReturnExcess => "return_excess",
+            Self::ReduceTrading => "reduce_trading",
             Self::FinishWithdrawal => "finish_withdrawal",
         }
     }
@@ -502,6 +508,7 @@ impl Tag {
             Self::TopUpTrading => &top_up_trading::ACCOUNTS,
             Self::RepayLending => &repay_lending::ACCOUNTS,
             Self::ReturnExcess => &return_excess::ACCOUNTS,
+            Self::ReduceTrading => &reduce_trading::ACCOUNTS,
             Self::FinishWithdrawal => &finish_withdrawal::ACCOUNTS,
         }
     }
@@ -537,6 +544,7 @@ mod tests {
             (Tag::TopUpTrading, 0x41),
             (Tag::RepayLending, 0x42),
             (Tag::ReturnExcess, 0x43),
+            (Tag::ReduceTrading, 0x44),
             (Tag::FinishWithdrawal, 0x45),
         ];
         assert_eq!(expected.map(|(tag, _)| tag).as_slice(), Tag::ALL);
@@ -563,6 +571,7 @@ mod tests {
             Tag::TopUpTrading,
             Tag::RepayLending,
             Tag::ReturnExcess,
+            Tag::ReduceTrading,
             Tag::FinishWithdrawal,
         ] {
             assert!(tag.is_permissionless(), "{tag:?}");

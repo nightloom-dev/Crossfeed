@@ -160,6 +160,8 @@ pub enum BallastError {
     /// The venue a remedy protects is not healthier after it: trading equity over maintenance
     /// margin did not rise, or lending debt over liquidation debt did not fall.
     NotHealthier = 0xBA11_0604,
+    /// A reduction left a position larger than before, or on the other side.
+    PositionGrew = 0xBA11_0605,
 
     // Autopilot: 0x07xx. What a permissionless remedy checks before it acts (ADR 0009).
     /// The mode in force is not `Protect`: the autopilot does not act.
@@ -225,6 +227,7 @@ impl BallastError {
         Self::BelowTradingMinimum,
         Self::UnexpectedBalance,
         Self::NotHealthier,
+        Self::PositionGrew,
         Self::AutopilotOff,
         Self::NotTriggered,
         Self::OtherRemedy,
@@ -406,6 +409,7 @@ mod tests {
             (BallastError::BelowTradingMinimum, 0xBA11_0602),
             (BallastError::UnexpectedBalance, 0xBA11_0603),
             (BallastError::NotHealthier, 0xBA11_0604),
+            (BallastError::PositionGrew, 0xBA11_0605),
             (BallastError::AutopilotOff, 0xBA11_0700),
             (BallastError::NotTriggered, 0xBA11_0701),
             (BallastError::OtherRemedy, 0xBA11_0702),

@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 79c91597ca8ff6d55a256c1bbfa54e8b1fd024bd4991eaf5412404216d7db9ec # shrinks to collateral = 666851744749310067630, (allowed_ppm, liquidation_ppm, debt_ppm) = (72886, 258567, 0), price_sf = 576460752543652530, borrow_factor_pct = 101, in_elevation_group = false, fee = 0, room = ReserveRoom { available_amount: 80789632, borrowed_amount_sf: 0, fees_sf: [0, 0, 0], collateral_supply: 0, queued_collateral: 0, borrow_limit: 18446744073709551615, outside_elevation_groups: None, utilization_limit_pct: 0, debt_withdrawal_cap: WithdrawalCap { capacity: 0, current_total: 0, interval_start: 0, interval_seconds: 0 } }, now = 0, share = 1000, (cap, trigger) = (15, 53)

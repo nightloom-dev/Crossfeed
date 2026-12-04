@@ -15,8 +15,9 @@
 //!    quote lot is a base unit of USDC: both venues' health is then in one unit, which [`Usd`]
 //!    carries, and every amount the rule returns is a token amount.
 //! 3. **The room to borrow is what klend would lend now** ([`with_room`]): the obligation's
-//!    room under the band in force, within the reserve's room ([`ReserveRoom::max_debt`]), less
-//!    the origination fee ([`OriginationFee::receivable`]). The allowed debt becomes the debt
+//!    room under the band in force less one unit, which the read after the borrow may round
+//!    up, within the reserve's room ([`ReserveRoom::max_debt`]), less the origination fee
+//!    ([`OriginationFee::receivable`]). The allowed debt becomes the debt
 //!    plus the most a borrow could receive, so the rule never tops up by more. Unless both
 //!    passed every price check, as klend requires to lend, there is no room.
 //!
@@ -225,8 +226,14 @@ pub fn in_units(values: &Values, weight: &Weight) -> Result<LendingHealth, Balla
 
 /// `health` with the room to borrow klend would really lend: the allowed debt becomes the debt
 /// plus the most a borrow could receive with its debt, fee included, within both the band in
-/// force ([`LendingHealth::borrow_capacity`]) and `max_debt`, the reserve's room. It never rises
-/// above the obligation's own allowed debt. A `max_debt` of zero leaves no room.
+/// force ([`LendingHealth::borrow_capacity`]) less one unit, and `max_debt`, the reserve's room.
+/// It never rises above the obligation's own allowed debt. A `max_debt` of zero leaves no room.
+///
+/// The unit is for the read after the borrow, which the top-up checks against the band. klend
+/// truncates the values it records, and the program reads the debt rounded up by the lighter
+/// weight ([`in_units`]), short of the true one by less than one part in its own size, about
+/// 2^60 for USDC. A borrow of N units therefore reads as N and under N such parts: under one
+/// unit for any borrow below about a trillion USDC, which the rounding up makes one.
 ///
 /// # Errors
 /// None for a health [`LendingHealth::new`] accepted: the allowed debt stays between zero and
@@ -245,7 +252,7 @@ pub fn with_room(
             .micros(),
     )
     .map_err(|_| overflow())?;
-    let receivable = fee.receivable(by_band.min(max_debt));
+    let receivable = fee.receivable(by_band.saturating_sub(1).min(max_debt));
     let receivable = Usd::from_micros(i64::try_from(receivable).map_err(|_| overflow())?);
     let allowed = health
         .debt()
@@ -816,12 +823,13 @@ mod tests {
     #[test]
     fn the_room_is_the_bands_within_the_reserves() {
         let market = snapshot_market();
-        // The band's cap binds: 70% of the collateral, 7_001_836, less the debt.
+        // The band's cap binds: 70% of the collateral, 7_001_836, less the debt and the unit
+        // the read after the borrow may add.
         let health = market.health(&band(), 0);
-        assert_eq!(health.allowed_debt(), usdc(7_001_836));
+        assert_eq!(health.allowed_debt(), usdc(7_001_835));
         assert_eq!(
             health.borrow_capacity(band().borrow_cap_ltv, band().trigger),
-            usdc(3_000_786)
+            usdc(3_000_785)
         );
         // The reserve's free liquidity binds.
         let scarce = Market {
@@ -832,12 +840,12 @@ mod tests {
             ..market
         };
         assert_eq!(scarce.health(&band(), 0).allowed_debt(), usdc(5_001_050));
-        // A half-percent fee: 2_985_857 received owe 3_000_786.
+        // A half-percent fee: 2_985_856 received owe 3_000_785.
         let charged = Market {
             fee: HALF_PERCENT_SF,
             ..market
         };
-        assert_eq!(charged.health(&band(), 0).allowed_debt(), usdc(6_986_907));
+        assert_eq!(charged.health(&band(), 0).allowed_debt(), usdc(6_986_906));
     }
 
     #[test]
@@ -984,6 +992,7 @@ mod tests {
         );
     }
 
+    /// Threat: T-44.
     #[test]
     fn each_reserve_limit_binds() {
         let lent = |units: u128| units * DOLLAR;
@@ -1128,6 +1137,7 @@ mod tests {
         assert_eq!(health.debt(), usdc(4_001_050));
     }
 
+    /// Threat: T-36.
     #[test]
     fn prices_klend_would_not_lend_on_leave_no_room() {
         for (obligation_checks, reserve_checks) in [
@@ -1141,6 +1151,7 @@ mod tests {
         }
     }
 
+    /// Threat: T-36.
     #[test]
     fn prices_liquidators_cannot_act_on_read_as_no_position() {
         let recent_only =
@@ -1162,6 +1173,7 @@ mod tests {
         assert_eq!(read(&obligation, &unpriced, 9), Ok(no_position().unwrap()));
     }
 
+    /// Threat: T-24.
     #[test]
     fn a_decision_needs_both_refreshed_in_the_slot() {
         let (obligation, reserve) = accounts(PriceChecks::ALL, PriceChecks::ALL, |_| {});
@@ -1332,6 +1344,7 @@ mod tests {
             }
         }
 
+        /// Threat: T-20, T-44.
         #[test]
         fn klend_lends_what_the_reserve_room_allows(
             room in rooms(),
@@ -1346,19 +1359,26 @@ mod tests {
         }
 
         /// The ADR's promise: a top-up of any amount within the decision's room is a borrow
-        /// klend accepts, and its debt, fee included, stays within the band's cap and trigger.
+        /// klend accepts, and its debt, fee included, stays within the band's cap and trigger,
+        /// in klend's values and in the program's own read of them after the borrow, the
+        /// check `top_up_trading` makes.
+        ///
+        /// Threat: T-20.
         #[test]
         fn a_top_up_within_the_room_lands_inside_the_band(
             collateral in (1_u128 << 50)..(1 << 100),
-            (allowed_ppm, liquidation_ppm, debt_ppm) in
-                (0_u128..=1_000_000, 0_u128..=1_000_000, 0_u128..=1_050_000),
+            (allowed_ppm, liquidation_ppm, debt_ppm) in (
+                0_u128..=1_000_000,
+                0_u128..=1_000_000,
+                prop_oneof![Just(0_u128), 0_u128..=1_050_000],
+            ),
             price_sf in (SF_ONE / 2)..(2 * SF_ONE),
             borrow_factor_pct in prop_oneof![Just(100_u64), 100_u64..400],
             in_elevation_group in any::<bool>(),
             fee in prop_oneof![Just(0_u64), 1_u64..(1 << 54)],
             room in rooms(),
             now in 0_i64..4_000,
-            share in 0_u64..=1_000,
+            share in prop_oneof![Just(1_000_u64), 0_u64..=1_000],
             (cap, trigger) in (1_u32..9_000, 1_u32..10_000),
         ) {
             // Debts mostly below the band's limits, to land where a top-up is possible.
@@ -1397,9 +1417,18 @@ mod tests {
             let amount = OriginationFee::new(fee).lendable(u64::try_from(amount).unwrap());
             prop_assert!(amount <= capacity);
             prop_assert_eq!(market.lends(amount, now), Ok(()));
-            let after = big(debt) + big(market.debt_value_of(amount).unwrap().to_bits());
+            let added = market.debt_value_of(amount).unwrap().to_bits();
+            let after = big(debt) + big(added);
             prop_assert!(&after * 10_000_u32 <= big(collateral) * cap);
             prop_assert!(&after * 10_000_u32 <= big(liquidation) * trigger);
+            // The read after the borrow rounds the debt up by the lighter weight: one unit
+            // more than was borrowed when the weight has a fraction, from a debt read exactly.
+            let refreshed = Values {
+                borrow_factor_adjusted_debt_value_sf: debt + added,
+                ..market.values
+            };
+            let read = in_units(&refreshed, &market.weight()).unwrap();
+            prop_assert_eq!(crate::envelope::lending(&read, &band), Ok(()));
         }
     }
 }

@@ -1,0 +1,29 @@
+name: Fuzzing
+
+# Random sequences of the program's instructions on the host, every invariant checked after
+# each step (ADR 0011). CI runs ten thousand of them in `make stress`; this runs the long run
+# each night, on sequences no run has drawn before. A failure prints the shortest sequence
+# that fails; its seed belongs in programs/ballast/tests/sequences.proptest-regressions.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sequences:
+    name: Instruction sequences on the host
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install the pinned toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: make fuzz

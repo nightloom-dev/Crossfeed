@@ -2,9 +2,9 @@
 //! structs, the values of enumerations and of constants.
 //!
 //! Every file the program compiles is parsed once: `lib.rs` and the files of the modules it
-//! declares, but not the modules it declares for tests only. Items are found by name, and a
-//! name defined in two files is an error where it is looked up, unless the file is named too
-//! ([`Source::doc_in`]). A layout is checked against the size of the Rust type it describes,
+//! declares, but not the modules it declares for tests only. Items are found by name, a type's
+//! own functions and constants as `Type::name`, and a name defined in two files is an error
+//! where it is looked up, unless the file is named too ([`Source::doc_in`]). A layout is checked against the size of the Rust type it describes,
 //! so a reference cannot show bytes the program does not have.
 
 use std::collections::BTreeMap;
@@ -16,7 +16,8 @@ use std::sync::LazyLock;
 use ballast_program::state::pod::{PodI64, PodU16, PodU32, PodU64};
 use pinocchio::pubkey::Pubkey;
 use syn::{
-    Attribute, Expr, ExprLit, ExprRange, Fields, Item, ItemMod, Lit, Meta, RangeLimits, Type,
+    Attribute, Expr, ExprLit, ExprRange, Fields, ImplItem, Item, ItemImpl, ItemMod, Lit, Meta,
+    RangeLimits, Type,
 };
 
 /// The program's source, parsed.
@@ -33,11 +34,13 @@ const SCALARS: [(&str, &str, usize); 6] = [
     ("Pubkey", "pubkey", size_of::<Pubkey>()),
 ];
 
-/// The structs, enumerations, constants and functions of the program, with their docs.
+/// The structs, enumerations, constants and functions of the program, and the functions and
+/// constants of its types, with their docs.
 pub(crate) struct Source {
     /// The doc of each module, by its file's path from `src/`.
     modules: BTreeMap<String, String>,
-    /// What each name is defined as, once per file that defines it.
+    /// What each name is defined as, once per file that defines it: an item's name, or
+    /// `Type::name` for a function or a constant of a type.
     items: BTreeMap<String, Vec<Definition>>,
 }
 
@@ -152,6 +155,11 @@ impl Source {
                     && let Some(child) = module_file(&src, &path, module)
                 {
                     files.push(child);
+                }
+                if let Item::Impl(block) = &item {
+                    for (name, definition) in members(&file, block) {
+                        source.items.entry(name).or_default().push(definition);
+                    }
                 }
                 if let Some((name, definition)) = definition(&file, item) {
                     source.items.entry(name).or_default().push(definition);
@@ -439,6 +447,38 @@ fn definition(file: &str, item: Item) -> Option<(String, Definition)> {
         kind,
     };
     Some((ident.to_string(), definition))
+}
+
+/// The functions and constants of `block`, if it implements its type itself rather than a
+/// trait, each named `Type::name`.
+fn members(file: &str, block: &ItemImpl) -> Vec<(String, Definition)> {
+    let Type::Path(path) = &*block.self_ty else {
+        return Vec::new();
+    };
+    let Some(ty) = path.path.segments.last().filter(|_| block.trait_.is_none()) else {
+        return Vec::new();
+    };
+    block
+        .items
+        .iter()
+        .filter_map(|member| {
+            let (ident, attrs, kind) = match member {
+                ImplItem::Fn(function) => (&function.sig.ident, &function.attrs, Kind::Function),
+                ImplItem::Const(constant) => (
+                    &constant.ident,
+                    &constant.attrs,
+                    Kind::Constant(value(&constant.expr)),
+                ),
+                _ => return None,
+            };
+            let definition = Definition {
+                file: file.to_owned(),
+                doc: doc(attrs),
+                kind,
+            };
+            Some((format!("{}::{ident}", ty.ident), definition))
+        })
+        .collect()
 }
 
 fn type_name(ty: &Type) -> TypeName {

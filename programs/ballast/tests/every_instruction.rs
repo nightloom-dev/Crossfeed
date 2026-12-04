@@ -233,9 +233,11 @@ fn valid(tag: Tag) -> Call {
                 NOW + SETTINGS_DELAY_SECONDS,
             )
         }
-        Tag::TopUpTrading | Tag::RepayLending | Tag::ReturnExcess | Tag::FinishWithdrawal => {
-            (autopilot_accounts(tag), without_arguments(tag), NOW)
-        }
+        Tag::TopUpTrading
+        | Tag::RepayLending
+        | Tag::ReturnExcess
+        | Tag::ReduceTrading
+        | Tag::FinishWithdrawal => (autopilot_accounts(tag), without_arguments(tag), NOW),
     };
     Call {
         tag,
@@ -248,10 +250,12 @@ fn valid(tag: Tag) -> Call {
 }
 
 /// The accounts of the autopilot's instruction `tag`, on what makes the rule name it, or, for
-/// `finish_withdrawal`, with a payout to finish.
+/// `finish_withdrawal`, with a payout to finish. A reduction's lending venue is at its borrow
+/// cap: the trader below its minimum cannot be topped up.
 fn autopilot_accounts(tag: Tag) -> Vec<Account> {
     let venues = match tag {
         Tag::RepayLending => autopilot::Venues::at(tag, autopilot::ABOVE_TRIGGER),
+        Tag::ReduceTrading => autopilot::Venues::at(tag, autopilot::AT_CAP),
         Tag::FinishWithdrawal => {
             autopilot::Venues::finishing(autopilot::our_withdrawal(), autopilot::REPAID)
         }
@@ -274,6 +278,9 @@ fn views(tag: Tag) -> Vec<Vec<u8>> {
         // the withdrawal stops the call on the host.
         Tag::RepayLending => autopilot::views(autopilot::FREE.0, autopilot::FREE.1),
         Tag::ReturnExcess => autopilot::views(autopilot::ABOVE_MAX.0, autopilot::ABOVE_MAX.1),
+        // A hedge below its minimum with nothing to borrow, the markets' prices, and the hedge
+        // reduced.
+        Tag::ReduceTrading => autopilot::reduction_views(&autopilot::HEDGED, &autopilot::REDUCED),
         _ => Vec::new(),
     }
 }
@@ -336,7 +343,11 @@ fn assert_refused(
 fn wrong_address(tag: Tag, spec: &AccountSpec) -> ProgramError {
     let autopilot = matches!(
         tag,
-        Tag::TopUpTrading | Tag::RepayLending | Tag::ReturnExcess | Tag::FinishWithdrawal
+        Tag::TopUpTrading
+            | Tag::RepayLending
+            | Tag::ReturnExcess
+            | Tag::ReduceTrading
+            | Tag::FinishWithdrawal
     );
     let kamino = autopilot
         || matches!(
@@ -486,6 +497,68 @@ fn each_account_at_a_fixed_address_must_be_at_it() {
                 &what,
             );
         }
+    }
+}
+
+/// The error an instruction on an open venue refuses the account named `name` with when it is
+/// not the one the venue pinned (ADR 0006), or `None` if the venue pins nothing there: the
+/// lending market, the obligation and the reserves on Kamino; the trader account and the
+/// markets on Phoenix.
+fn wrong_pinned(name: &str) -> Option<ProgramError> {
+    let error: ProgramError = match name {
+        "lending_market" => KaminoError::WrongLendingMarket.into(),
+        "obligation" => KaminoError::WrongObligation.into(),
+        "collateral_reserve" | "debt_reserve" => KaminoError::WrongReserve.into(),
+        "trader_account" => PhoenixError::WrongTraderAccount.into(),
+        _ if name.starts_with("orderbook") || name.starts_with("splines") => {
+            PhoenixError::UnknownMarket.into()
+        }
+        _ => return None,
+    };
+    Some(error)
+}
+
+/// Each account a venue pinned when it opened is the pinned one: the same bytes at another
+/// address, another owner's obligation or trader account for instance, are refused. An
+/// opening pins them, so it is left out.
+///
+/// Threat: T-01, T-02, T-03, T-15.
+#[test]
+fn each_pinned_venue_account_must_be_the_pinned_one() {
+    let mut checked = HashSet::new();
+    for call in every_call().filter(|call| !matches!(call.tag, Tag::OpenKamino | Tag::OpenPhoenix))
+    {
+        for (index, spec) in call.specs().iter().enumerate() {
+            let Some(error) = wrong_pinned(spec.name) else {
+                continue;
+            };
+            let mut entries = call.entries();
+            entries[index] = Account {
+                key: STRANGER,
+                ..call.accounts[index].clone()
+            }
+            .into();
+            assert_refused(&call, &entries, &call.data, Some(error), &call.at(index));
+            checked.insert(call.tag.name());
+        }
+    }
+    // Every instruction that acts on an open venue names what the venue pinned.
+    let on_open_venues = Tag::ALL.iter().filter(|tag| {
+        !matches!(
+            tag,
+            Tag::CreateAccount
+                | Tag::OpenKamino
+                | Tag::OpenPhoenix
+                | Tag::UpdateSettings
+                | Tag::ApplySettings
+                | Tag::ClaimMargin
+                | Tag::WithdrawTokens
+                | Tag::CloseTokenAccount
+                | Tag::WithdrawLamports
+        )
+    });
+    for tag in on_open_venues {
+        assert!(checked.contains(tag.name()), "{}", tag.name());
     }
 }
 

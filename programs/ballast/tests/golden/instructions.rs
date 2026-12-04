@@ -25,7 +25,8 @@ use pinocchio::pubkey::Pubkey;
 use serde_json::{Value, json};
 
 use crate::common::autopilot::{
-    self, ABOVE_MAX, ABOVE_TRIGGER, FREE, REPAID, Venues, our_request, our_withdrawal, recorded,
+    self, ABOVE_MAX, ABOVE_TRIGGER, AT_CAP, FREE, HEDGED, HEDGED_IN_BAND, REDUCED, REPAID, Venues,
+    our_request, our_withdrawal, recorded,
 };
 use crate::common::fixtures::{
     OWNER, address, event_authority, nothing_at, owner, program, system_program, token_program,
@@ -65,6 +66,7 @@ fn arguments(tag: Tag) -> Option<(&'static str, usize)> {
         | Tag::TopUpTrading
         | Tag::RepayLending
         | Tag::ReturnExcess
+        | Tag::ReduceTrading
         | Tag::FinishWithdrawal => None,
     }
 }
@@ -853,6 +855,19 @@ fn apply_settings(name: &'static str) -> Case {
 /// transaction, on an account with both venues open and the obligation healthy. Off-chain the
 /// venues move nothing, and Hawkeye's views return the trader before the action and after it.
 fn remedy_cases() -> Vec<Case> {
+    [
+        top_up_cases(),
+        repayment_cases(),
+        reduction_cases(),
+        finish_withdrawal_cases(),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+/// Cases of `top_up_trading`.
+fn top_up_cases() -> Vec<Case> {
     vec![
         top_up_trading(
             "a trader at 500%, below the minimum of 600%: USDC borrowed and deposited as margin \
@@ -878,6 +893,12 @@ fn remedy_cases() -> Vec<Case> {
             None,
             Some(BallastError::NotTriggered),
         ),
+    ]
+}
+
+/// Cases of `repay_lending` and `return_excess`.
+fn repayment_cases() -> Vec<Case> {
+    vec![
         repayment(
             Tag::RepayLending,
             "lending at 50% of the way to liquidation, within its trigger of 75%, which the \
@@ -916,6 +937,48 @@ fn remedy_cases() -> Vec<Case> {
             ABOVE_MAX,
             BallastError::OtherRemedy,
         ),
+    ]
+}
+
+/// Cases of `reduce_trading`.
+fn reduction_cases() -> Vec<Case> {
+    vec![
+        reduce_trading(
+            "a trader at 500%, below the minimum of 600%, with lending at its borrow cap: 45.08% \
+             of the long in SOL sold and of the short in ETH bought back, reduce-only, at limits \
+             0.5% worse than the index prices; every pinned market's order book and splines \
+             taken, BTC's without a position among them",
+            &Venues::at(Tag::ReduceTrading, AT_CAP),
+            autopilot::reduction_views(&HEDGED, &REDUCED),
+            None,
+        ),
+        reduce_trading(
+            "the same reduction of a long in SOL with Phoenix open on two markets: this \
+             program's address, read-only, in the places of the third market's order book and \
+             splines",
+            &Venues {
+                state: autopilot::opened_on(2),
+                ..Venues::at(Tag::ReduceTrading, AT_CAP)
+            },
+            autopilot::two_market_reduction_views(&long_in_sol(&HEDGED), &long_in_sol(&REDUCED)),
+            None,
+        ),
+        reduce_trading(
+            "a trader at 1,100%, within its band, hedging while lending is above its trigger and \
+             the autopilot's withdrawal is pending, which the program refuses",
+            &Venues {
+                state: pending(our_withdrawal()),
+                ..Venues::at(Tag::ReduceTrading, ABOVE_TRIGGER)
+            },
+            HEDGED_IN_BAND.views(),
+            Some(BallastError::WithdrawalPending),
+        ),
+    ]
+}
+
+/// Cases of `finish_withdrawal`.
+fn finish_withdrawal_cases() -> Vec<Case> {
+    vec![
         finish_withdrawal(
             "the payout of the autopilot's withdrawal of $700 in the account's associated \
              token account of Phoenix's wrapped USDC: unwrapped, repaid, the record cleared",
@@ -991,6 +1054,36 @@ fn repayment(
         now: NOW,
         views: autopilot::views(equity, maintenance),
         error: Some(error),
+    }
+}
+
+/// `reduce_trading` of the fixtures' account with `venues`: Hawkeye's views return `views`.
+fn reduce_trading(
+    name: &'static str,
+    venues: &Venues,
+    views: Vec<Vec<u8>>,
+    error: Option<BallastError>,
+) -> Case {
+    let tag = Tag::ReduceTrading;
+    Case {
+        name,
+        tag,
+        args: json!({}),
+        data: data(tag, &[]),
+        accounts: autopilot::accounts(tag, venues),
+        now: NOW,
+        views,
+        error,
+    }
+}
+
+/// `trader` with its position in SOL alone, worth what its positions are worth together.
+fn long_in_sol(trader: &autopilot::Trader) -> autopilot::Trader {
+    let [(lots, value), ..] = trader.positions;
+    let worth: i64 = trader.positions.iter().map(|(_, value)| value.abs()).sum();
+    autopilot::Trader {
+        positions: [(lots, worth.max(value)), (0, 0), (0, 0)],
+        ..*trader
     }
 }
 

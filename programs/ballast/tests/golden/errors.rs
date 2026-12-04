@@ -48,6 +48,28 @@ fn compiled() -> [(&'static str, Vec<(String, u32)>); 3] {
     ]
 }
 
+/// The name of the program's error `code`, as the vectors give an error: one name for one code
+/// across the program's error types.
+///
+/// # Panics
+/// If `code` is none of the program's, or its name is another error's too.
+pub(crate) fn name(code: u32) -> String {
+    let errors: Vec<(String, u32)> = compiled()
+        .into_iter()
+        .flat_map(|(_, errors)| errors)
+        .collect();
+    let (name, _) = errors
+        .iter()
+        .find(|(_, at)| *at == code)
+        .unwrap_or_else(|| panic!("{code:#x} is not one of the program's errors"));
+    assert_eq!(
+        errors.iter().filter(|(other, _)| other == name).count(),
+        1,
+        "{name} names more than one of the program's errors"
+    );
+    name.clone()
+}
+
 /// The enumerations of the source whose values are the program's codes, by name, with the
 /// file that declares each.
 fn declared() -> Vec<(&'static str, &'static str)> {

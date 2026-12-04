@@ -1,21 +1,33 @@
-//! `docs/reference/venues.md`: the data of Phoenix the program reads at offsets of its own
-//! rather than through an instruction's accounts, for clients that read the same bytes.
+//! `docs/reference/venues.md`: the venues' data the program reads in place rather than through
+//! an instruction's accounts, for clients that read the same bytes: Phoenix's withdraw queue
+//! and Hawkeye's views, Kamino's obligation and reserve as the autopilot's decision reads them,
+//! and the order of that read.
 //!
-//! The offsets are the program's: the queue's are the ranges its reader takes, the return
-//! data's the layouts it decodes them with. The program's unit tests check both against
-//! Phoenix's crates; here each value the page shows is checked against the compiled program,
-//! where the program has it as a value.
+//! Phoenix's offsets are the program's: the queue's are the ranges its reader takes, the return
+//! data's the layouts it decodes them with. Kamino's are klend's ([`kamino`]). The program's
+//! unit tests check them against the venues' crates; here each value the page shows is checked
+//! against the compiled program, where the program has it as a value.
+
+mod kamino;
 
 use std::fmt::Write;
 
-use ballast_program::venues::phoenix::accounts::Views;
-use ballast_program::venues::phoenix::address::{ETERNAL, HAWKEYE, WITHDRAW_QUEUE};
+use ballast_program::instruction::AccountSpec;
+use ballast_program::venues::phoenix::accounts::{Market, Views};
+use ballast_program::venues::phoenix::address::{
+    ACTIVE_TRADER_BUFFER, ETERNAL, GLOBAL_CONFIG, GLOBAL_TRADER_INDEX, HAWKEYE, PERP_ASSET_MAP,
+    WITHDRAW_QUEUE,
+};
 use ballast_program::venues::phoenix::cpi::view_asset_data;
 use ballast_program::venues::phoenix::margin::{
-    ASSET_MAGIC, ASSET_RETURN_LEN, MARGIN_MAGIC, MARGIN_RETURN_LEN, RETURN_VERSION,
+    ASSET_MAGIC, ASSET_RETURN_LEN, BBO_MAGIC, BBO_RETURN_LEN, MARGIN_MAGIC, MARGIN_RETURN_LEN,
+    RETURN_VERSION,
 };
 use ballast_program::venues::phoenix::queue::{QUEUE_CAPACITY, QUEUE_DISCRIMINANT, QUEUE_LEN};
+use ballast_program::venues::phoenix::reduce::INDEX_PRICE_MAX_AGE_SLOTS;
 use phoenix_rise_ix::HawkeyeInstruction;
+use phoenix_rise_ix::hawkeye::{HawkeyeBboViewAccounts, create_hawkeye_view_bbo_ix};
+use pinocchio::pubkey::Pubkey;
 
 use crate::json::key;
 use crate::markdown::{self, Places};
@@ -24,16 +36,21 @@ use crate::source::SOURCE;
 /// The page's first paragraphs, before its sections.
 const LEAD: &str = "Phoenix's data the program reads at offsets of its own: the withdraw \
                     queue, where it finds the trader's waiting withdrawal, and the return data \
-                    of Hawkeye's views, which give it the trader's margin. A client that reads the same bytes at \
-                    the same offsets sees what the program sees. The program's tests check \
+                    of Hawkeye's views, which give it the trader's margin and a market's \
+                    prices. A client that reads the same bytes at the same offsets sees what \
+                    the program sees. The program's tests check \
                     each offset against Phoenix's own crates, `phoenix-rise-accounts` and \
-                    `phoenix-rise-ix` 0.15.0.\n\nKamino's obligation and reserve are read in \
-                    place too, in klend's own layout as `klend-interface` publishes it.";
+                    `phoenix-rise-ix` 0.15.0.\n\nKamino's obligation and its debt reserve are \
+                    read in place too, for the autopilot's decision, in klend's own layout as \
+                    `klend-interface` publishes it. The last section gives the order a decision \
+                    reads both venues in, and the vectors of that read.";
 
 /// The file of the withdraw queue's reader, from `src/`.
 const QUEUE: &str = "venues/phoenix/queue.rs";
 /// The file of the views' decoder.
 const MARGIN: &str = "venues/phoenix/margin.rs";
+/// The file of a reduction's orders.
+const REDUCE: &str = "venues/phoenix/reduce.rs";
 
 /// `docs/reference/venues.md`.
 pub(crate) fn reference() -> String {
@@ -42,7 +59,64 @@ pub(crate) fn reference() -> String {
     writeln!(text, "\n{LEAD}").unwrap();
     text.push_str(&queue(&places));
     text.push_str(&views(&places));
+    text.push_str(&kamino::section(&places));
+    text.push_str(&decision(&places));
     text
+}
+
+/// The section of a decision's read: the order the program reads both venues in, and the
+/// vectors of that read.
+fn decision(places: Places<'_>) -> String {
+    let trading = "venues/trading.rs";
+    let queued = |field| markdown::cell(SOURCE.field_doc("QueuedWithdrawals", field), places);
+    format!(
+        "\n## A decision's read\n\nEvery remedy takes the same decision before it acts (ADR \
+         0009), and a client repeats it to know which remedy the rule calls for, and with what \
+         amount or fraction. Once the remedy's accounts and the composition guard are checked, \
+         and the mode in force is `Protect`, the program reads:\n\
+         1. the lending venue: an obligation klend has closed reads as no position, with \
+         nothing refreshed; otherwise both reserves and the obligation are refreshed in the \
+         slot, and [`decision_health`](#decision_health) reads the obligation and its debt \
+         reserve under the lending band in force;\n\
+         2. Phoenix's withdraw queue, for the trader's active requests ([the \
+         queue](#phoenixs-withdraw-queue));\n\
+         3. Hawkeye's [`ViewMargin`](#viewmargin), then, if it counts a position, \
+         [`ViewMarginForAsset`](#viewmarginforasset) of each pinned market, in the \
+         configuration's order: [the trading health](#the-trading-health), with the queued \
+         requests and the enqueueing fee of each counted as paid;\n\
+         4. the rule, `decide()` of `@ballast/math`, on both venues' health with the settings \
+         in force.\n\n\
+         `programs/ballast/vectors/decisions.json` holds cases of this read, each run through \
+         the program's own code on the host, with Hawkeye's return data in place of its calls: \
+         a client that reads as the program reads matches every one. Beside the Ballast \
+         account and its Phoenix trader account, the same in every case, a case gives:\n\
+         - `case`: what it shows, with its numbers;\n\
+         - `now`: the slot and the Unix time the program reads in;\n\
+         - `settings`: the settings in force, as the other vectors give them;\n\
+         - `markets`: the asset ids of the markets the configuration pins, in its order;\n\
+         - `obligation` and `debtReserve`: their data as klend's refresh leaves it in the \
+         slot, `null` for an obligation klend has closed;\n\
+         - `queue`: Phoenix's withdraw queue;\n\
+         - `views`: Hawkeye's return data, in the order the program reads it.\n\n\
+         Off-chain, the data comes from a simulation: of klend's refresh instructions, which \
+         returns the accounts as the refresh leaves them, and of Hawkeye's views, which \
+         returns their data. Account data is its length and its runs of 8-byte words that are \
+         not all zero, each an offset and the run's bytes in hex: every other byte is zero. \
+         Integers of 64 bits are decimal strings.\n\n\
+         Then either what the program reads:\n\
+         - `health`: {}\n\
+         - `positions`: {}\n\
+         - `queued`: {}\n  \
+         - `requests`: {}\n  \
+         - `amount`: {}\n\
+         - `action`: The rule's action, as `@ballast/math`'s vectors give it.\n\n\
+         Or `error`: the name of the [error](errors.md) the program returns.\n",
+        markdown::cell(SOURCE.doc("DecisionHealth"), places),
+        markdown::cell(SOURCE.doc_in(trading, "Positions"), places),
+        markdown::cell(SOURCE.doc("QueuedWithdrawals"), places),
+        queued("requests"),
+        queued("amount"),
+    )
 }
 
 /// The section of Phoenix's withdraw queue: its constants, then the offsets the reader takes
@@ -107,57 +181,81 @@ fn queue(places: Places<'_>) -> String {
     text
 }
 
+/// The accounts of `ViewBbo`, in the order Phoenix's builder lists them, each the entry of its
+/// name in the accounts of an order on the market ([`Market`]): all read-only.
+fn bbo_accounts() -> Vec<&'static AccountSpec> {
+    const ORDERBOOK: Pubkey = [0x0B; 32];
+    const SPLINES: Pubkey = [0x05; 32];
+    let instruction = create_hawkeye_view_bbo_ix(HawkeyeBboViewAccounts {
+        phoenix_program_id: ETERNAL.into(),
+        global_config: GLOBAL_CONFIG.into(),
+        global_trader_index: vec![GLOBAL_TRADER_INDEX.into()],
+        active_trader_buffer: vec![ACTIVE_TRADER_BUFFER.into()],
+        perp_asset_map: PERP_ASSET_MAP.into(),
+        orderbook: ORDERBOOK.into(),
+        spline_collection: SPLINES.into(),
+    });
+    assert_eq!(instruction.program_id.to_bytes(), HAWKEYE);
+    assert_eq!(instruction.data, HawkeyeInstruction::ViewBbo.discriminant());
+    instruction
+        .accounts
+        .iter()
+        .map(|meta| {
+            assert!(!meta.is_writable && !meta.is_signer);
+            let name = match meta.pubkey.to_bytes() {
+                ORDERBOOK => Some("orderbook"),
+                SPLINES => Some("splines"),
+                _ => None,
+            };
+            Market::ACCOUNTS
+                .iter()
+                .find(|spec| match name {
+                    Some(name) => spec.name == name,
+                    None => spec.address == Some(meta.pubkey.to_bytes()),
+                })
+                .unwrap()
+        })
+        .collect()
+}
+
+/// A table of a view's accounts: their places, names, addresses and what they are.
+fn accounts_table<'a>(
+    accounts: impl IntoIterator<Item = &'a AccountSpec>,
+    places: Places<'_>,
+) -> String {
+    markdown::table(
+        ["#", "Account", "Address", "What it is"],
+        accounts.into_iter().enumerate().map(|(index, spec)| {
+            [
+                index.to_string(),
+                format!("`{}`", spec.name),
+                spec.address
+                    .map_or_else(String::new, |address| format!("`{}`", key(&address))),
+                markdown::cell(spec.description, places),
+            ]
+        }),
+    )
+}
+
 /// The section of Hawkeye's views: the accounts and data the program calls them with, the
-/// constants of their return data, its layout for each view, and the health the program
-/// makes of it.
+/// constants of their return data, its layout for each view, the health the program makes of
+/// the trader's, and the limits of a reduction it makes of a market's prices.
 fn views(places: Places<'_>) -> String {
     assert_eq!(SOURCE.constant("RETURN_VERSION"), u64::from(RETURN_VERSION));
     let [hawkeye, accounts @ ..] = &Views::ACCOUNTS;
     assert_eq!(hawkeye.address, Some(HAWKEYE));
-    let asset = view_asset_data(0x0403_0201);
-    assert_eq!(
-        asset[..8],
-        HawkeyeInstruction::ViewMarginForAsset.discriminant()
-    );
-    assert_eq!(asset[8..], [1, 2, 3, 4, 0, 0, 0, 0]);
     let mut text = format!(
-        "\n## Hawkeye's views\n\n{}\n\nHawkeye is `{}`. The program calls both views with \
-         these accounts, all read-only, and reads the return data right after each call; \
-         return data another program set is refused.\n\n{}\n{}",
+        "\n## Hawkeye's views\n\n{}\n\nHawkeye is `{}`. The program calls the views of the \
+         trader, `ViewMargin` and `ViewMarginForAsset`, with these accounts, all read-only, and \
+         reads the return data right after each call; return data another program set is \
+         refused.\n\n{}\nIt calls `ViewBbo` with these accounts of the market, all read-only, \
+         in the order Phoenix's builder lists them: those of an order on the market, less the \
+         log authority and the trader account.\n\n{}\n{}",
         markdown::block(SOURCE.module(MARGIN), places),
         key(&HAWKEYE),
-        markdown::table(
-            ["#", "Account", "Address", "What it is"],
-            accounts.iter().enumerate().map(|(index, spec)| {
-                [
-                    index.to_string(),
-                    format!("`{}`", spec.name),
-                    spec.address
-                        .map_or_else(String::new, |address| format!("`{}`", key(&address))),
-                    markdown::cell(spec.description, places),
-                ]
-            }),
-        ),
-        markdown::table(
-            ["View", "Data"],
-            [
-                [
-                    "`ViewMargin`".to_owned(),
-                    format!(
-                        "{}: the discriminant, 8 bytes",
-                        markdown::bytes(&HawkeyeInstruction::ViewMargin.discriminant())
-                    ),
-                ],
-                [
-                    "`ViewMarginForAsset`".to_owned(),
-                    format!(
-                        "{}: the discriminant, then the asset id as a `u32`, then 4 zero \
-                         bytes; 16 bytes",
-                        markdown::bytes(&asset[..8]),
-                    ),
-                ],
-            ],
-        ),
+        accounts_table(accounts, places),
+        accounts_table(bbo_accounts(), places),
+        data_table(),
     );
     text.push_str(&markdown::constants(
         "###",
@@ -167,6 +265,12 @@ fn views(places: Places<'_>) -> String {
             ("MARGIN_RETURN_LEN", MARGIN_RETURN_LEN.to_string()),
             ("ASSET_MAGIC", markdown::bytes(&ASSET_MAGIC.to_le_bytes())),
             ("ASSET_RETURN_LEN", ASSET_RETURN_LEN.to_string()),
+            ("BBO_MAGIC", markdown::bytes(&BBO_MAGIC.to_le_bytes())),
+            ("BBO_RETURN_LEN", BBO_RETURN_LEN.to_string()),
+            (
+                "INDEX_PRICE_MAX_AGE_SLOTS",
+                INDEX_PRICE_MAX_AGE_SLOTS.to_string(),
+            ),
         ],
         places,
     ));
@@ -182,6 +286,12 @@ fn views(places: Places<'_>) -> String {
         "AssetMargin",
         places,
     ));
+    text.push_str(&view(
+        "ViewBbo",
+        ("BboLayout", BBO_RETURN_LEN, "BBO_VERSION_AT"),
+        "Prices",
+        places,
+    ));
     writeln!(
         text,
         "\n### The trading health\n\n{}",
@@ -191,7 +301,55 @@ fn views(places: Places<'_>) -> String {
         )
     )
     .unwrap();
+    assert_eq!(
+        SOURCE.constant("INDEX_PRICE_MAX_AGE_SLOTS"),
+        INDEX_PRICE_MAX_AGE_SLOTS
+    );
+    writeln!(
+        text,
+        "\n### A reduction's limits\n\n{}",
+        markdown::block(SOURCE.module(REDUCE), places)
+    )
+    .unwrap();
     text
+}
+
+/// The table of the data the program calls each view with, checked against the program's own
+/// encoding where it has one.
+fn data_table() -> String {
+    let asset = view_asset_data(0x0403_0201);
+    assert_eq!(
+        asset[..8],
+        HawkeyeInstruction::ViewMarginForAsset.discriminant()
+    );
+    assert_eq!(asset[8..], [1, 2, 3, 4, 0, 0, 0, 0]);
+    let discriminant = |instruction: HawkeyeInstruction| {
+        format!(
+            "{}: the discriminant, 8 bytes",
+            markdown::bytes(&instruction.discriminant())
+        )
+    };
+    markdown::table(
+        ["View", "Data"],
+        [
+            [
+                "`ViewMargin`".to_owned(),
+                discriminant(HawkeyeInstruction::ViewMargin),
+            ],
+            [
+                "`ViewMarginForAsset`".to_owned(),
+                format!(
+                    "{}: the discriminant, then the asset id as a `u32`, then 4 zero bytes; 16 \
+                     bytes",
+                    markdown::bytes(&asset[..8]),
+                ),
+            ],
+            [
+                "`ViewBbo`".to_owned(),
+                discriminant(HawkeyeInstruction::ViewBbo),
+            ],
+        ],
+    )
 }
 
 /// The section of `view`'s return data: the struct `layout` of `len` bytes, with its version

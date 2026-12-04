@@ -118,6 +118,7 @@ fn missed(slots: u64) -> PendingWithdrawal {
     )
 }
 
+/// Threat: T-42.
 #[test]
 fn a_payout_found_is_unwrapped_and_repays_lending() {
     for remedy in REMEDIES {
@@ -132,6 +133,7 @@ fn a_payout_found_is_unwrapped_and_repays_lending() {
     }
 }
 
+/// Threat: T-42.
 #[test]
 fn the_payout_may_be_in_any_token_account_of_the_accounts() {
     // Whoever runs the crank names where Phoenix pays: the account's associated token account
@@ -149,6 +151,7 @@ fn the_payout_may_be_in_any_token_account_of_the_accounts() {
     }
 }
 
+/// Threat: T-04, T-17.
 #[test]
 fn a_payout_account_not_the_accounts_is_refused() {
     let other: Pubkey = [0x7E; 32];
@@ -170,6 +173,7 @@ fn a_payout_account_not_the_accounts_is_refused() {
     }
 }
 
+/// Threat: T-42.
 #[test]
 fn the_first_miss_starts_the_window() {
     for held in [0, REPAID - 1] {
@@ -195,6 +199,7 @@ fn the_first_miss_starts_the_window() {
     }
 }
 
+/// Threat: T-42.
 #[test]
 fn the_record_waits_out_the_window_after_a_miss() {
     for slots in [0, 1, PAYOUT_WINDOW_SLOTS - 1] {
@@ -204,6 +209,7 @@ fn the_record_waits_out_the_window_after_a_miss() {
     }
 }
 
+/// Threat: T-42, T-76.
 #[test]
 fn after_the_window_the_record_is_cleared_without_the_payout() {
     for slots in [PAYOUT_WINDOW_SLOTS, TestEnv::SLOT - 1] {
@@ -214,12 +220,14 @@ fn after_the_window_the_record_is_cleared_without_the_payout() {
     }
 }
 
+/// Threat: T-42.
 #[test]
 fn a_payout_found_after_a_miss_is_still_repaid() {
     let outcome = finish(&finishing(missed(10), REPAID));
     assert_eq!(finished(&outcome).requested.get(), REPAID);
 }
 
+/// Threat: T-28.
 #[test]
 fn there_is_nothing_to_finish_without_a_withdrawal_of_the_autopilots() {
     let accounts = finishing(PendingWithdrawal::NONE, REPAID);
@@ -227,6 +235,7 @@ fn there_is_nothing_to_finish_without_a_withdrawal_of_the_autopilots() {
     assert_refused(&outcome, &accounts, BallastError::NoPendingWithdrawal);
 }
 
+/// Threat: T-42.
 #[test]
 fn a_request_still_in_the_queue_is_not_paid_yet() {
     let in_queue = |requests: &[Request]| Venues {
@@ -248,6 +257,7 @@ fn a_request_still_in_the_queue_is_not_paid_yet() {
     assert_eq!(finished(&outcome).requested.get(), REPAID);
 }
 
+/// Threat: T-42.
 #[test]
 fn a_withdrawal_is_finished_in_every_mode() {
     // A decision taken under `Protect` is completed even after the owner turned it off.
@@ -259,6 +269,7 @@ fn a_withdrawal_is_finished_in_every_mode() {
     }
 }
 
+/// Threat: T-56.
 #[test]
 fn a_withdrawal_is_finished_on_a_closed_obligation() {
     // klend closed the obligation: nothing to repay, and the payout stays in the account.
@@ -270,6 +281,7 @@ fn a_withdrawal_is_finished_on_a_closed_obligation() {
     assert_eq!(finished(&outcome).repaid.get(), 0);
 }
 
+/// Threat: T-04.
 #[test]
 fn the_usdc_account_is_the_accounts_associated_one() {
     let mut accounts = finishing(our_withdrawal(), REPAID);
@@ -287,6 +299,7 @@ fn a_finish_takes_no_arguments() {
     assert_refused(&outcome, &accounts, BallastError::InvalidInstructionData);
 }
 
+/// Threat: T-29, T-31, T-33.
 #[test]
 fn a_finish_runs_at_the_top_level_among_what_a_keeper_needs() {
     let own = (ballast_program::ID, vec![Tag::FinishWithdrawal as u8]);
@@ -327,6 +340,7 @@ fn a_finish_runs_at_the_top_level_among_what_a_keeper_needs() {
     assert_refused(&outcome, &accounts, BallastError::CalledByProgram);
 }
 
+/// Threat: T-42, T-66.
 #[test]
 fn anyone_may_finish_a_withdrawal() {
     let mut accounts = finishing(our_withdrawal(), REPAID);
