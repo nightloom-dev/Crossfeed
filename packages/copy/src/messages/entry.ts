@@ -8,8 +8,8 @@ export const entry = {
   },
   "home.claim.protect.title": { ru: "Защищает каждую площадку", en: "Protects each venue" },
   "home.claim.protect.body": {
-    ru: "Когда одной площадке не хватает денег, а портфель в целом здоров, Ballast переносит их туда, где они нужны.",
-    en: "When one venue runs short while the portfolio as a whole is healthy, Ballast moves money to where it’s needed.",
+    ru: "Когда одной площадке не хватает денег, а портфель в целом здоров, Crossfeed переносит их туда, где они нужны.",
+    en: "When one venue runs short while the portfolio as a whole is healthy, Crossfeed moves money to where it’s needed.",
   },
   "home.claim.noPool.title": { ru: "Без общего пула", en: "No shared pool" },
   "home.claim.noPool.body": {
@@ -23,12 +23,67 @@ export const entry = {
   },
   "home.crashTest.button": { ru: "Посмотреть crash test", en: "Watch the crash test" },
 
+  "crashTest.title": { ru: "Crash test", en: "Crash test" },
+  "crashTest.lead": {
+    ru: "Два одинаковых счёта на одной истории цен: обычный, без автопилота, и счёт с Crossfeed. Это расчёт по модели, а не запись сделок.",
+    en: "Two identical accounts on one price history: a plain one with no autopilot, and one with Crossfeed. This is a model’s calculation, not a record of trades.",
+  },
+  "crashTest.loading": { ru: "Считаем сценарий…", en: "Running the scenario…" },
+  "crashTest.scenario.label": { ru: "Сценарий", en: "Scenario" },
+  "crashTest.scenario.feb2026": { ru: "5–6 февраля 2026", en: "5–6 February 2026" },
+  "crashTest.scenario.rally": {
+    ru: "Выдуманный рост на 25\u00a0% за 12 часов",
+    en: "An invented 25% rise in 12 hours",
+  },
+  "crashTest.time.label": { ru: "Момент сценария", en: "Moment of the scenario" },
+  "crashTest.play.button": { ru: "Проиграть", en: "Play" },
+  "crashTest.pause.button": { ru: "Пауза", en: "Pause" },
+  "crashTest.elapsed": { ru: "{period} от начала", en: "{period} in" },
+  "crashTest.prices": {
+    ru: "С начала сценария: SOL {sol}, ETH {eth}, BTC {btc}.",
+    en: "Since the start: SOL {sol}, ETH {eth}, BTC {btc}.",
+  },
+  "crashTest.chart.label": { ru: "Цена SOL за сценарий", en: "SOL’s price over the scenario" },
+  "crashTest.table.caption": { ru: "Оба счёта в этот момент", en: "Both accounts at this moment" },
+  "crashTest.plain.title": { ru: "Обычный счёт", en: "Plain account" },
+  "crashTest.guarded.title": { ru: "Счёт с Crossfeed", en: "Account with Crossfeed" },
+  "crashTest.row.hedge": { ru: "Хедж", en: "Hedge" },
+  "crashTest.hedge.share": { ru: "{share} крипты в JLP", en: "{share} of JLP’s crypto" },
+  "crashTest.hedge.none": { ru: "Хеджа нет", en: "No hedge" },
+  "crashTest.unhedged.note": {
+    ru: "Обычный счёт остался без хеджа: его капитал теперь растёт и падает вместе с ценой крипты.",
+    en: "The plain account is left without a hedge: its net value now rises and falls with crypto’s price.",
+  },
+  "crashTest.row.liquidations": { ru: "Ликвидации", en: "Liquidations" },
+  "crashTest.liquidations.none": { ru: "Не было", en: "None" },
+  "crashTest.liquidations.count": {
+    ru: "{count, plural, one {# ликвидация} few {# ликвидации} many {# ликвидаций} other {# ликвидации}}",
+    en: "{count, plural, one {# liquidation} other {# liquidations}}",
+  },
+  "crashTest.events.title": {
+    ru: "Что произошло к этому моменту",
+    en: "What has happened by this moment",
+  },
+  "crashTest.events.empty": { ru: "Пока ничего.", en: "Nothing yet." },
+  "crashTest.event.phoenixLiquidation": {
+    ru: "Phoenix ликвидировал хедж: закрыл позиции на {notional}, это стоило {cost}.",
+    en: "Phoenix liquidated the hedge: it closed {notional} of positions, which cost {cost}.",
+  },
+  "crashTest.event.kaminoLiquidation": {
+    ru: "Kamino ликвидировал заём: забрал залог на {seized} за {repaid} долга.",
+    en: "Kamino liquidated the loan: it took {seized} of collateral for {repaid} of debt.",
+  },
+  "crashTest.event.alert": {
+    ru: "Автопилот не смог помочь сам и позвал владельца.",
+    en: "The autopilot couldn’t help on its own and alerted the owner.",
+  },
+
   "wallet.connect.button": { ru: "Подключить кошелёк", en: "Connect wallet" },
   "wallet.disconnect.button": { ru: "Отключить кошелёк", en: "Disconnect wallet" },
   "wallet.connect.title": { ru: "Подключите кошелёк", en: "Connect a wallet" },
   "wallet.connect.body": {
-    ru: "Ballast не хранит ваши ключи. Кошелёк только подписывает транзакции, которые вы видите.",
-    en: "Ballast never holds your keys. Your wallet only signs transactions you can see.",
+    ru: "Crossfeed не хранит ваши ключи. Кошелёк только подписывает транзакции, которые вы видите.",
+    en: "Crossfeed never holds your keys. Your wallet only signs transactions you can see.",
   },
   "wallet.install.button": { ru: "Установить {wallet}", en: "Install {wallet}" },
   "wallet.notInstalled.body": {
@@ -39,9 +94,15 @@ export const entry = {
     ru: "Подключение отменено. Ничего не изменилось.",
     en: "Connection cancelled. Nothing changed.",
   },
+  "wallet.none.body": {
+    ru: "В этом браузере не нашли кошелёк Solana. Установите кошелёк и обновите страницу.",
+    en: "No Solana wallet was found in this browser. Install one and reload the page.",
+  },
+  "wallet.connected.label": { ru: "Подключённый кошелёк", en: "Connected wallet" },
+  "wallet.finding": { ru: "Ищем ваш счёт…", en: "Looking for your account…" },
   "wallet.security.note": {
-    ru: "Ballast никогда не попросит seed-фразу или приватный ключ.",
-    en: "Ballast will never ask for your seed phrase or private key.",
+    ru: "Crossfeed никогда не попросит seed-фразу или приватный ключ.",
+    en: "Crossfeed will never ask for your seed phrase or private key.",
   },
 
   "region.blocked.title": {
@@ -56,8 +117,8 @@ export const entry = {
 
   "check.title": { ru: "Проверьте свой кошелёк", en: "Check your wallet" },
   "check.body": {
-    ru: "Узнайте, при каком движении цены Kamino и Phoenix ликвидируют ваши позиции и что изменит Ballast. Подключать кошелёк не нужно.",
-    en: "See at what price move Kamino and Phoenix would liquidate your positions, and what Ballast would change. No need to connect a wallet.",
+    ru: "Узнайте, при каком движении цены Kamino и Phoenix ликвидируют ваши позиции и что изменит Crossfeed. Подключать кошелёк не нужно.",
+    en: "See at what price move Kamino and Phoenix would liquidate your positions, and what Crossfeed would change. No need to connect a wallet.",
   },
   "check.address.label": { ru: "Адрес кошелька", en: "Wallet address" },
   "check.address.hint": {
@@ -70,14 +131,18 @@ export const entry = {
   },
   "check.submit.button": { ru: "Проверить", en: "Check" },
   "check.demo.button": { ru: "Проверить пример", en: "Try an example" },
+  "check.demo.note": {
+    ru: "Это пример, а не чей-то кошелёк: JLP на {jlp} в Kamino под заём {debt}. Цены условные.",
+    en: "This is an example, not anyone’s wallet: {jlp} of JLP on Kamino against a loan of {debt}. The prices are illustrative.",
+  },
   "check.loading": {
     ru: "Читаем позиции в Kamino и Phoenix…",
     en: "Reading positions on Kamino and Phoenix…",
   },
   "check.empty.title": { ru: "Позиций не нашли", en: "No positions found" },
   "check.empty.body": {
-    ru: "Ballast полезен, если у вас есть залог или заём в Kamino или позиции на Phoenix. Стратегию можно открыть и с нуля, например с USDC.",
-    en: "Ballast helps when you have collateral or a loan on Kamino, or positions on Phoenix. You can also start a strategy from scratch, for example with USDC.",
+    ru: "Crossfeed полезен, если у вас есть залог или заём в Kamino или позиции на Phoenix. Стратегию можно открыть и с нуля, например с USDC.",
+    en: "Crossfeed helps when you have collateral or a loan on Kamino, or positions on Phoenix. You can also start a strategy from scratch, for example with USDC.",
   },
   "check.error.title": { ru: "Не удалось прочитать данные", en: "Couldn’t read the data" },
   "check.error.body": {
@@ -90,24 +155,46 @@ export const entry = {
     en: "An estimate with the autopilot’s default settings. It’s a model, not a promise.",
   },
   "check.result.replay.liquidated": {
-    ru: "На ценах 5–6 февраля 2026 вашу позицию ликвидировали бы. С хеджем и Ballast — нет.",
-    en: "On the prices of 5–6 February 2026, your position would have been liquidated. With a hedge and Ballast, it wouldn’t.",
+    ru: "На ценах 5–6 февраля 2026 вашу позицию ликвидировали бы. С хеджем и Crossfeed — нет.",
+    en: "On the prices of 5–6 February 2026, your position would have been liquidated. With a hedge and Crossfeed, it wouldn’t.",
   },
   "check.result.replay.liquidatedAnyway": {
-    ru: "На ценах 5–6 февраля 2026 вашу позицию ликвидировали бы даже с хеджем и Ballast: для такого падения заём слишком велик.",
-    en: "On the prices of 5–6 February 2026, your position would have been liquidated even with a hedge and Ballast: the loan is too large for a fall like that.",
+    ru: "На ценах 5–6 февраля 2026 вашу позицию ликвидировали бы даже с хеджем и Crossfeed: для такого падения заём слишком велик.",
+    en: "On the prices of 5–6 February 2026, your position would have been liquidated even with a hedge and Crossfeed: the loan is too large for a fall like that.",
   },
   "check.result.replay.survived": {
-    ru: "Ваша позиция пережила бы 5–6 февраля 2026 и без Ballast.",
-    en: "Your position would have survived 5–6 February 2026 even without Ballast.",
+    ru: "Ваша позиция пережила бы 5–6 февраля 2026 и без Crossfeed.",
+    en: "Your position would have survived 5–6 February 2026 even without Crossfeed.",
+  },
+  "check.kamino.title": { ru: "Kamino, рынок JLP", en: "Kamino, JLP market" },
+  "check.phoenix.entry": { ru: "Вход {price}", en: "Entry {price}" },
+  "check.phoenix.liquidationPrice": {
+    ru: "Ликвидация по цене {price}",
+    en: "Liquidation at {price}",
+  },
+  "check.phoenix.unsupported": {
+    ru: "Модель Crossfeed считает только SOL, ETH и BTC в общей марже. Для остального показана цена ликвидации от Phoenix.",
+    en: "Crossfeed’s model covers only SOL, ETH and BTC in cross margin. For the rest, Phoenix’s liquidation price is shown.",
+  },
+  "check.result.same": {
+    ru: "Тот же капитал, {capital}, и столько же JLP, {jlp}. Хедж на Phoenix, автопилот включён.",
+    en: "The same capital, {capital}, and the same {jlp} of JLP. Hedged on Phoenix, autopilot on.",
+  },
+  "check.result.reduced": {
+    ru: "С настройками по умолчанию Crossfeed держит меньший заём. Оценка: тот же капитал, {capital}, и JLP на {jlp} вместо ваших {walletJlp}. Хедж на Phoenix, автопилот включён.",
+    en: "With default settings, Crossfeed carries a smaller loan. The estimate: the same capital, {capital}, with {jlp} of JLP instead of your {walletJlp}. Hedged on Phoenix, autopilot on.",
+  },
+  "check.result.noLending": {
+    ru: "Займа под JLP в Kamino нет, поэтому оценки с Crossfeed нет: стратегия защищает заём под JLP вместе с хеджем.",
+    en: "There’s no loan against JLP on Kamino, so there’s no estimate with Crossfeed: the strategy protects a loan against JLP together with its hedge.",
   },
   "check.create.button": { ru: "Создать счёт", en: "Create an account" },
 
   "create.title": { ru: "Создание счёта", en: "Create your account" },
   "create.what.title": { ru: "Что появится", en: "What will be created" },
   "create.item.account": {
-    ru: "Счёт Ballast. Им управляет программа, а выводить деньги можно только на ваш кошелёк.",
-    en: "A Ballast account. The program runs it, and money can only be withdrawn to your wallet.",
+    ru: "Счёт Crossfeed. Им управляет программа, а выводить деньги можно только на ваш кошелёк.",
+    en: "A Crossfeed account. The program runs it, and money can only be withdrawn to your wallet.",
   },
   "create.item.kamino": {
     ru: "Позиция в Kamino для залога и займа.",
@@ -138,8 +225,8 @@ export const entry = {
     en: "Phoenix is activating your trading account",
   },
   "create.activating.body": {
-    ru: "Это делает Phoenix, а не Ballast. Страницу можно закрыть: продолжим, когда вернётесь.",
-    en: "Phoenix does this, not Ballast. You can close this page; we’ll pick up when you’re back.",
+    ru: "Это делает Phoenix, а не Crossfeed. Страницу можно закрыть: продолжим, когда вернётесь.",
+    en: "Phoenix does this, not Crossfeed. You can close this page; we’ll pick up when you’re back.",
   },
   "create.activationFailed.title": {
     ru: "Phoenix не активировал аккаунт",
@@ -155,4 +242,6 @@ export const entry = {
     ru: "Следующий шаг — открыть стратегию или пополнить счёт.",
     en: "Next, open a strategy or add funds.",
   },
+  "create.done.button": { ru: "Перейти к счёту", en: "Go to the account" },
+  "create.loading": { ru: "Готовим транзакцию…", en: "Preparing the transaction…" },
 } satisfies Messages;

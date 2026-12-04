@@ -2,10 +2,10 @@ import type { Messages } from "./message.js";
 
 /** Words shared by every screen: buttons, navigation, generic states, transactions, errors. */
 export const common = {
-  "app.name": { ru: "Ballast", en: "Ballast" },
+  "app.name": { ru: "Crossfeed", en: "Crossfeed" },
   "app.tagline": {
-    ru: "Ballast переносит деньги между Kamino и Phoenix, чтобы площадка не ликвидировала вас, пока здоров весь портфель.",
-    en: "Ballast moves money between Kamino and Phoenix so that neither liquidates you while your portfolio as a whole is healthy.",
+    ru: "Crossfeed переносит деньги между Kamino и Phoenix, чтобы площадка не ликвидировала вас, пока здоров весь портфель.",
+    en: "Crossfeed moves money between Kamino and Phoenix so that neither liquidates you while your portfolio as a whole is healthy.",
   },
 
   "common.back.button": { ru: "Назад", en: "Back" },
@@ -57,8 +57,8 @@ export const common = {
   "settings.refresh.auto": { ru: "Автоматически", en: "Automatic" },
   "settings.refresh.manual": { ru: "Кнопкой «Обновить»", en: "With the Refresh button" },
   "settings.refresh.hint": {
-    ru: "Цифры счёта обновляются сами. Если это отвлекает, обновляйте их кнопкой. Когда данные устареют, Ballast скажет об этом и не даст увеличить риск, пока вы их не обновите.",
-    en: "Account figures update on their own. If that distracts you, update them with the button. When the data goes stale, Ballast tells you and won’t let you add risk until you refresh it.",
+    ru: "Цифры счёта обновляются сами. Если это отвлекает, обновляйте их кнопкой. Когда данные устареют, Crossfeed скажет об этом и не даст увеличить риск, пока вы их не обновите.",
+    en: "Account figures update on their own. If that distracts you, update them with the button. When the data goes stale, Crossfeed tells you and won’t let you add risk until you refresh it.",
   },
 
   "state.loading.account": { ru: "Загружаем счёт…", en: "Loading your account…" },
@@ -157,6 +157,30 @@ export const common = {
   "error.venueStale": {
     ru: "Данные {venue} устарели, и программа не будет действовать по ним. Деньги на месте. Дождитесь обновления цен.",
     en: "{venue} data is out of date, so the program won’t act on it. Your funds haven’t moved. Wait for prices to update.",
+  },
+  "error.program.lendingLimit": {
+    ru: "Программа отказала: после этой операции долг в Kamino был бы слишком близко к ликвидации. На счёте ничего не изменилось. Уменьшите сумму.",
+    en: "The program refused: after this the Kamino debt would be too close to liquidation. Nothing changed in your account. Lower the amount.",
+  },
+  "error.program.tradingLimit": {
+    ru: "Программа отказала: после этой операции уровень маржи на Phoenix был бы ниже минимума. На счёте ничего не изменилось. Уменьшите сумму.",
+    en: "The program refused: after this the Phoenix margin level would be below its minimum. Nothing changed in your account. Lower the amount.",
+  },
+  "error.program.withdrawalPending": {
+    ru: "С Phoenix уже идёт вывод, и он ещё не завершён: новая заявка заменила бы его. На счёте ничего не изменилось. Попробуйте позже.",
+    en: "A Phoenix withdrawal is already under way and not finished: a new request would replace it. Nothing changed in your account. Try again later.",
+  },
+  "error.program.notOwner": {
+    ru: "Этот кошелёк не владелец счёта, а действовать может только владелец. Подключите его кошелёк.",
+    en: "This wallet doesn’t own the account, and only the owner can act. Connect the owner’s wallet.",
+  },
+  "error.program.venueNotOpen": {
+    ru: "Эта площадка у счёта ещё не открыта. Сначала откройте её.",
+    en: "The account hasn’t opened this venue yet. Open it first.",
+  },
+  "error.program.settingsNotDue": {
+    ru: "Срок отложенного изменения ещё не наступил. Примените его позже.",
+    en: "The pending change isn’t due yet. Apply it later.",
   },
   "error.unexpected": {
     ru: "Непредвиденная ошибка. Если транзакция не подтверждена, на счёте ничего не изменилось. Напишите в поддержку, код {code}.",

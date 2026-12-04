@@ -2,6 +2,7 @@
 
 /** The values each message with arguments takes, by key. */
 export interface MessageArgs {
+  readonly "account.demo.note": { readonly capital: string; readonly strategy: string };
   readonly "account.yield.last30": { readonly amount: string };
   readonly "account.yield.negative": { readonly rate: string };
   readonly "account.yield.perYear": { readonly rate: string };
@@ -50,6 +51,11 @@ export interface MessageArgs {
   readonly "banner.unfinished.title": { readonly operation: string };
   readonly "banner.venueDegraded.body": { readonly venue: string };
   readonly "banner.venueDegraded.title": { readonly venue: string };
+  readonly "check.demo.note": { readonly debt: string; readonly jlp: string };
+  readonly "check.phoenix.entry": { readonly price: string };
+  readonly "check.phoenix.liquidationPrice": { readonly price: string };
+  readonly "check.result.reduced": { readonly capital: string; readonly jlp: string; readonly walletJlp: string };
+  readonly "check.result.same": { readonly capital: string; readonly jlp: string };
   readonly "closeAll.costs": { readonly amount: string };
   readonly "closeAll.done.body": { readonly amount: string };
   readonly "closeAll.estimate": { readonly amount: string };
@@ -65,6 +71,12 @@ export interface MessageArgs {
   readonly "crash.done.returnExcess": { readonly amount: string };
   readonly "crash.done.topUpTrading": { readonly amount: string };
   readonly "crash.move": { readonly direction: "down" | "up"; readonly move: string; readonly period: string };
+  readonly "crashTest.elapsed": { readonly period: string };
+  readonly "crashTest.event.kaminoLiquidation": { readonly repaid: string; readonly seized: string };
+  readonly "crashTest.event.phoenixLiquidation": { readonly cost: string; readonly notional: string };
+  readonly "crashTest.hedge.share": { readonly share: string };
+  readonly "crashTest.liquidations.count": { readonly count: number };
+  readonly "crashTest.prices": { readonly btc: string; readonly eth: string; readonly sol: string };
   readonly "create.activationFailed.body": { readonly code: string };
   readonly "create.cost.fees": { readonly amount: string };
   readonly "create.cost.refund": { readonly amount: string };
@@ -77,9 +89,13 @@ export interface MessageArgs {
   readonly "funds.amount.invalid.tooMuch": { readonly max: string };
   readonly "funds.amount.invalid.tooPrecise": { readonly asset: string; readonly decimals: number };
   readonly "funds.available": { readonly amount: string };
+  readonly "funds.deposit.done.body": { readonly amount: string; readonly where: string };
   readonly "funds.withdraw.destination": { readonly address: string };
+  readonly "funds.withdraw.done.body": { readonly amount: string };
   readonly "funds.withdraw.limited": { readonly max: string; readonly venue: string };
   readonly "funds.withdraw.queued": { readonly fee: string };
+  readonly "funds.withdraw.queued.done.body": { readonly amount: string };
+  readonly "funds.withdraw.unclaimed.note": { readonly amount: string };
   readonly "header.headroom": { readonly down: string; readonly up: string };
   readonly "headroom.alone": { readonly venue: string };
   readonly "headroom.atRiskAt": { readonly move: string };
@@ -99,6 +115,28 @@ export interface MessageArgs {
   readonly "headroom.whatIf.notProtecting": { readonly mode: "off" | "warnOnly" };
   readonly "headroom.whatIf.valueText": { readonly direction: "down" | "none" | "up"; readonly move: string };
   readonly "headroom.whatIf.venueLiquidated": { readonly venue: string };
+  readonly "history.caller": { readonly address: string };
+  readonly "history.event.borrow": { readonly amount: string };
+  readonly "history.event.claimMargin": { readonly amount: string };
+  readonly "history.event.closeTokenAccount": { readonly amount: string };
+  readonly "history.event.depositCollateral": { readonly amount: string };
+  readonly "history.event.depositMargin": { readonly amount: string };
+  readonly "history.event.order.cancelled": { readonly market: string };
+  readonly "history.event.order.placed": { readonly side: string; readonly size: string };
+  readonly "history.event.order.reduced": { readonly side: string; readonly size: string };
+  readonly "history.event.repay": { readonly amount: string };
+  readonly "history.event.settings.scheduled": { readonly time: string };
+  readonly "history.event.withdrawCollateral": { readonly amount: string };
+  readonly "history.event.withdrawMargin": { readonly amount: string };
+  readonly "history.event.withdrawMargin.queued": { readonly amount: string };
+  readonly "history.event.withdrawTokens": { readonly amount: string };
+  readonly "history.event.withdrawalFinished": { readonly amount: string; readonly repaid: string };
+  readonly "history.event.withdrawalFinished.missed": { readonly amount: string };
+  readonly "history.event.withdrawalUnpaid": { readonly amount: string };
+  readonly "loan.borrow.done.body": { readonly amount: string };
+  readonly "loan.borrow.limited": { readonly max: string };
+  readonly "loan.debt.note": { readonly debt: string };
+  readonly "loan.repay.done.body": { readonly amount: string };
   readonly "money.earningShare": { readonly share: string };
   readonly "notify.event.headroom": { readonly threshold: string };
   readonly "notify.subscribe.message": { readonly account: string; readonly nonce: string };

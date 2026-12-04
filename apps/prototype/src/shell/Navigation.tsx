@@ -3,9 +3,10 @@
  * bar on a phone (docs/ux/information-architecture.md, "Навигация"). The style sheet shows
  * one of the two bars; the hidden one is out of the accessibility tree too.
  */
+
+import { Icon } from "@ballast/ui";
 import { useRef } from "react";
 import { useI18n, usePrototype } from "../app/context.js";
-import { Icon } from "../components/Icon.js";
 import { useBarHeight } from "./barHeight.js";
 import { BOTTOM_NAV, NAV_ICONS, screenTitle, TOP_NAV, useHref } from "./nav.js";
 

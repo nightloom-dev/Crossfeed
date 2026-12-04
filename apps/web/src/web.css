@@ -1,0 +1,120 @@
+/* The web app's own layout on top of @ballast/ui's styles. */
+
+.web-header {
+  display: flex;
+  align-items: center;
+  padding: var(--space-3) var(--space-4);
+}
+
+.web-wallet {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.wallet-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.web-brand {
+  color: var(--color-ink-primary);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+}
+
+.check-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: 36rem;
+}
+
+.check-field {
+  width: 100%;
+  text-align: start;
+  font-family: var(--font-mono, monospace);
+}
+
+.check-found {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.check-verdict {
+  margin-top: var(--space-2);
+}
+
+.crash-chart {
+  display: block;
+  width: 100%;
+  height: 10rem;
+}
+
+.crash-chart * {
+  vector-effect: non-scaling-stroke;
+  fill: none;
+}
+
+.crash-line {
+  stroke: var(--color-ink-secondary);
+  stroke-width: 1.5;
+}
+
+.crash-mark {
+  stroke: var(--color-accent-fg);
+  stroke-width: 2;
+}
+
+.crash-mark.is-liquidation {
+  stroke: var(--color-status-critical-mark);
+  stroke-width: 3;
+}
+
+.crash-cursor {
+  stroke: var(--color-ink-primary);
+  stroke-width: 1;
+}
+
+.crash-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-block: var(--space-3);
+}
+
+.crash-slider {
+  flex: 1;
+  min-width: 0;
+}
+
+.crash-events {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.history-item p {
+  margin: 0;
+}

@@ -3,10 +3,10 @@
  * mode, what it is doing now, when it last checked, and its last action with a link to the
  * history. What it suggests in the warn-only mode heads the overview (SuggestionCard.tsx).
  */
+
+import { AutopilotActing, Card } from "@ballast/ui";
 import { lastCheck, timeOf } from "../../app/account.js";
 import { useI18n, useNow, usePrototype } from "../../app/context.js";
-import { Card } from "../../components/Card.js";
-import { AutopilotActing } from "../../components/Status.js";
 import type { Mode, State } from "../../model/data.js";
 import { useHref } from "../../shell/nav.js";
 import { actingLine, doneTitle } from "../../view/autopilot.js";

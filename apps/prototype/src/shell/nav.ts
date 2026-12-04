@@ -1,9 +1,10 @@
 /** The account's sections in the navigation, their names and icons, and links that keep the facilitator's choices. */
+
+import type { IconName } from "@ballast/ui";
 import { useCallback } from "react";
 import { usePrototype } from "../app/context.js";
 import type { I18n } from "../app/i18n.js";
 import { formatRoute, type Route, type Screen } from "../app/route.js";
-import type { IconName } from "../components/Icon.js";
 
 /** The top bar on a wide screen (docs/ux/information-architecture.md, "Навигация"). */
 export const TOP_NAV = ["overview", "strategies", "trade", "autopilot", "history"] as const;

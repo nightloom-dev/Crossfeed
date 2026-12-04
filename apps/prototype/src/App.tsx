@@ -6,11 +6,12 @@
  * names, so a screen reader starts reading there (docs/ux/accessibility.md, "Фокус"). The
  * first load leaves focus where the browser puts it.
  */
+
+import { AnnouncerProvider, LiveRegions } from "@ballast/ui";
 import { type ReactNode, useEffect, useRef } from "react";
 import { useCurrent } from "./app/account.js";
 import { useI18n, usePrototype } from "./app/context.js";
 import type { Route } from "./app/route.js";
-import { AnnouncerProvider, LiveRegions } from "./components/Announcer.js";
 import { Autopilot } from "./screens/Autopilot.js";
 import { CloseAll } from "./screens/CloseAll.js";
 import { Overview } from "./screens/Overview.js";

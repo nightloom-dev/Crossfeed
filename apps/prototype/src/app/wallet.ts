@@ -2,10 +2,10 @@
  * A wallet that signs on its own after a moment, or refuses when the facilitator says
  * so, and a transaction's way from signature to confirmation. Nothing is sent anywhere.
  */
+import type { TxPhase } from "@ballast/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-/** Where a transaction is (docs/ux/design-system.md, "Статус транзакции"). */
-export type TxPhase = "idle" | "awaitingSignature" | "rejected" | "sent" | "confirmed";
+export type { TxPhase };
 
 /** How long the pretend wallet and network take, in milliseconds. */
 const SIGNING = 1_400;

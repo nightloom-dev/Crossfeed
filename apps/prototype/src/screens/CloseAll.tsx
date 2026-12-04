@@ -4,18 +4,24 @@
  * back. The preview is taken when the screen opens and stays put while the account
  * empties.
  */
+
+import {
+  Button,
+  ButtonLink,
+  Card,
+  type CloseStepView,
+  closeSteps,
+  StatusLine,
+  type Step,
+  Stepper,
+} from "@ballast/ui";
 import { useEffect, useRef, useState } from "react";
 import { useCurrent } from "../app/account.js";
 import { useI18n, usePrototype } from "../app/context.js";
 import { useTransaction } from "../app/wallet.js";
-import { Button, ButtonLink } from "../components/Button.js";
-import { Card } from "../components/Card.js";
-import { StatusLine } from "../components/Status.js";
-import { type Step, Stepper } from "../components/Stepper.js";
 import { ExplorerLink, TxStatus } from "../components/Transaction.js";
 import type { CloseAllView } from "../model/data.js";
 import { screenTitle, useHref } from "../shell/nav.js";
-import { type CloseStepView, closeSteps } from "../view/account.js";
 import { EmptyAccount } from "./EmptyAccount.js";
 import { ScreenTitle } from "./ScreenTitle.js";
 

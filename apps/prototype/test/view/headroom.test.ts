@@ -1,7 +1,3 @@
-import { describe, expect, it } from "vitest";
-import { createI18n } from "../../src/app/i18n.js";
-import { DATA } from "../../src/data/scenarios.generated.js";
-import type { Headroom } from "../../src/model/data.js";
 import {
   axisFor,
   barsFor,
@@ -18,7 +14,11 @@ import {
   tickLabels,
   ticksFor,
   WIDE_TICK,
-} from "../../src/view/headroom.js";
+} from "@ballast/ui";
+import { describe, expect, it } from "vitest";
+import { createI18n } from "../../src/app/i18n.js";
+import { DATA } from "../../src/data/scenarios.generated.js";
+import type { Headroom } from "../../src/model/data.js";
 
 const ru = createI18n("ru");
 const en = createI18n("en");
@@ -42,7 +42,7 @@ describe("headroom words", () => {
       `Крипта может вырасти на 60${NB}% или упасть больше чем на 90${NB}%, прежде чем портфель окажется под угрозой.`,
     );
     expect(words.compare).toBe(
-      `Без Ballast Phoenix ликвидировал бы хедж при росте крипты на 14${NB}%, а Kamino — заём при падении на 45${NB}%.`,
+      `Без Crossfeed Phoenix ликвидировал бы хедж при росте крипты на 14${NB}%, а Kamino — заём при падении на 45${NB}%.`,
     );
   });
 
@@ -165,18 +165,18 @@ describe("headroom bars", () => {
     const [portfolio, kamino, phoenix] = barsFor(bounds, axis, 640, ru);
     expect(portfolio).toMatchObject({
       tone: "subject",
-      label: "Портфель с Ballast",
+      label: "Портфель с Crossfeed",
       from: { mark: "beyond", label: `дальше −90${NB}%` },
       to: { mark: "point", label: `+60${NB}%` },
     });
     expect(kamino).toMatchObject({
       tone: "context",
-      label: "Kamino без Ballast",
+      label: "Kamino без Crossfeed",
       from: { mark: "point", label: `−45${NB}%` },
       to: { mark: "open", label: null, at: 100 },
     });
     expect(phoenix).toMatchObject({
-      label: "Phoenix без Ballast",
+      label: "Phoenix без Crossfeed",
       from: { mark: "open", at: 0 },
       to: { mark: "point", label: `+14${NB}%` },
     });
@@ -233,7 +233,7 @@ describe("headroom before and after", () => {
 describe("headroom table", () => {
   it("has a row per bar and says where a venue never liquidates", () => {
     expect(headroomRows(boundsOf(headroomOf("acting")), en)).toEqual([
-      { id: "portfolio", label: "Portfolio with Ballast", fall: "−67%", rise: "beyond +90%" },
+      { id: "portfolio", label: "Portfolio with Crossfeed", fall: "−67%", rise: "beyond +90%" },
       { id: "kamino", label: "Kamino alone", fall: "−20%", rise: "doesn’t liquidate" },
       { id: "phoenix", label: "Phoenix alone", fall: "doesn’t liquidate", rise: "+14%" },
     ]);

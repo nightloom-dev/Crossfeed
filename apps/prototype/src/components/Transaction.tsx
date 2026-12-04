@@ -1,65 +1,11 @@
 /**
- * A transaction's status under the action that sent it (docs/ux/design-system.md, "Статус
- * транзакции"), and the link to it in an explorer, which in the prototype only says that
- * there is nothing to see.
+ * The link to a transaction in an explorer, which in the prototype only says that there is
+ * nothing to see. The status line is the shared one.
  */
+
+import { Icon } from "@ballast/ui";
 import { useId, useState } from "react";
 import { useI18n } from "../app/context.js";
-import type { TxPhase } from "../app/wallet.js";
-import { Icon } from "./Icon.js";
-import { Spinner } from "./Status.js";
-
-/**
- * The status line. Its region is on the page before the first change, so that every
- * change is read; "rejected" is read politely too: nothing went wrong, nothing changed.
- */
-export function TxStatus({
-  phase,
-  className,
-}: {
-  readonly phase: TxPhase;
-  readonly className?: string;
-}) {
-  return (
-    <div className={["tx-status", className].filter(Boolean).join(" ")} role="status">
-      {phase === "idle" ? null : <TxLine phase={phase} />}
-    </div>
-  );
-}
-
-function TxLine({ phase }: { readonly phase: Exclude<TxPhase, "idle"> }) {
-  const i18n = useI18n();
-  switch (phase) {
-    case "awaitingSignature":
-      return (
-        <p className="tx-line">
-          <Icon name="pending" />
-          <span>{i18n.t("tx.status.awaitingSignature")}</span>
-        </p>
-      );
-    case "sent":
-      return (
-        <p className="tx-line">
-          <Spinner />
-          <span>{i18n.t("tx.status.sent")}</span>
-        </p>
-      );
-    case "confirmed":
-      return (
-        <p className="tx-line tone-good">
-          <Icon name="good" />
-          <span>{i18n.t("tx.status.confirmed")}</span>
-        </p>
-      );
-    case "rejected":
-      return (
-        <p className="tx-line tone-info">
-          <Icon name="info" />
-          <span>{i18n.t("tx.rejected.body")}</span>
-        </p>
-      );
-  }
-}
 
 /** "View in explorer": the prototype sends nothing, so the button explains instead. */
 export function ExplorerLink() {
@@ -84,3 +30,5 @@ export function ExplorerLink() {
     </div>
   );
 }
+
+export { TxStatus } from "@ballast/ui";

@@ -2,9 +2,9 @@
  * A section the prototype does not build: it says so and leads back. "More" keeps its one
  * link that matters on a phone, the history.
  */
+
+import { ButtonLink, Icon } from "@ballast/ui";
 import { useI18n, usePrototype } from "../app/context.js";
-import { ButtonLink } from "../components/Button.js";
-import { Icon } from "../components/Icon.js";
 import { screenTitle, useHref } from "../shell/nav.js";
 import { ScreenTitle } from "./ScreenTitle.js";
 

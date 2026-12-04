@@ -18,7 +18,6 @@ export const DATA: PrototypeData = {
       now: {
         account: {
           address: "WXcbrY5XcTUqRfgABHPNa8baRqomKdF4jyJ9kMZar9rp",
-          capital: 20000000000n,
           netValue: 20000003776n,
           prices: { sol: 182160000n, eth: 3643200000n, btc: 96140000000n },
           kamino: {
@@ -3483,7 +3482,6 @@ export const DATA: PrototypeData = {
       now: {
         account: {
           address: "64dJKDWxp1iD6zqUj4TfzDrECnAiNWwmtuepiDKXtxoe",
-          capital: 20000000000n,
           netValue: 20000002308n,
           prices: { sol: 234000000n, eth: 4680000000n, btc: 123500000000n },
           kamino: {
@@ -7300,7 +7298,6 @@ export const DATA: PrototypeData = {
       now: {
         account: {
           address: "Wz2jCbBxeVboDkvtxEbk7UAfJkKfUayMMX8uv8DahKrB",
-          capital: 20000000000n,
           netValue: 19999999993n,
           prices: { sol: 135000000n, eth: 2700000000n, btc: 71250000000n },
           kamino: {
@@ -10675,7 +10672,6 @@ export const DATA: PrototypeData = {
       now: {
         account: {
           address: "rWdYrVvS4iqLLxQDGioJGYDP9UJ3rB2fUVkDiTZBCiYG",
-          capital: 20000000000n,
           netValue: 20000009509n,
           prices: { sol: 292366620n, eth: 5847332400n, btc: 154304605000n },
           kamino: {
@@ -14321,7 +14317,6 @@ export const DATA: PrototypeData = {
       now: {
         account: {
           address: "4p4y5X5mYxewjqya9q6XVwonEgS95eB9pJor7xwU7DFt",
-          capital: 20000000000n,
           netValue: 20000004146n,
           prices: { sol: 191700000n, eth: 3834000000n, btc: 101175000000n },
           kamino: {
@@ -17438,7 +17433,6 @@ export const DATA: PrototypeData = {
         after: {
           account: {
             address: "4p4y5X5mYxewjqya9q6XVwonEgS95eB9pJor7xwU7DFt",
-            capital: 20000000000n,
             netValue: 20000004146n,
             prices: { sol: 191700000n, eth: 3834000000n, btc: 101175000000n },
             kamino: {
@@ -20893,7 +20887,6 @@ export const DATA: PrototypeData = {
       now: {
         account: {
           address: "Yitj3CaRPXndjQjRrUVrwcyC19xofDisC9qUcZV7Dma4",
-          capital: 20000000000n,
           netValue: 20000010136n,
           prices: { sol: 183600000n, eth: 3672000000n, btc: 96900000000n },
           kamino: {

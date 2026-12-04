@@ -1,16 +1,10 @@
+import { bannersFor, closeSteps, moneyOf, venueMeters, yieldRows } from "@ballast/ui";
 import { describe, expect, it } from "vitest";
 import { createI18n } from "../../src/app/i18n.js";
 import { reduce, startSession } from "../../src/app/session.js";
 import { DATA } from "../../src/data/scenarios.generated.js";
 import type { ScenarioId, State } from "../../src/model/data.js";
-import {
-  bannersFor,
-  closeSteps,
-  currentOf,
-  moneyOf,
-  venueMeters,
-  yieldRows,
-} from "../../src/view/account.js";
+import { currentOf } from "../../src/view/account.js";
 
 const en = createI18n("en");
 const NOW = Date.UTC(2026, 11, 4, 12, 0);

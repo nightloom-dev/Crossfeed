@@ -8,22 +8,27 @@
  * timelock and can be cancelled (flow 7); one that tightens it takes effect at once and
  * replaces a pending one.
  */
+
+import {
+  Button,
+  Card,
+  Choice,
+  CollapsibleCard,
+  Dialog,
+  modeChange,
+  Preview,
+  SignActions,
+  StatusLine,
+} from "@ballast/ui";
 import { useMemo, useState } from "react";
 import { lastCheck, timeOf, useCurrent } from "../app/account.js";
 import { useI18n, useNow, usePrototype } from "../app/context.js";
 import { MINUTE, type PendingChange } from "../app/session.js";
 import { type Transaction, useTransaction } from "../app/wallet.js";
-import { Button } from "../components/Button.js";
-import { Card, CollapsibleCard } from "../components/Card.js";
-import { Choice } from "../components/Choice.js";
-import { Dialog, SignActions } from "../components/Dialog.js";
-import { Preview } from "../components/Preview.js";
-import { StatusLine } from "../components/Status.js";
 import { ExplorerLink, TxStatus } from "../components/Transaction.js";
 import type { Mode } from "../model/data.js";
 import { screenTitle } from "../shell/nav.js";
 import { type HistoryItem, historyDays, midSentence, modeChangeLine } from "../view/autopilot.js";
-import { modeChange } from "../view/preview.js";
 import { EmptyAccount } from "./EmptyAccount.js";
 import { ScreenTitle } from "./ScreenTitle.js";
 

@@ -1,8 +1,8 @@
+import { headroomText, modeChange, narrows, suggestionChange } from "@ballast/ui";
 import { describe, expect, it } from "vitest";
 import { createI18n } from "../../src/app/i18n.js";
 import { DATA } from "../../src/data/scenarios.generated.js";
 import type { ScenarioId, State } from "../../src/model/data.js";
-import { headroomText, modeChange, narrows, suggestionChange } from "../../src/view/preview.js";
 
 const en = createI18n("en");
 const now = (id: ScenarioId): State => {
