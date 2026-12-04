@@ -136,11 +136,8 @@ export function phoenixWithdrawGroup(p: PhoenixAccounts): AccountMeta[] {
   ];
 }
 
-/** `Market`: an order or a cancellation on one market. */
-export function phoenixMarketGroup(
-  p: PhoenixAccounts,
-  market: { readonly orderbook: Address; readonly splines: Address },
-): AccountMeta[] {
+/** What an order on any market takes, before the market's own order book and splines. */
+export function phoenixTradingGroup(p: PhoenixAccounts): AccountMeta[] {
   return [
     ro(PHOENIX_ETERNAL_ADDRESS),
     ro(PHOENIX_LOG_AUTHORITY),
@@ -149,9 +146,15 @@ export function phoenixMarketGroup(
     rw(PHOENIX_PERP_ASSET_MAP),
     rw(PHOENIX_GLOBAL_TRADER_INDEX),
     rw(PHOENIX_ACTIVE_TRADER_BUFFER),
-    rw(market.orderbook),
-    rw(market.splines),
   ];
+}
+
+/** `Market`: an order or a cancellation on one market. */
+export function phoenixMarketGroup(
+  p: PhoenixAccounts,
+  market: { readonly orderbook: Address; readonly splines: Address },
+): AccountMeta[] {
+  return [...phoenixTradingGroup(p), rw(market.orderbook), rw(market.splines)];
 }
 
 /** `Views`: Hawkeye's margin views of the trader account. All read-only. */

@@ -8,7 +8,8 @@ import { getBase64Encoder } from "@solana/kit";
 import { type BallastAccount, decodeBallastAccount, findBallastAccountAddress } from "./account.js";
 import { modelPositions, readWallet, type WalletPositions } from "./check.js";
 import { BALLAST_PROGRAM_ADDRESS, ByteReader } from "./core.js";
-import type { Account } from "./risk/index.js";
+import { type Account, holdsNothing, type Rule, type State, stateOf } from "./risk/index.js";
+import { isKnownSettings } from "./settings.js";
 import { associatedTokenAddress } from "./venues/kamino.js";
 import { type PhoenixApi, USDC_MINT } from "./venues/phoenix.js";
 
@@ -26,6 +27,27 @@ export interface AccountReading {
   readonly model: Account;
   /** Positions the model doesn't cover: other markets, isolated subaccounts. */
   readonly unsupported: readonly string[];
+}
+
+/**
+ * What `reading` amounts to: its health, what the rule asks for and the headroom in each
+ * mode of the autopilot (`risk`'s `stateOf`). `null` for an account that holds nothing.
+ * Throws for settings a newer program wrote and the rule does not know.
+ */
+export function readingState(reading: AccountReading, rule: Rule): State | null {
+  const { settings } = reading.account;
+  if (!isKnownSettings(settings)) {
+    throw new Error(`account ${reading.address} has settings this SDK does not know`);
+  }
+  if (holdsNothing(reading.model)) {
+    return null;
+  }
+  // The yield is not read here: it needs the account's history.
+  return stateOf(reading.model, reading.positions.jlp, reading.positions.prices, rule, settings, {
+    address: reading.address,
+    spent: 0n,
+    minutes: 1,
+  });
 }
 
 /** An SPL Token account's amount: after its mint and its owner. */

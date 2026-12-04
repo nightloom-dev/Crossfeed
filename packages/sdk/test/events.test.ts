@@ -208,6 +208,20 @@ describe("readHistory", () => {
     expect(page.transactions[0]).toMatchObject({ slot: 99n, time: 1_700_000_000n });
     // As many as were asked for: there may be older ones.
     expect(page.older).toBe(signature(5));
+    // The newest listed, though it is not the newest with an event in another reading.
+    expect(page.latest).toBe(signature(1));
+  });
+
+  it("reads only what landed after a known transaction, and says which is the newest", async () => {
+    // The newest named the account without an event: it is still where the next reading stops.
+    const { rpc, asked } = rpcWith([
+      { n: 1, got: tx([]) },
+      { n: 2, got: tx([event(CREATED)]) },
+    ]);
+    const page = await readHistory(rpc, about, { until: signature(7) });
+    expect(asked).toEqual([{ limit: 10, commitment: "confirmed", until: signature(7) }]);
+    expect(page.transactions.map((one) => one.signature)).toEqual([signature(2)]);
+    expect(page.latest).toBe(signature(1));
   });
 
   it("asks a node that refuses again, after a pause, and gives up after a few", async () => {
@@ -222,6 +236,10 @@ describe("readHistory", () => {
 
   it("leaves out events about another account, and knows when nothing older is left", async () => {
     const { rpc } = rpcWith([{ n: 1, got: tx([event()]) }]);
-    expect(await readHistory(rpc, OWNER)).toEqual({ transactions: [], older: null });
+    expect(await readHistory(rpc, OWNER)).toEqual({
+      transactions: [],
+      older: null,
+      latest: signature(1),
+    });
   });
 });

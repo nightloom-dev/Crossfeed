@@ -35,6 +35,11 @@ export interface HistoryPage {
   readonly transactions: readonly HistoryTransaction[];
   /** What to pass as `before` to read further back; `null` once the account's first transaction is read. */
   readonly older: Signature | null;
+  /**
+   * The newest transaction the node listed, with or without an event; `null` if it listed
+   * none. Passed as `until` later, it leaves only what has landed since.
+   */
+  readonly latest: Signature | null;
 }
 
 /** How many transactions are fetched at once: public RPCs limit the rate. */
@@ -57,7 +62,8 @@ async function patiently<T>(ask: () => Promise<T>, wait: (ms: number) => Promise
 
 /**
  * Reads up to `limit` of the transactions that name `account`, before `before` or the
- * latest, and keeps those in which the program emitted an event about the account. A
+ * latest and after `until`, and keeps those in which the program emitted an event about the
+ * account. A
  * failed transaction changed nothing and is left out. A request the node refuses is asked
  * again after a pause, a few times.
  *
@@ -69,6 +75,7 @@ export async function readHistory(
   options: {
     readonly limit?: number;
     readonly before?: Signature;
+    readonly until?: Signature;
     readonly programAddress?: Address;
     readonly eventAuthority?: Address;
     readonly wait?: (ms: number) => Promise<void>;
@@ -83,6 +90,7 @@ export async function readHistory(
           limit,
           commitment: "confirmed",
           ...(options.before === undefined ? {} : { before: options.before }),
+          ...(options.until === undefined ? {} : { until: options.until }),
         })
         .send(),
     wait,
@@ -125,5 +133,6 @@ export async function readHistory(
   return {
     transactions,
     older: listed.length === limit ? (listed[listed.length - 1]?.signature ?? null) : null,
+    latest: listed[0]?.signature ?? null,
   };
 }

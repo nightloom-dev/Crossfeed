@@ -85,6 +85,12 @@ export const OPENING = {
  * 600 / 900 / 1500%, Kamino target 70% and trigger 85% of the liquidation debt, borrow
  * cap 75% LTV, return threshold $50 per $10 000 of capital, slippage 0.5%, hedge first.
  */
+/**
+ * The most slippage the settings may allow, in basis points: the rule's `MAX_SLIPPAGE`
+ * (`crates/ballast-math/src/settings.rs`), which its settings check enforces.
+ */
+export const SLIPPAGE_CEILING = 1_000;
+
 export const DEFAULT_SETTINGS: Settings = {
   mode: "protect",
   trading: { min: 60_000, target: 90_000, max: 150_000 },

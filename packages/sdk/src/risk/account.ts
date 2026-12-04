@@ -184,6 +184,17 @@ export function hedgeNotional(account: Account, prices: Prices): bigint {
   return total;
 }
 
+/** True if the account holds nothing anywhere: no collateral, debt, margin, idle USDC or position. */
+export function holdsNothing(account: Account): boolean {
+  return (
+    account.jlp === 0n &&
+    account.debt === 0n &&
+    account.margin === 0n &&
+    account.idle === 0n &&
+    !hasPositions(account)
+  );
+}
+
 /** True if the account holds any position on Phoenix. */
 export function hasPositions(account: Account): boolean {
   return ASSETS.some((asset) => account.positions[asset].size !== 0n);
