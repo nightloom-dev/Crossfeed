@@ -1,0 +1,31 @@
+{
+  "name": "@ballast/prototype",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A clickable prototype of the Ballast app for usability tests. Its numbers come from the real decision rule on a model of the strategy.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:single": "vite build && node scripts/single-file.ts",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "ux-check": "playwright test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
+    "@ballast/math": "workspace:*",
+    "@playwright/test": "1.63.0",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "vite": "8.3.8"
+  },
+  "dependencies": {
+    "@ballast/copy": "workspace:*",
+    "@ballast/tokens": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

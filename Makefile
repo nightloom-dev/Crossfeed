@@ -1,7 +1,7 @@
 # Single entry point for every check. CI runs exactly these targets.
 # `make check` must pass on a clean machine before any merge.
 
-.PHONY: help check rust-check ts-check fmt install test stress coverage wasm vectors fork fork-snapshot fork-test backtest backtest-data
+.PHONY: help check rust-check ts-check ux-check fmt install test stress coverage wasm vectors copy tokens prototype-data prototype-html fork fork-snapshot fork-test backtest backtest-data
 
 # The decision rule as WebAssembly for the TypeScript clients (ADR 0002).
 WASM_TARGET := wasm32-unknown-unknown
@@ -24,12 +24,30 @@ rust-check: ## Rust: format, clippy (warnings are errors), tests
 ts-check: install wasm ## TypeScript: lint/format, typecheck, tests
 	pnpm run check
 
+# The prototype in a real browser (docs/ux/accessibility.md, "Как проверяем"). Chromium is
+# downloaded once; CI installs it with the system libraries it needs.
+ux-check: install ## Prototype in Chromium: axe (WCAG A/AA), layout, keyboard and focus, targets, motion, contrast themes, one file
+	pnpm --filter @ballast/prototype exec playwright install chromium
+	pnpm --filter @ballast/prototype run ux-check
+
 wasm: ## Build the decision rule as WebAssembly and embed it in @ballast/math
 	cargo build --package ballast-math-wasm --release --locked --target $(WASM_TARGET)
 	node packages/math/scripts/embed-wasm.mjs $(WASM)
 
 vectors: ## Rewrite the golden vectors after an intended change to the rule; review the diff
 	BALLAST_UPDATE_VECTORS=1 cargo test --package ballast-math --locked --test vectors
+
+copy: ## Rewrite the files generated from the messages (argument types, glossary page); review the diff
+	BALLAST_UPDATE_COPY=1 pnpm --filter @ballast/copy run test
+
+tokens: ## Rewrite the files generated from the design tokens (tokens.css, colors page); review the diff
+	BALLAST_UPDATE_TOKENS=1 pnpm --filter @ballast/tokens run test
+
+prototype-data: wasm ## Rewrite the prototype's scenarios from the model and the decision rule; review the diff
+	BALLAST_UPDATE_PROTOTYPE=1 pnpm --filter @ballast/prototype exec vitest run test/data.test.ts
+
+prototype-html: install ## The prototype as one HTML file for usability sessions: apps/prototype/dist/ballast-prototype.html
+	pnpm --filter @ballast/prototype run build:single
 
 stress: ## Property tests of ballast-math on a million cases each
 	PROPTEST_CASES=1000000 cargo test --package ballast-math --release --locked --test properties
