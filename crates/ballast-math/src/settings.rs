@@ -170,6 +170,7 @@ mod tests {
         assert!(!sample().is_risk_increase_to(&sample()));
     }
 
+    /// Threat: T-53.
     #[test]
     fn risk_direction_per_field() {
         let base = sample();

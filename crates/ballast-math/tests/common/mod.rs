@@ -117,7 +117,7 @@ pub(crate) fn branch(p: &Portfolio, action: Action, s: &Settings) -> Option<usiz
         Action::TopUpTrading { .. } => 1,
         Action::RepayLending { .. } => 2,
         Action::ReturnExcess { .. } => 3,
-        Action::ReduceTrading { .. } if p.trading.is_below(s.trading.min).unwrap() => 4,
+        Action::ReduceTrading { .. } if p.trading.is_below(s.trading.min) => 4,
         Action::ReduceTrading { .. } => 5,
         Action::ReduceLending { .. } => 6,
         Action::NoRemedy => return None,

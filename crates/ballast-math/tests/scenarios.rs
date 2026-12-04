@@ -78,7 +78,7 @@ fn s4_rally_tops_up_the_hedge() {
     // 150% × 282.50 = 423.75; 423.75 − 350.00 = 73.75
     assert_eq!(action, Action::TopUpTrading { amount: c(73_75) });
     let after = simulate(&p, action, &settings()).unwrap();
-    assert!(!after.trading.is_below(Bps::new(15_000)).unwrap());
+    assert!(!after.trading.is_below(Bps::new(15_000)));
 }
 
 /// S5 with leverage. SOL −25%: Kamino is at 95% of its liquidation debt (> 85%),
@@ -97,7 +97,7 @@ fn s5_crash_repays_from_hedge_profit() {
         }
     );
     let after = simulate(&p, action, &settings()).unwrap();
-    assert!(!after.lending.is_above(Bps::new(8_500)).unwrap());
+    assert!(!after.lending.is_above(Bps::new(8_500)));
 }
 
 /// S6. Too much margin idles on Phoenix: return it to repay debt.
@@ -117,7 +117,7 @@ fn s6_returns_excess_margin() {
     );
     let after = simulate(&p, action, &settings()).unwrap();
     assert_eq!(after.lending.debt(), Usd::ZERO);
-    assert!(!after.trading.is_below(Bps::new(15_000)).unwrap());
+    assert!(!after.trading.is_below(Bps::new(15_000)));
 }
 
 /// Phoenix holds margin but no positions: all of it can go back to repay debt.
@@ -187,7 +187,7 @@ fn unhedged_lending_danger_sells_collateral() {
         }
     );
     let after = simulate(&p, action, &settings()).unwrap();
-    assert!(!after.lending.is_above(Bps::new(7_001)).unwrap());
+    assert!(!after.lending.is_above(Bps::new(7_001)));
 }
 
 /// Kamino in danger, the hedge has margin locked in positions, and the owner prefers

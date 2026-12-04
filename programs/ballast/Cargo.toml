@@ -1,0 +1,43 @@
+[package]
+name = "ballast-program"
+version = "0.1.0"
+description = "The Ballast on-chain program: one account per owner across Kamino and Phoenix, with permissionless protection."
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+# `cdylib` is the SBF program; `lib` lets the tests and clients link it.
+crate-type = ["cdylib", "lib"]
+
+[features]
+# Leaves the entrypoint out, for crates that link the program as a library.
+no-entrypoint = []
+
+[lints]
+workspace = true
+
+# Versions are pinned exactly: Pinocchio moves together with `phoenix-rise-ix` (ADR 0004).
+[dependencies]
+ballast-math = { path = "../../crates/ballast-math" }
+bytemuck = { version = "1.25.2", features = ["derive", "min_const_generics", "must_cast"] }
+phoenix-rise-ix = { version = "=0.15.0", default-features = false, features = ["cpi"] }
+pinocchio = "=0.9.3"
+pinocchio-pubkey = "=0.3.0"
+
+[dev-dependencies]
+# Kamino's own layouts and instruction builders, which the tests check the Kamino adapter
+# against (BUSL-1.1: tests only). The fork crate's revision: the deployed klend.
+klend-interface = { version = "0.11.0", git = "https://github.com/Kamino-Finance/klend", rev = "686913ee421e0c5f3dc44c4c8344461ee0e4fb89" }
+proptest = "1.12.0"
+# The Solana SDK's program-address search (it needs curve25519) and System program builders,
+# which the host tests use as the reference for the program's own.
+solana-address = { version = "2.8.0", features = ["curve25519"] }
+solana-instruction = "3.5.1"
+solana-system-interface = { version = "3.3.0", features = ["wincode"] }
+# The golden vectors (`tests/golden/`).
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
+# SHA-256, to check the event tag and discriminators against the names Anchor hashes.
+sha2 = "0.10.9"
+# The program's source, read for the references (`tests/golden/`): doc comments and layouts.
+syn = { version = "2.0.119", features = ["full"] }

@@ -127,7 +127,8 @@ pub extern "C" fn ballast_is_risk_increase() -> i32 {
     })
 }
 
-/// Nothing in this crate or `ballast_math` panics, and arithmetic is checked. Should
+/// Nothing in this crate or `ballast_math` panics: arithmetic that an input can
+/// overflow is checked, and the rest is bounded by the types of its operands. Should
 /// that ever fail, the module traps instead of carrying the panic machinery.
 #[cfg(target_arch = "wasm32")]
 #[panic_handler]

@@ -9,13 +9,15 @@ use crate::MathError;
 use crate::decide::Action;
 use crate::health::{LendingHealth, Portfolio, TradingHealth};
 use crate::settings::Settings;
-use crate::units::{BPS_ONE_I, Rounding, Usd, div_round, mul, sub};
+use crate::units::{BPS_ONE_I, Bps, Divisor, Rounding, Usd, div_round};
 
 /// Applies the expected effect of `action` to `portfolio`.
 ///
 /// # Errors
-/// [`MathError::Overflow`] on extreme values; [`MathError::NegativeValue`] if the
-/// action is larger than what it moves (for example, repaying more than the debt).
+/// [`MathError::Overflow`] if a value after the action is too large for a [`Usd`];
+/// [`MathError::NegativeValue`] if the action is larger than what it moves (for
+/// example, repaying more than the debt); [`MathError::InvalidDivisor`] if it sells
+/// collateral from a position without any.
 pub fn simulate(
     portfolio: &Portfolio,
     action: Action,
@@ -54,68 +56,76 @@ pub fn simulate(
                 t.withdrawable().checked_sub(amount)?,
             )?,
         ),
-        Action::ReduceTrading { fraction } => {
-            let keep = sub(BPS_ONE_I, fraction.wide())?;
-            let scale = |v: Usd| -> Result<Usd, MathError> {
-                Usd::from_wide(div_round(mul(v.wide(), keep)?, BPS_ONE_I, Rounding::Up)?)
-            };
-            let closed = div_round(
-                mul(t.notional().wide(), fraction.wide())?,
-                BPS_ONE_I,
-                Rounding::Up,
-            )?;
-            let cost = div_round(
-                mul(closed, settings.max_slippage.wide())?,
-                BPS_ONE_I,
-                Rounding::Up,
-            )?;
-            let equity = Usd::from_wide(sub(t.equity().wide(), cost)?)?;
-            let initial = scale(t.initial())?;
-            // Estimate: the venue lets withdraw what exceeds the initial requirement,
-            // except margin it keeps locked now, which is assumed to stay locked.
-            let withdrawable = equity
-                .checked_sub(initial)?
-                .positive_part()
-                .checked_sub(t.locked()?)?
-                .positive_part();
-            (
-                *l,
-                TradingHealth::new(
-                    equity,
-                    scale(t.maintenance())?,
-                    initial,
-                    scale(t.notional())?,
-                    withdrawable,
-                )?,
-            )
-        }
-        Action::ReduceLending { collateral: sold } => {
-            let coll = l.collateral().wide();
-            if coll <= 0 {
-                return Err(MathError::InvalidDivisor);
-            }
-            let pro_rata = |v: Usd| -> Result<i128, MathError> {
-                div_round(mul(sold.wide(), v.wide())?, coll, Rounding::Up)
-            };
-            let keep = sub(BPS_ONE_I, settings.max_slippage.wide())?;
-            let proceeds = div_round(mul(sold.wide(), keep)?, BPS_ONE_I, Rounding::Down)?;
-            let debt = sub(l.debt().wide(), proceeds)?.max(0);
-            (
-                LendingHealth::new(
-                    l.collateral().checked_sub(sold)?,
-                    Usd::from_wide(debt)?,
-                    Usd::from_wide(
-                        sub(l.allowed_debt().wide(), pro_rata(l.allowed_debt())?)?.max(0),
-                    )?,
-                    Usd::from_wide(
-                        sub(l.liquidation_debt().wide(), pro_rata(l.liquidation_debt())?)?.max(0),
-                    )?,
-                )?,
-                *t,
-            )
+        Action::ReduceTrading { fraction } => (*l, trading_after_closing(t, fraction, settings)?),
+        Action::ReduceLending { collateral } => {
+            (lending_after_selling(l, collateral, settings)?, *t)
         }
     };
     Ok(Portfolio { lending, trading })
+}
+
+/// The trading account after closing `fraction` of every position at the slippage the
+/// settings allow.
+fn trading_after_closing(
+    t: &TradingHealth,
+    fraction: Bps,
+    settings: &Settings,
+) -> Result<TradingHealth, MathError> {
+    // Between −2^32 and 1e4: the share of each position left. Times an amount, it stays
+    // below 2^95 in magnitude.
+    let keep = BPS_ONE_I.strict_sub(fraction.wide());
+    let scale = |v: Usd| {
+        Usd::from_wide(div_round(
+            v.wide().strict_mul(keep),
+            Divisor::BPS,
+            Rounding::Up,
+        ))
+    };
+    // Below 2^82, and times the slippage below 2^114.
+    let closed = div_round(t.notional().times(fraction), Divisor::BPS, Rounding::Up);
+    let cost = div_round(
+        closed.strict_mul(settings.max_slippage.wide()),
+        Divisor::BPS,
+        Rounding::Up,
+    );
+    let equity = Usd::from_wide(t.equity().wide().strict_sub(cost))?;
+    let initial = scale(t.initial())?;
+    // Estimate: the venue lets withdraw what exceeds the initial requirement, except
+    // margin it keeps locked now, which is assumed to stay locked. Between zero and the
+    // equity, so it fits.
+    let above_initial = equity.wide().strict_sub(initial.wide()).max(0);
+    let withdrawable = above_initial.strict_sub(t.locked().wide()).max(0);
+    TradingHealth::new(
+        equity,
+        scale(t.maintenance())?,
+        initial,
+        scale(t.notional())?,
+        Usd::saturating_from_wide(withdrawable),
+    )
+}
+
+/// The lending position after selling `sold` of its collateral and repaying debt with
+/// the proceeds net of the slippage the settings allow.
+fn lending_after_selling(
+    l: &LendingHealth,
+    sold: Usd,
+    settings: &Settings,
+) -> Result<LendingHealth, MathError> {
+    let sold = sold.wide();
+    let coll = Divisor::new(l.collateral().wide()).ok_or(MathError::InvalidDivisor)?;
+    // Products of two amounts are below 2^126, and the pro-rata share of a value, over
+    // collateral of at least one micro-dollar, is too; one more amount still fits.
+    let pro_rata = |v: Usd| div_round(sold.strict_mul(v.wide()), coll, Rounding::Up);
+    let less = |v: Usd| Usd::from_wide(v.wide().strict_sub(pro_rata(v)).max(0));
+    let keep = BPS_ONE_I.strict_sub(settings.max_slippage.wide());
+    let proceeds = div_round(sold.strict_mul(keep), Divisor::BPS, Rounding::Down);
+    let debt = l.debt().wide().strict_sub(proceeds).max(0);
+    LendingHealth::new(
+        Usd::from_wide(l.collateral().wide().strict_sub(sold))?,
+        Usd::from_wide(debt)?,
+        less(l.allowed_debt())?,
+        less(l.liquidation_debt())?,
+    )
 }
 
 #[cfg(test)]

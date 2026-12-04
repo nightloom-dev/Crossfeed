@@ -34,8 +34,9 @@ wasm: ## Build the decision rule as WebAssembly and embed it in @ballast/math
 	cargo build --package ballast-math-wasm --release --locked --target $(WASM_TARGET)
 	node packages/math/scripts/embed-wasm.mjs $(WASM)
 
-vectors: ## Rewrite the golden vectors after an intended change to the rule; review the diff
+vectors: ## Rewrite the golden vectors and the program's references after an intended change; review the diff
 	BALLAST_UPDATE_VECTORS=1 cargo test --package ballast-math --locked --test vectors
+	BALLAST_UPDATE_VECTORS=1 cargo test --package ballast-program --locked --test golden
 
 copy: ## Rewrite the files generated from the messages (argument types, glossary page); review the diff
 	BALLAST_UPDATE_COPY=1 pnpm --filter @ballast/copy run test
@@ -54,11 +55,11 @@ stress: ## Property tests of ballast-math on a million cases each
 
 COVERAGE_JSON := target/llvm-cov/ballast-math.json
 
-# Only deterministic tests (unit and scenario) count toward the gate, so it never
+# Only deterministic tests (unit, scenario and extremes) count toward the gate, so it never
 # depends on which random cases the property tests happened to draw.
 coverage: ## ballast-math coverage gate (needs cargo-llvm-cov and rustup's llvm-tools)
 	mkdir -p $(dir $(COVERAGE_JSON))
-	cargo llvm-cov --package ballast-math --locked --lib --test scenarios --json --output-path $(COVERAGE_JSON)
+	cargo llvm-cov --package ballast-math --locked --lib --test scenarios --test extremes --json --output-path $(COVERAGE_JSON)
 	python3 -I scripts/coverage_gate.py $(COVERAGE_JSON) crates/ballast-math/src
 
 # The mainnet fork (ADR 0003). Its tests need a snapshot, which is fetched, never

@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
 """Coverage gate: every code region outside test modules must run.
 
-The one exception is the error branch of `?` (the early return when a checked
-operation overflows or a value is out of range). Checked arithmetic puts one on
-almost every line; most can only fire on absurd inputs, and the property test
-`never_panics` exercises them in aggregate. Everything else, including every arm
-of every `if` and `match`, must be covered.
+That includes every error branch: each error the crate can return is reached on
+purpose by a deterministic test (`tests/extremes.rs`), and arithmetic that no input
+can overflow is written without a check, so it has no branch that never runs.
 
 Usage: coverage_gate.py <cargo llvm-cov --json output> <source root>
 """
@@ -49,7 +47,7 @@ def main() -> int:
             counts[key] = max(counts[key], count)
 
     sources: dict[str, list[str]] = {}
-    failures, error_branches, total = [], 0, 0
+    failures, total = [], 0
     for (file, line_s, col_s, line_e, col_e), count in sorted(counts.items()):
         path = Path(file).resolve()
         if root not in path.parents:
@@ -61,17 +59,14 @@ def main() -> int:
         if count:
             continue
         text = region_text(lines, (line_s, col_s), (line_e, col_e))
-        if text == "?":
-            error_branches += 1
-            continue
         failures.append(f"{path.relative_to(root)}:{line_s}:{col_s}: {text.strip()[:70]!r}")
 
-    print(f"{total} code regions; {error_branches} uncovered `?` error branches (allowed)")
+    print(f"{total} code regions")
     if failures:
         print(f"{len(failures)} uncovered regions:")
         print("\n".join(f"  {f}" for f in failures))
         return 1
-    print("every other region is covered")
+    print("every region is covered")
     return 0
 
 

@@ -17,7 +17,7 @@
 use crate::MathError;
 use crate::health::{LendingHealth, Portfolio, TradingHealth};
 use crate::settings::{DeleverageOrder, Settings};
-use crate::units::{BPS_ONE_I, Bps, Rounding, Usd, div_round, mul, sub};
+use crate::units::{Bps, Divisor, Rounding, Usd, div_round};
 
 /// What the account should do now.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -57,24 +57,25 @@ pub enum Action {
 ///
 /// # Errors
 /// [`MathError::InvalidSettings`] if `settings` are inconsistent;
-/// [`MathError::Overflow`] on extreme values.
+/// [`MathError::Overflow`] if an amount the rule needs is too large for a [`Usd`], which
+/// takes trillions of dollars.
 pub fn decide(portfolio: &Portfolio, settings: &Settings) -> Result<Action, MathError> {
     settings.validate()?;
     let (l, t, s) = (&portfolio.lending, &portfolio.trading, settings);
 
-    if t.is_below(s.trading.min)? {
-        let capacity = l.borrow_capacity(s.lending.borrow_cap_ltv, s.lending.trigger)?;
+    if t.is_below(s.trading.min) {
+        let capacity = l.borrow_capacity(s.lending.borrow_cap_ltv, s.lending.trigger);
         if capacity >= t.shortfall_to(s.trading.min)? {
             let amount = t.shortfall_to(s.trading.target)?.min(capacity);
             return Ok(Action::TopUpTrading { amount });
         }
-        return reduce_trading(t, s);
+        return Ok(reduce_trading(t, s));
     }
 
-    if l.is_above(s.lending.trigger)? {
-        let to_trigger = l.excess_debt_over(s.lending.trigger)?;
-        let to_target = l.excess_debt_over(s.lending.target)?;
-        let free = t.free_above(s.trading.target)?;
+    if l.is_above(s.lending.trigger) {
+        let to_trigger = l.excess_debt_over(s.lending.trigger);
+        let to_target = l.excess_debt_over(s.lending.target);
+        let free = t.free_above(s.trading.target);
         if free >= to_trigger {
             return Ok(Action::RepayLending {
                 amount: to_target.min(free),
@@ -88,8 +89,8 @@ pub fn decide(portfolio: &Portfolio, settings: &Settings) -> Result<Action, Math
         return reduce_lending(l, s);
     }
 
-    if t.is_above(s.trading.max)? {
-        let excess = t.free_above(s.trading.target)?.min(l.debt());
+    if t.is_above(s.trading.max) {
+        let excess = t.free_above(s.trading.target).min(l.debt());
         if excess.is_positive() && excess >= s.return_threshold {
             return Ok(Action::ReturnExcess { amount: excess });
         }
@@ -102,18 +103,18 @@ pub fn decide(portfolio: &Portfolio, settings: &Settings) -> Result<Action, Math
 /// enough of every position to restore the trading target. If even closing
 /// everything does not restore it, close everything: without positions there is
 /// nothing to liquidate.
-fn reduce_trading(t: &TradingHealth, s: &Settings) -> Result<Action, MathError> {
+fn reduce_trading(t: &TradingHealth, s: &Settings) -> Action {
     let fraction = t
-        .reduction_to_ratio(s.trading.target, s.max_slippage)?
+        .reduction_to_ratio(s.trading.target, s.max_slippage)
         .unwrap_or(Bps::ONE);
     // Below the minimum the requirement at the target exceeds the equity, so some
     // closing is always needed and the fraction is positive. Requirements without
     // positions to close (for example, from resting orders) leave nothing to do.
-    Ok(if t.notional().is_positive() && fraction > Bps::ZERO {
+    if t.notional().is_positive() && fraction > Bps::ZERO {
         Action::ReduceTrading { fraction }
     } else {
         Action::NoRemedy
-    })
+    }
 }
 
 /// The hedge as the source of repayment: the smallest share of it to close so that the
@@ -133,7 +134,7 @@ fn hedge_reduction(
         return Ok(None);
     }
     let (ratio, slippage) = (s.trading.target, s.max_slippage);
-    let fraction = if let Some(fraction) = t.reduction_to_free(ratio, to_target, slippage)? {
+    let fraction = if let Some(fraction) = t.reduction_to_free(ratio, to_target, slippage) {
         fraction
     } else {
         let (fraction, freed) = t.max_free(ratio, slippage)?;
@@ -152,23 +153,25 @@ fn hedge_reduction(
 fn reduce_lending(l: &LendingHealth, s: &Settings) -> Result<Action, MathError> {
     // (debt − C·K/1e4)·1e4 <= T·(liq − C·liq/coll)
     // => C >= (debt·1e4 − T·liq)·coll / (K·coll − T·liq),  K = 1e4 − slippage
+    // Products of an amount and a ratio are below 2^95, so the need and the gain are
+    // below 2^96 in magnitude.
     let coll = l.collateral().wide();
-    if coll <= 0 {
-        return Ok(Action::NoRemedy);
-    }
-    let target = s.lending.target.wide();
-    let t_liq = mul(target, l.liquidation_debt().wide())?;
-    let keep = sub(BPS_ONE_I, s.max_slippage.wide())?;
-    let need = sub(mul(l.debt().wide(), BPS_ONE_I)?, t_liq)?;
-    let gain = sub(mul(keep, coll)?, t_liq)?;
+    let t_liq = l.liquidation_debt().times(s.lending.target);
+    let need = l.debt().times(Bps::ONE).strict_sub(t_liq);
+    let keep = Bps::ONE.wide().strict_sub(s.max_slippage.wide());
+    let gain = coll.strict_mul(keep).strict_sub(t_liq);
     // Above the trigger the debt always exceeds the target (`need > 0`). Selling does
     // not help when the slippage costs more than the liquidation room it frees, as on
-    // markets with a liquidation threshold close to 100%.
-    if need <= 0 || gain <= 0 {
+    // markets with a liquidation threshold close to 100%, or when there is nothing to
+    // sell (no collateral leaves no gain).
+    let (true, Some(gain)) = (need > 0, Divisor::new(gain)) else {
         return Ok(Action::NoRemedy);
-    }
-    let sell = div_round(mul(need, coll)?, gain, Rounding::Up)?.min(coll);
+    };
+    // The one product here that inputs can overflow: up to 2^139.
+    let product = need.checked_mul(coll).ok_or(MathError::Overflow)?;
+    // At most the collateral, so it fits.
+    let sell = div_round(product, gain, Rounding::Up).min(coll);
     Ok(Action::ReduceLending {
-        collateral: Usd::from_wide(sell)?,
+        collateral: Usd::saturating_from_wide(sell),
     })
 }

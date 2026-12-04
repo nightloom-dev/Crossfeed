@@ -6,7 +6,9 @@
 //! UI matches what the program will do.
 //!
 //! Money is integer micro-dollars ([`Usd`]); fractions are basis points ([`Bps`]).
-//! Every operation is checked and every division states its rounding direction.
+//! Arithmetic that an input can overflow is checked and returns [`MathError::Overflow`];
+//! arithmetic that no input can overflow is exact and says why. Every division states
+//! its rounding direction. A function that cannot fail does not return a `Result`.
 #![no_std]
 
 mod decide;
