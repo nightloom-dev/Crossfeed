@@ -1,0 +1,17 @@
+[package]
+name = "ballast-backtest"
+version = "0.1.0"
+description = "Replays the autopilot decision rule on minute price history, with simple models of Kamino and Phoenix. No chain."
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ballast-math = { path = "../ballast-math" }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "0.10.9"
+thiserror = "2.0.21"
