@@ -53,6 +53,21 @@ jobs:
         run: corepack enable
       - run: make ts-check
 
+  ux:
+    name: Prototype in a browser (axe, keyboard, reflow)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+      - name: Enable pnpm from packageManager
+        run: corepack enable
+      - run: make install
+      - name: Install Chromium and the libraries it needs
+        run: pnpm --filter @ballast/prototype exec playwright install --with-deps chromium
+      - run: make ux-check
+
   dependencies:
     name: Dependency audit
     runs-on: ubuntu-latest

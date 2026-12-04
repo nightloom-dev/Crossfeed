@@ -6,6 +6,9 @@ node_modules/
 dist/
 coverage/
 *.tsbuildinfo
+# What Playwright leaves after a failed check.
+test-results/
+playwright-report/
 # The WebAssembly decision rule, embedded by `make wasm`.
 /packages/math/src/generated/
 

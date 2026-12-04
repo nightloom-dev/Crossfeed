@@ -2,7 +2,7 @@
 
 One Solana account across Kamino and Phoenix that keeps each venue solvent while the portfolio as a whole is healthy. No shared pool, no admin key over funds, withdrawals only to the owner.
 
-Status: early development. The risk math and the decision rule (phase 1) are in place, with a backtest on price history that chose their default settings. The mainnet fork for tests is in place (phase 0.2). The on-chain program waits on the Solana (SBF) toolchain.
+Status: early development. The risk math and the decision rule (phase 1) are in place, with a backtest on price history that chose their default settings. The mainnet fork for tests is in place (phase 0.2). The UX groundwork (phase 7) is in place: users, principles, screens, copy, risk visualization, design tokens, accessibility requirements, and a clickable prototype checked for accessibility in a browser. Its usability test is next. The on-chain program waits on the Solana (SBF) toolchain.
 
 ## Documents
 
@@ -12,6 +12,7 @@ Status: early development. The risk math and the decision rule (phase 1) are in 
 | [`ballast-tech.md`](ballast-tech.md) | Architecture skeleton, invariants, open questions, decision journal | Russian |
 | [`ballast-plan.md`](ballast-plan.md) | Full implementation plan by phases, quality bar, test strategy | Russian |
 | [`docs/decision-rule.md`](docs/decision-rule.md) | The autopilot's decision rule in plain language, with examples | Russian |
+| [`docs/ux/`](docs/ux) | Users and their tasks, UX principles, screens, flows, voice and tone, the glossary, risk visualization, the design system, accessibility | Russian |
 | [`docs/adr/`](docs/adr) | Architecture decision records | English |
 | [`docs/research/`](docs/research) | Verified facts about external protocols; the backtest of the decision rule | English |
 
@@ -28,6 +29,26 @@ make check
 ```
 
 `make check` formats, lints, typechecks and tests everything. CI runs the same targets. Other targets: `make help`.
+
+## Prototype
+
+A clickable prototype of the app for usability tests (`apps/prototype/`). Its numbers come from the real decision rule on a model of the strategy, and no transaction is sent anywhere. A bar at the top lets the facilitator pick a scenario, the language and the theme, and make things go wrong: data out of date, a venue with problems, a wallet that refuses to sign.
+
+```bash
+pnpm --filter @ballast/prototype dev
+```
+
+```bash
+make ux-check
+```
+
+`make ux-check` builds the prototype and checks it in Chromium on every screen of every scenario: axe against WCAG 2.2 A and AA, layout at 320, 768 and 1280 px, the keyboard and focus, target sizes, reduced motion and contrast themes (`docs/ux/accessibility.md`, «Как проверяем»). CI runs it on every pull request. The first run downloads Chromium for Playwright. On Linux without the libraries Chromium needs, `pnpm --filter @ballast/prototype exec playwright install --with-deps chromium` installs them too.
+
+For a usability session the prototype is one HTML file that opens from disk or any static host, offline (`docs/ux/usability-test.md`). `make ux-check` opens it from disk with the network off and goes through a session in it.
+
+```bash
+make prototype-html
+```
 
 ## Mainnet fork
 
@@ -60,9 +81,13 @@ crates/ballast-math/       risk math and the autopilot decision rule (pure Rust,
 crates/ballast-math-wasm/  the same rule as WebAssembly for TypeScript (ADR 0002)
 crates/ballast-backtest/   the rule replayed on price history, with models of the venues (no chain)
 packages/math/             @ballast/math: the WebAssembly rule with a typed API, checked against golden vectors
+packages/copy/             @ballast/copy: every word the user reads, in Russian and English, with the glossary and number formats
+packages/tokens/           @ballast/tokens: colors for both themes, type, spacing and motion, as TypeScript and CSS variables, with contrast checks
 packages/sdk/              TypeScript SDK shared by every client
+apps/prototype/            the clickable prototype for usability tests, and its checks in a browser
 fork/                      the mainnet fork for tests: snapshot script and LiteSVM harness (ADR 0003)
 docs/adr/                  architecture decision records
+docs/ux/                   users, UX principles, screens, flows, voice and tone, the glossary, design system, accessibility
 docs/research/             research notes on Kamino, Phoenix, Jupiter, and the backtest
 ```
 
