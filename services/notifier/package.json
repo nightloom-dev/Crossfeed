@@ -1,0 +1,23 @@
+{
+  "name": "@ballast/notifier",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Ballast's notifications (ballast-plan.md, 6.4): a Telegram bot that tells an account's followers what the autopilot did.",
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "start": "vite build && node --env-file=.env dist/main.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ballast/copy": "workspace:*",
+    "@ballast/math": "workspace:*",
+    "@ballast/sdk": "workspace:*",
+    "@ballast/ui": "workspace:*",
+    "@solana/kit": "8.6.0"
+  },
+  "devDependencies": {
+    "vite": "8.3.8"
+  }
+}
