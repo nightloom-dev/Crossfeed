@@ -1,6 +1,7 @@
 //! `BallastAccount`: one owner's account across the venues.
 
 use bytemuck::{Pod, Zeroable};
+use pinocchio::instruction::Seed;
 use pinocchio::pubkey::Pubkey;
 
 use super::pod::{PodI64, PodU16, PodU64};
@@ -49,9 +50,11 @@ pub struct BallastAccount {
     pub trading: VenueSlot,
     /// Events emitted about the account so far: the `seq` of the last one (ADR 0005).
     pub event_count: PodU64,
+    /// The margin withdrawal the autopilot asked for and has not finished (ADR 0009).
+    pub withdrawal: PendingWithdrawal,
     /// Zero. Room for later fields: a field taken from here must read all-zero as its default,
     /// since accounts created before it hold zeros there.
-    pub reserved: [u8; 355],
+    pub reserved: [u8; 323],
 }
 
 impl BallastAccount {
@@ -174,6 +177,139 @@ impl PendingSettings {
     }
 }
 
+/// The record of a margin withdrawal the autopilot asked the trading venue for and has not
+/// finished: the venue queued it, and the autopilot has not yet repaid lending debt with what
+/// it pays (ADR 0009, `finish_withdrawal`).
+///
+/// All zero is none, as in the accounts created before the field.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Pod, Zeroable)]
+#[repr(C)]
+pub struct PendingWithdrawal {
+    /// The amount asked for, in the base units of the trading venue's collateral (USDC's).
+    pub amount: PodU64,
+    /// The slot the remedy asked in.
+    pub slot: PodU64,
+    /// The slot `finish_withdrawal` first missed the payout in; zero while it has not.
+    pub unpaid_since: PodU64,
+    /// The tag of the remedy that asked: `repay_lending` or `return_excess`.
+    pub remedy: u8,
+    /// Zero. Room for later fields.
+    pub reserved: [u8; 7],
+}
+
+/// A withdrawal of the autopilot's, as its record holds it ([`PendingWithdrawal`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AutopilotWithdrawal {
+    /// The amount asked for, in base units of USDC.
+    pub amount: u64,
+    /// The slot the remedy asked in.
+    pub slot: u64,
+    /// The slot `finish_withdrawal` first missed the payout in, if it has. Slot zero reads as
+    /// not missed: no instruction runs in it.
+    pub unpaid_since: Option<u64>,
+    /// The tag of the remedy that asked.
+    pub remedy: u8,
+}
+
+impl AutopilotWithdrawal {
+    /// A withdrawal of `amount` that the remedy tagged `remedy` asked for in `slot`, its payout
+    /// not missed yet.
+    #[must_use]
+    pub const fn asked(amount: u64, slot: u64, remedy: u8) -> Self {
+        Self {
+            amount,
+            slot,
+            unpaid_since: None,
+            remedy,
+        }
+    }
+}
+
+impl PendingWithdrawal {
+    /// None pending.
+    pub const NONE: Self = Self {
+        amount: PodU64::ZERO,
+        slot: PodU64::ZERO,
+        unpaid_since: PodU64::ZERO,
+        remedy: 0,
+        reserved: [0; 7],
+    };
+
+    /// The record of `withdrawal`.
+    #[must_use]
+    pub fn of(withdrawal: &AutopilotWithdrawal) -> Self {
+        Self {
+            amount: withdrawal.amount.into(),
+            slot: withdrawal.slot.into(),
+            unpaid_since: withdrawal.unpaid_since.unwrap_or(0).into(),
+            remedy: withdrawal.remedy,
+            reserved: [0; 7],
+        }
+    }
+
+    /// The record of a withdrawal of `amount` that the remedy tagged `remedy` asked for in
+    /// `slot` ([`AutopilotWithdrawal::asked`]).
+    #[must_use]
+    pub fn asked(amount: u64, slot: u64, remedy: u8) -> Self {
+        Self::of(&AutopilotWithdrawal::asked(amount, slot, remedy))
+    }
+
+    /// The withdrawal recorded, if one is pending: if any field but the reserved bytes is not
+    /// zero, so a record is never lost to a zero amount. The reserved bytes are not read.
+    #[must_use]
+    pub fn get(&self) -> Option<AutopilotWithdrawal> {
+        (*self
+            != Self {
+                reserved: self.reserved,
+                ..Self::NONE
+            })
+        .then(|| AutopilotWithdrawal {
+            amount: self.amount.get(),
+            slot: self.slot.get(),
+            unpaid_since: Some(self.unpaid_since.get()).filter(|&slot| slot != 0),
+            remedy: self.remedy,
+        })
+    }
+}
+
+/// The signer seeds of a Ballast account's address with its bump, copied out of the account so
+/// that no borrow of its data is held while the call it signs runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PdaSeeds {
+    owner: Pubkey,
+    index: [u8; 2],
+    bump: [u8; 1],
+}
+
+impl PdaSeeds {
+    /// The seeds of `account`'s address, with its bump.
+    #[must_use]
+    pub fn of(account: &BallastAccount) -> Self {
+        Self {
+            owner: account.owner,
+            index: *account.index.bytes(),
+            bump: [account.bump],
+        }
+    }
+
+    /// The account's owner.
+    #[must_use]
+    pub const fn owner(&self) -> &Pubkey {
+        &self.owner
+    }
+
+    /// The seeds as the runtime takes them: [`BallastAccount::seeds`], then the bump.
+    #[must_use]
+    pub fn seeds(&self) -> [Seed<'_>; 4] {
+        [
+            Seed::from(SEED),
+            Seed::from(&self.owner),
+            Seed::from(&self.index),
+            Seed::from(&self.bump),
+        ]
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use core::mem::offset_of;
@@ -193,7 +329,13 @@ mod tests {
         assert_eq!(offset_of!(BallastAccount, lending), 133);
         assert_eq!(offset_of!(BallastAccount, trading), 397);
         assert_eq!(offset_of!(BallastAccount, event_count), 661);
-        assert_eq!(offset_of!(BallastAccount, reserved), 669);
+        assert_eq!(offset_of!(BallastAccount, withdrawal), 669);
+        assert_eq!(offset_of!(BallastAccount, reserved), 701);
+        assert_eq!(offset_of!(PendingWithdrawal, amount), 0);
+        assert_eq!(offset_of!(PendingWithdrawal, slot), 8);
+        assert_eq!(offset_of!(PendingWithdrawal, unpaid_since), 16);
+        assert_eq!(offset_of!(PendingWithdrawal, remedy), 24);
+        assert_eq!(size_of::<PendingWithdrawal>(), 32);
         assert_eq!(offset_of!(PendingSettings, effective_at), 1);
         assert_eq!(offset_of!(PendingSettings, settings), 9);
         assert_eq!(offset_of!(VenueSlot, config_version), 1);
@@ -213,6 +355,7 @@ mod tests {
         expected.settings = settings;
         assert_eq!(account, expected);
         assert_eq!(account.pending, PendingSettings::NONE);
+        assert_eq!(account.withdrawal, PendingWithdrawal::NONE);
         assert_eq!(account.lending, VenueSlot::zeroed());
         assert_eq!(account.trading, VenueSlot::zeroed());
     }
@@ -220,6 +363,21 @@ mod tests {
     #[test]
     fn layouts_need_no_alignment() {
         assert_eq!(align_of::<BallastAccount>(), 1);
+    }
+
+    #[test]
+    fn the_account_signs_with_its_seeds_and_bump() {
+        let mut account = BallastAccount::zeroed();
+        account.owner = [7; 32];
+        account.index = 0x0102.into();
+        account.bump = 251;
+        let pda = PdaSeeds::of(&account);
+        assert_eq!(pda.owner(), &[7; 32]);
+        let seeds = pda.seeds();
+        let signs_with: Vec<&[u8]> = seeds.iter().map(|seed| &**seed).collect();
+        let mut expected = account.seeds().to_vec();
+        expected.push(&[251]);
+        assert_eq!(signs_with, expected);
     }
 
     #[test]
@@ -277,5 +435,39 @@ mod tests {
         let settings = SettingsData::from(&crate::state::settings::tests::sample());
         let pending = PendingSettings::scheduled(settings, 1_700_000_000);
         assert_eq!(pending.get(), Some((settings, 1_700_000_000)));
+    }
+
+    #[test]
+    fn a_pending_withdrawal_is_read_back() {
+        assert_eq!(PendingWithdrawal::NONE.get(), None);
+        assert_eq!(PendingWithdrawal::zeroed(), PendingWithdrawal::NONE);
+        let asked = AutopilotWithdrawal::asked(25_000_000, 477_000_000, 0x42);
+        assert_eq!(PendingWithdrawal::of(&asked).get(), Some(asked));
+        let unpaid = AutopilotWithdrawal {
+            unpaid_since: Some(477_000_150),
+            ..asked
+        };
+        assert_eq!(PendingWithdrawal::of(&unpaid).get(), Some(unpaid));
+        // Any field set is pending, so a record is never lost to a zero amount.
+        for withdrawal in [
+            AutopilotWithdrawal::asked(0, 0, 0x43),
+            AutopilotWithdrawal::asked(0, 1, 0),
+            AutopilotWithdrawal {
+                unpaid_since: Some(1),
+                ..AutopilotWithdrawal::asked(0, 0, 0)
+            },
+        ] {
+            assert_eq!(PendingWithdrawal::of(&withdrawal).get(), Some(withdrawal));
+        }
+        // Slot zero reads as not missed.
+        let missed_in_zero = AutopilotWithdrawal {
+            unpaid_since: Some(0),
+            ..asked
+        };
+        assert_eq!(PendingWithdrawal::of(&missed_in_zero).get(), Some(asked));
+        // The reserved bytes are not read.
+        let mut reserved = PendingWithdrawal::NONE;
+        reserved.reserved = [0xFF; 7];
+        assert_eq!(reserved.get(), None);
     }
 }

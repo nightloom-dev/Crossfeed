@@ -6,6 +6,9 @@
 //! - [`accounts`]: the checked accounts of each operation;
 //! - [`cpi`]: the operations, as calls to Phoenix, Ember and Hawkeye;
 //! - [`margin`]: the trader account's health, read from Hawkeye's views;
+//! - [`ops`]: the trading role's operations, as steps of the calls above;
+//! - [`protect`]: the trading venue as an autopilot instruction reads it for its decision;
+//! - [`queue`]: Phoenix's withdraw queue, read for the trader's requests;
 //! - [`error`]: the adapter's error codes.
 
 pub mod accounts;
@@ -14,6 +17,9 @@ pub mod config;
 pub mod cpi;
 pub mod error;
 pub mod margin;
+pub mod ops;
+pub mod protect;
+pub mod queue;
 
 pub use config::{MAX_MARKETS, PhoenixConfig, PhoenixMarket};
 pub use error::PhoenixError;

@@ -9,8 +9,9 @@
 //! itself, its calls to the System program, which [`TestEnv`] models, and its events, which
 //! [`TestEnv`] records after running them through the program's own event path. What it does
 //! not: a CPI to a venue. Off-chain, Pinocchio's `invoke_signed` checks the accounts and does
-//! nothing, and there is no return data. Instructions that call Kamino or Phoenix are tested
-//! on the fork with an SBF build (ADR 0003).
+//! nothing, and sets no return data: a test queues what a venue's view would have returned
+//! ([`TestEnv::will_return`]). Instructions that call Kamino or Phoenix are tested on the fork
+//! with an SBF build (ADR 0003).
 #![allow(
     unsafe_code,
     dead_code,
@@ -24,11 +25,13 @@
 
 use core::cell::RefCell;
 use core::mem::MaybeUninit;
+use std::collections::VecDeque;
 
 use ballast_program::clock::{Clock, Now};
 use ballast_program::env::Env;
 use ballast_program::events;
 use ballast_program::system::{self, SystemCall};
+use ballast_program::token::TokenCall;
 use pinocchio::ProgramResult;
 use pinocchio::account_info::{AccountInfo, MAX_PERMITTED_DATA_INCREASE};
 use pinocchio::instruction::Seed;
@@ -76,6 +79,46 @@ impl Account {
         }
     }
 
+    /// A deployed program at `key`: executable, owned by the upgradeable loader.
+    pub fn program(key: Pubkey) -> Self {
+        let loader = Address::from_str_const("BPFLoaderUpgradeab1e11111111111111111111111");
+        Self {
+            executable: true,
+            ..Self::owned(key, loader.to_bytes(), Vec::new())
+        }
+    }
+
+    /// A sysvar at `key`, holding `len` bytes the program never reads.
+    pub fn sysvar(key: Pubkey, len: usize) -> Self {
+        let sysvars = Address::from_str_const("Sysvar1111111111111111111111111111111111111");
+        Self::owned(key, sysvars.to_bytes(), vec![0; len])
+    }
+
+    /// An address that holds nothing yet: no lamports, no data, the System program's.
+    pub fn nothing(key: Pubkey) -> Self {
+        Self {
+            lamports: 0,
+            ..Self::wallet(key)
+        }
+    }
+
+    /// An SPL Token account of `mint` that `owner` owns, initialized, holding `amount`;
+    /// writable, as every instruction that moves tokens takes one.
+    pub fn token(key: Pubkey, mint: Pubkey, owner: Pubkey, amount: u64) -> Self {
+        let mut data = vec![0; ballast_program::token::ACCOUNT_LEN];
+        data[..32].copy_from_slice(&mint);
+        data[32..64].copy_from_slice(&owner);
+        data[ballast_program::token::AMOUNT].copy_from_slice(&amount.to_le_bytes());
+        // `AccountState::Initialized`.
+        data[108] = 1;
+        Self::owned(key, ballast_program::token::ID, data).writable()
+    }
+
+    /// An SPL Token mint, its 82 bytes never read.
+    pub fn mint(key: Pubkey) -> Self {
+        Self::owned(key, ballast_program::token::ID, vec![0; 82])
+    }
+
     pub fn signer(mut self) -> Self {
         self.signer = true;
         self
@@ -112,12 +155,16 @@ impl From<Account> for Entry {
 pub const RENT_PER_BYTE: u64 = 5_080;
 
 /// The runtime on the host: a clock frozen at one moment, mainnet's rent, the Solana SDK's
-/// program-address search, a model of the System program and a recorder of events.
+/// program-address search, models of the System program and of SPL Token, a recorder of
+/// events, and the return data a test queues.
 #[derive(Debug)]
 pub struct TestEnv {
     now: Now,
     /// The data of each event emitted since the last run, in order.
     events: RefCell<Vec<Vec<u8>>>,
+    /// Return data still to be read: each read takes the next, as if the call before it had
+    /// just set it.
+    return_data: RefCell<VecDeque<(Pubkey, Vec<u8>)>>,
 }
 
 impl TestEnv {
@@ -128,7 +175,22 @@ impl TestEnv {
         Self {
             now: Self::moment(unix_timestamp),
             events: RefCell::default(),
+            return_data: RefCell::default(),
         }
+    }
+
+    /// Queues `data` as the return data of `program`, for the next read of the return data.
+    /// On chain a venue's view sets it; off-chain the view does nothing, so the test says
+    /// what it would have returned.
+    pub fn will_return(&self, program: Pubkey, data: impl Into<Vec<u8>>) {
+        self.return_data
+            .borrow_mut()
+            .push_back((program, data.into()));
+    }
+
+    /// Return data queued and not read.
+    pub fn unread_return_data(&self) -> usize {
+        self.return_data.borrow().len()
     }
 
     /// The moment a [`TestEnv`] at `unix_timestamp` reports.
@@ -170,6 +232,20 @@ impl Env for TestEnv {
         system_model::run(call, accounts, signer)
     }
 
+    fn invoke_token(
+        &self,
+        call: &TokenCall,
+        accounts: [&AccountInfo; 3],
+        signer: &[Seed<'_>],
+    ) -> ProgramResult {
+        token_model::run(call, accounts, signer)
+    }
+
+    fn with_return_data<R>(&self, read: impl FnOnce(&Pubkey, &[u8]) -> R) -> Option<R> {
+        let (program, data) = self.return_data.borrow_mut().pop_front()?;
+        Some(read(&program, &data))
+    }
+
     fn emit_event(&self, data: &[u8], authority: &AccountInfo) -> ProgramResult {
         // The runtime: a program signs only as the address of the seeds it passes, which on
         // chain are the authority's seed and bump (`Syscalls::emit_event`).
@@ -193,6 +269,37 @@ impl Env for TestEnv {
     }
 }
 
+/// Whether `info` signs a CPI: it signed the transaction, or it is the Ballast program's
+/// address of `signer`.
+fn signs(info: AccountInfo, signer: &[Seed<'_>]) -> bool {
+    if info.is_signer() {
+        return true;
+    }
+    let seeds: Vec<&[u8]> = signer.iter().map(|seed| &**seed).collect();
+    Address::create_program_address(&seeds, &Address::new_from_array(ballast_program::ID))
+        .is_ok_and(|address| address.to_bytes() == *info.key())
+}
+
+/// The runtime's checks of a CPI's accounts: it gets no privilege its caller does not have.
+fn privileges(
+    accounts: &[&AccountInfo],
+    flags: &[system::Flags],
+    signer: &[Seed<'_>],
+) -> ProgramResult {
+    if accounts.len() != flags.len() {
+        return Err(ProgramError::NotEnoughAccountKeys);
+    }
+    for (&&info, flags) in accounts.iter().zip(flags) {
+        if flags.writable && !info.is_writable() {
+            return Err(ProgramError::InvalidArgument);
+        }
+        if flags.signer && !signs(info, signer) {
+            return Err(ProgramError::MissingRequiredSignature);
+        }
+    }
+    Ok(())
+}
+
 /// The System program and the runtime checks around a CPI to it, as far as the program uses
 /// them. Errors are the ones the System program and the runtime return.
 mod system_model {
@@ -204,18 +311,7 @@ mod system_model {
     pub const RESULT_WITH_NEGATIVE_LAMPORTS: ProgramError = ProgramError::Custom(1);
 
     pub fn run(call: &SystemCall, accounts: &[&AccountInfo], signer: &[Seed<'_>]) -> ProgramResult {
-        if accounts.len() != call.flags().len() {
-            return Err(ProgramError::NotEnoughAccountKeys);
-        }
-        // The runtime: a CPI gets no privilege its caller does not have.
-        for (&&info, flags) in accounts.iter().zip(call.flags()) {
-            if flags.writable && !info.is_writable() {
-                return Err(ProgramError::InvalidArgument);
-            }
-            if flags.signer && !signs(info, signer) {
-                return Err(ProgramError::MissingRequiredSignature);
-            }
-        }
+        privileges(accounts, call.flags(), signer)?;
         match (*call, accounts) {
             (
                 SystemCall::CreateAccount {
@@ -247,17 +343,6 @@ mod system_model {
             (SystemCall::Assign { owner }, &[&account]) => assign(account, &owner),
             _ => unreachable!("account counts were checked above"),
         }
-    }
-
-    /// Whether `info` signs the CPI: it signed the transaction, or it is the Ballast
-    /// program's address of `signer`.
-    fn signs(info: AccountInfo, signer: &[Seed<'_>]) -> bool {
-        if info.is_signer() {
-            return true;
-        }
-        let seeds: Vec<&[u8]> = signer.iter().map(|seed| &**seed).collect();
-        Address::create_program_address(&seeds, &Address::new_from_array(ballast_program::ID))
-            .is_ok_and(|address| address.to_bytes() == *info.key())
     }
 
     fn allocate(info: AccountInfo, space: u64) -> ProgramResult {
@@ -293,6 +378,117 @@ mod system_model {
     }
 }
 
+/// SPL Token and the runtime checks around a CPI to it, as far as the program uses them:
+/// `Transfer` and `CloseAccount` of token accounts that have no delegate, no close authority
+/// and hold no native SOL, by their owner. Errors are SPL Token's (`spl-token`'s
+/// `processor.rs`), in the order it checks.
+pub mod token_model {
+    use super::*;
+    use ballast_program::token;
+
+    /// `TokenError::InsufficientFunds`.
+    pub const INSUFFICIENT_FUNDS: ProgramError = ProgramError::Custom(1);
+    /// `TokenError::MintMismatch`.
+    pub const MINT_MISMATCH: ProgramError = ProgramError::Custom(3);
+    /// `TokenError::OwnerMismatch`.
+    pub const OWNER_MISMATCH: ProgramError = ProgramError::Custom(4);
+    /// `TokenError::NonNativeHasBalance`.
+    pub const NON_NATIVE_HAS_BALANCE: ProgramError = ProgramError::Custom(11);
+    /// `TokenError::AccountFrozen`.
+    pub const ACCOUNT_FROZEN: ProgramError = ProgramError::Custom(17);
+
+    /// The state of an initialized account, and of a frozen one.
+    const INITIALIZED: u8 = 1;
+    const FROZEN: u8 = 2;
+
+    /// A token account's fields the model reads.
+    struct State {
+        mint: Pubkey,
+        owner: Pubkey,
+        amount: u64,
+        frozen: bool,
+    }
+
+    fn state(info: AccountInfo) -> Result<State, ProgramError> {
+        if !info.is_owned_by(&token::ID) {
+            return Err(ProgramError::IncorrectProgramId);
+        }
+        let data = info.try_borrow_data()?;
+        if data.len() != token::ACCOUNT_LEN || !matches!(data[108], INITIALIZED | FROZEN) {
+            return Err(ProgramError::UninitializedAccount);
+        }
+        Ok(State {
+            mint: data[..32].try_into().unwrap(),
+            owner: data[32..64].try_into().unwrap(),
+            amount: u64::from_le_bytes(data[64..72].try_into().unwrap()),
+            frozen: data[108] == FROZEN,
+        })
+    }
+
+    fn set_amount(info: AccountInfo, amount: u64) -> ProgramResult {
+        info.try_borrow_mut_data()?[64..72].copy_from_slice(&amount.to_le_bytes());
+        Ok(())
+    }
+
+    /// `validate_owner`: the authority is the owner, and signs.
+    fn owner_signs(owner: &Pubkey, authority: AccountInfo, signer: &[Seed<'_>]) -> ProgramResult {
+        if authority.key() != owner {
+            return Err(OWNER_MISMATCH);
+        }
+        if !signs(authority, signer) {
+            return Err(ProgramError::MissingRequiredSignature);
+        }
+        Ok(())
+    }
+
+    pub fn run(
+        call: &TokenCall,
+        accounts: [&AccountInfo; 3],
+        signer: &[Seed<'_>],
+    ) -> ProgramResult {
+        privileges(&accounts, call.flags(), signer)?;
+        let [&source, &destination, &authority] = accounts;
+        match *call {
+            TokenCall::Transfer { amount } => {
+                let from = state(source)?;
+                let to = state(destination)?;
+                if from.frozen || to.frozen {
+                    return Err(ACCOUNT_FROZEN);
+                }
+                if from.amount < amount {
+                    return Err(INSUFFICIENT_FUNDS);
+                }
+                if from.mint != to.mint {
+                    return Err(MINT_MISMATCH);
+                }
+                owner_signs(&from.owner, authority, signer)?;
+                if source.key() == destination.key() || amount == 0 {
+                    return Ok(());
+                }
+                set_amount(source, from.amount - amount)?;
+                set_amount(destination, to.amount.checked_add(amount).unwrap())
+            }
+            TokenCall::CloseAccount => {
+                if source.key() == destination.key() {
+                    return Err(ProgramError::InvalidAccountData);
+                }
+                let closed = state(source)?;
+                if closed.amount != 0 {
+                    return Err(NON_NATIVE_HAS_BALANCE);
+                }
+                owner_signs(&closed.owner, authority, signer)?;
+                let lamports = source.lamports();
+                *destination.try_borrow_mut_lamports()? += lamports;
+                *source.try_borrow_mut_lamports()? = 0;
+                // `delete_account`: the account goes back to the System program, empty.
+                // SAFETY: nothing borrows the owner, as in `system_model::assign`.
+                unsafe { source.assign(&system::ID) };
+                source.resize(0)
+            }
+        }
+    }
+}
+
 /// What an instruction returned, every account as it was left, and its events.
 #[derive(Debug)]
 pub struct Outcome {
@@ -302,6 +498,9 @@ pub struct Outcome {
     /// the instruction then failed, so tests can check that a refused instruction emits
     /// nothing; on chain they would vanish with it.
     pub events: Vec<Vec<u8>>,
+    /// Return data the test queued that the instruction did not read
+    /// ([`TestEnv::will_return`]).
+    pub unread_return_data: usize,
 }
 
 /// What [`Outcome::events`] holds after an instruction that emits nothing.
@@ -314,6 +513,7 @@ pub fn run_as(program_id: &Pubkey, entries: &[Entry], data: &[u8], env: &TestEnv
         result,
         accounts,
         events: env.events.take(),
+        unread_return_data: env.unread_return_data(),
     }
 }
 
@@ -411,6 +611,10 @@ fn read_back(buffer: &[u64], entries: &[Entry], headers: &[Option<usize>]) -> Ve
     accounts
 }
 
+pub mod autopilot;
+pub mod kamino;
+pub mod phoenix;
+
 /// Fixtures: Ballast accounts and instruction data as the tests need them.
 pub mod fixtures {
     use ballast_math::{Bps, DeleverageOrder, LendingBand, Mode, Settings, TradingBand, Usd};
@@ -420,7 +624,7 @@ pub mod fixtures {
     use ballast_program::state::{
         BallastAccount, DISCRIMINATOR, PendingSettings, SEED, SettingsData, VERSION,
     };
-    use bytemuck::Zeroable;
+    use bytemuck::{Pod, Zeroable};
     use pinocchio::pubkey::Pubkey;
     use solana_address::Address;
 
@@ -480,6 +684,27 @@ pub mod fixtures {
         .writable()
     }
 
+    /// `OWNER`'s account number 0 at its own address, holding `state` with that address's
+    /// bump: an account whose PDA can sign, as the models of SPL Token and the System program
+    /// check.
+    pub fn ballast_at_its_address(state: &BallastAccount) -> Account {
+        let (key, bump) = address(&OWNER, 0);
+        let state = BallastAccount {
+            bump,
+            index: 0.into(),
+            ..*state
+        };
+        Account {
+            key,
+            ..ballast_with(&state)
+        }
+    }
+
+    /// SPL Token's program account, as a transaction passes it.
+    pub fn token_program() -> Account {
+        Account::program(ballast_program::token::ID)
+    }
+
     /// The owner's wallet, signing.
     pub fn owner() -> Account {
         Account::wallet(OWNER).signer()
@@ -526,11 +751,7 @@ pub mod fixtures {
 
     /// An address that holds nothing yet, writable.
     pub fn nothing_at(key: Pubkey) -> Account {
-        Account {
-            lamports: 0,
-            ..Account::wallet(key)
-        }
-        .writable()
+        Account::nothing(key).writable()
     }
 
     /// The Ballast state an account holds.
@@ -541,19 +762,12 @@ pub mod fixtures {
     /// The event authority, as an instruction that emits receives it: an address that holds
     /// nothing.
     pub fn event_authority() -> Account {
-        Account {
-            lamports: 0,
-            ..Account::wallet(events::AUTHORITY)
-        }
+        Account::nothing(events::AUTHORITY)
     }
 
     /// The Ballast program's account, as an instruction that emits receives it.
     pub fn program() -> Account {
-        let loader = Address::from_str_const("BPFLoaderUpgradeab1e11111111111111111111111");
-        Account {
-            executable: true,
-            ..Account::owned(ballast_program::ID, loader.to_bytes(), Vec::new())
-        }
+        Account::program(ballast_program::ID)
     }
 
     /// `accounts`, then the accounts an instruction emits its event with.
@@ -565,7 +779,33 @@ pub mod fixtures {
 
     /// The `SettingsChanged` event of an event's CPI data. Panics on any other data.
     pub fn settings_changed(data: &[u8]) -> SettingsChanged {
+        event(data)
+    }
+
+    /// The event `E` of an event's CPI data. Panics on data of another length.
+    pub fn event<E: Pod>(data: &[u8]) -> E {
         let event = data.strip_prefix(&events::TAG).unwrap();
         bytemuck::pod_read_unaligned(event)
+    }
+
+    /// Instruction data of an instruction without arguments.
+    pub fn without_arguments(tag: Tag) -> Vec<u8> {
+        vec![tag as u8]
+    }
+
+    /// The data of `tag` with an amount as its arguments (`AmountArgs`).
+    pub fn amount(tag: Tag, amount: u64) -> Vec<u8> {
+        [&[tag as u8][..], &amount.to_le_bytes()].concat()
+    }
+
+    /// The data of `tag` with an order as its arguments (`OrderArgs`): `side` 0 buy or 1 sell,
+    /// `base_lots`, `price_limit`.
+    pub fn order(tag: Tag, side: u8, base_lots: u64, price_limit: u64) -> Vec<u8> {
+        [
+            &[tag as u8, side][..],
+            &base_lots.to_le_bytes(),
+            &price_limit.to_le_bytes(),
+        ]
+        .concat()
     }
 }

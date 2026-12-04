@@ -14,7 +14,7 @@
 use pinocchio::ProgramResult;
 use pinocchio::account_info::AccountInfo;
 use pinocchio::cpi::invoke_signed_with_bounds;
-use pinocchio::instruction::{Seed, Signer};
+use pinocchio::instruction::Signer;
 use pinocchio::program_error::ProgramError;
 use pinocchio::pubkey::Pubkey;
 
@@ -27,39 +27,6 @@ use super::encode::{
     InitUserMetadataKeys, KlendInstruction, RefreshReserveKeys, RepayKeys, WithdrawKeys,
 };
 use crate::error::BallastError;
-use crate::state::{BallastAccount, SEED};
-
-/// The signer seeds of a Ballast account's address, copied out of the account so that no borrow
-/// of its data is held while klend runs.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PdaSeeds {
-    owner: Pubkey,
-    index: [u8; 2],
-    bump: [u8; 1],
-}
-
-impl PdaSeeds {
-    /// The seeds of `account`'s address, with its bump.
-    #[must_use]
-    pub fn of(account: &BallastAccount) -> Self {
-        Self {
-            owner: account.owner,
-            index: *account.index.bytes(),
-            bump: [account.bump],
-        }
-    }
-
-    /// The seeds as the runtime takes them: [`BallastAccount::seeds`], then the bump.
-    #[must_use]
-    pub fn seeds(&self) -> [Seed<'_>; 4] {
-        [
-            Seed::from(SEED),
-            Seed::from(&self.owner),
-            Seed::from(&self.index),
-            Seed::from(&self.bump),
-        ]
-    }
-}
 
 /// A call into klend: the instruction, and the account given for each of its places.
 #[derive(Clone, Debug)]
@@ -614,6 +581,18 @@ pub fn open(
     Ok(())
 }
 
+/// Opens the venue again after klend closed its obligation ([`Open::reopening`]): creates the
+/// obligation alone, at its pinned address, the PDA signing and the payer paying the rent. The
+/// user metadata and the obligation's farm accounts outlive the obligation, so they are not
+/// created again (`fork/tests/program_kamino.rs`,
+/// `an_obligation_closed_by_its_last_withdrawal_opens_again`).
+///
+/// # Errors
+/// What klend returns.
+pub fn reopen(open: &Open<'_>, owner: &Owner<'_>, payer: &Payer<'_>) -> ProgramResult {
+    init_obligation_call(open, owner, payer).invoke_signed(owner)
+}
+
 #[cfg(test)]
 #[allow(
     clippy::arithmetic_side_effects,
@@ -740,17 +719,6 @@ mod tests {
                 info.key()
             );
         }
-    }
-
-    #[test]
-    fn the_pda_signs_with_its_accounts_seeds_and_bump() {
-        let state = fixture::ballast_state();
-        let pda_seeds = PdaSeeds::of(&state);
-        let seeds = pda_seeds.seeds();
-        let ours: Vec<&[u8]> = seeds.iter().map(|seed| &**seed).collect();
-        let mut expected = state.seeds().to_vec();
-        expected.push(&[251]);
-        assert_eq!(ours, expected);
     }
 
     #[test]

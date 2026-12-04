@@ -55,6 +55,12 @@ impl PriceChecks {
     pub const fn contains(self, required: Self) -> bool {
         self.0 & required.0 == required.0
     }
+
+    /// The checks both passed: what klend records for an obligation from its reserves'.
+    #[must_use]
+    pub const fn and(self, other: Self) -> Self {
+        Self(self.0 & other.0)
+    }
 }
 
 /// klend's `LastUpdate`, in place: 16 bytes at the same offset of every reserve and

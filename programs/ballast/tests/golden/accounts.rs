@@ -17,8 +17,8 @@ use std::mem::offset_of;
 use ballast_math::{Mode, Settings};
 use ballast_program::error::BallastError;
 use ballast_program::state::{
-    BallastAccount, DISCRIMINATOR, PendingSettings, SEED, SettingsData, VENUE_CONFIG_LEN, VERSION,
-    VenueConfig, VenueKind, VenueRole, VenueSlot,
+    AutopilotWithdrawal, BallastAccount, DISCRIMINATOR, PendingSettings, PendingWithdrawal, SEED,
+    SettingsData, VENUE_CONFIG_LEN, VERSION, VenueConfig, VenueKind, VenueRole, VenueSlot,
 };
 use ballast_program::venues::kamino::{self, KaminoConfig};
 use ballast_program::venues::phoenix::{PhoenixConfig, PhoenixMarket, address as phoenix};
@@ -64,11 +64,22 @@ fn accounts() -> Vec<Value> {
     let mut unknown_venue = created;
     unknown_venue.lending = slot(9, 1, |_| 0x11);
 
+    // `repay_lending`'s tag (ADR 0009) asked for 25 USDC.
+    let mut withdrawing = venues;
+    withdrawing.withdrawal = PendingWithdrawal::asked(25_000_000, 477_098_085, 0x42);
+    // `finish_withdrawal` missed its payout 50 slots later.
+    let mut unpaid = venues;
+    unpaid.withdrawal = PendingWithdrawal::of(&AutopilotWithdrawal {
+        unpaid_since: Some(477_098_135),
+        ..AutopilotWithdrawal::asked(25_000_000, 477_098_085, 0x42)
+    });
+
     let mut reserved = venues;
     reserved.reserved_header = [0xAA; 4];
     reserved.lending.reserved = [0xBB; 6];
     reserved.trading.reserved = [0xCC; 6];
-    reserved.reserved = [0xDD; 355];
+    reserved.withdrawal.reserved = [0xDA; 7];
+    reserved.reserved = [0xDD; 323];
     reserved.lending.config[offset_of!(KaminoConfig, reserved)..].fill(0xEE);
     reserved.trading.config[offset_of!(PhoenixConfig, reserved)..].fill(0xEF);
     assert_eq!(account_json(&reserved), account_json(&venues));
@@ -76,6 +87,10 @@ fn accounts() -> Vec<Value> {
     let mut largest = BallastAccount::new([0xFF; 32], u16::MAX, u8::MAX, json::largest());
     largest.pending = PendingSettings::scheduled(json::largest(), i64::MAX);
     largest.event_count = u64::MAX.into();
+    largest.withdrawal = PendingWithdrawal::of(&AutopilotWithdrawal {
+        unpaid_since: Some(u64::MAX),
+        ..AutopilotWithdrawal::asked(u64::MAX, u64::MAX, u8::MAX)
+    });
 
     let mut smallest = created;
     let earliest = SettingsData {
@@ -104,6 +119,14 @@ fn accounts() -> Vec<Value> {
         (
             "a venue this reader does not know stays a number",
             unknown_venue,
+        ),
+        (
+            "a withdrawal the autopilot asked for and has not finished",
+            withdrawing,
+        ),
+        (
+            "the same withdrawal after finish_withdrawal missed its payout",
+            unpaid,
         ),
         (
             "reserved bytes are not read: later fields that take them read zero as their default",
@@ -138,6 +161,12 @@ fn account_json(account: &BallastAccount) -> Value {
         "lending": slot_json(&account.lending),
         "trading": slot_json(&account.trading),
         "eventCount": account.event_count.get().to_string(),
+        "withdrawal": account.withdrawal.get().map(|withdrawal| json!({
+            "amount": withdrawal.amount.to_string(),
+            "slot": withdrawal.slot.to_string(),
+            "unpaidSince": withdrawal.unpaid_since.map(|slot| slot.to_string()),
+            "remedy": withdrawal.remedy,
+        })),
     })
 }
 

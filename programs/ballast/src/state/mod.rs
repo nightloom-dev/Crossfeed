@@ -9,7 +9,10 @@ pub mod pod;
 mod settings;
 mod venue;
 
-pub use account::{BallastAccount, DISCRIMINATOR, PendingSettings, SEED, VERSION};
+pub use account::{
+    AutopilotWithdrawal, BallastAccount, DISCRIMINATOR, PdaSeeds, PendingSettings,
+    PendingWithdrawal, SEED, VERSION,
+};
 pub use settings::{SETTINGS_DELAY_SECONDS, SettingsData};
 pub use venue::{VENUE_CONFIG_LEN, VenueConfig, VenueKind, VenueRole, VenueSlot};
 

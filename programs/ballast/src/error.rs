@@ -52,6 +52,14 @@ pub const AREAS: &[Area] = &[
         block: 0x05,
         name: "phoenix",
     },
+    Area {
+        block: 0x06,
+        name: "postconditions",
+    },
+    Area {
+        block: 0x07,
+        name: "autopilot",
+    },
 ];
 
 /// The area of `code`, if it is one of the program's.
@@ -73,6 +81,8 @@ pub enum BallastError {
     UnknownInstruction = 0xBA11_0001,
     /// The instruction's arguments are too short, too long or malformed.
     InvalidInstructionData = 0xBA11_0002,
+    /// There is nothing to move: the amount is zero, or "all" of a balance that is zero.
+    ZeroAmount = 0xBA11_0003,
 
     // Accounts: 0x01xx.
     /// The instruction got more or fewer accounts than it takes.
@@ -106,6 +116,9 @@ pub enum BallastError {
     WrongAddress = 0xBA11_010D,
     /// The account the instruction creates already exists.
     AccountAlreadyExists = 0xBA11_010E,
+    /// A token account is not an SPL Token account of the owner and the mint the instruction
+    /// expects.
+    WrongTokenAccount = 0xBA11_010F,
 
     // Settings: 0x02xx.
     /// The trading band must satisfy `100% < min < target < max`.
@@ -134,6 +147,43 @@ pub enum BallastError {
     InvalidDivisor = 0xBA11_0301,
     /// A value that must not be negative is negative.
     NegativeValue = 0xBA11_0302,
+
+    // Postconditions: 0x06xx. What an instruction checks after it acted, before it emits.
+    /// The debt would be above the borrow cap: more than the cap's share of the collateral.
+    AboveBorrowCap = 0xBA11_0600,
+    /// Debt over liquidation debt would be above the lending band's trigger.
+    AboveLendingTrigger = 0xBA11_0601,
+    /// Equity over maintenance margin would be below the trading band's minimum.
+    BelowTradingMinimum = 0xBA11_0602,
+    /// A venue moved the account's tokens the other way than the operation moves them.
+    UnexpectedBalance = 0xBA11_0603,
+    /// The venue a remedy protects is not healthier after it: trading equity over maintenance
+    /// margin did not rise, or lending debt over liquidation debt did not fall.
+    NotHealthier = 0xBA11_0604,
+
+    // Autopilot: 0x07xx. What a permissionless remedy checks before it acts (ADR 0009).
+    /// The mode in force is not `Protect`: the autopilot does not act.
+    AutopilotOff = 0xBA11_0700,
+    /// The rule finds nothing to do.
+    NotTriggered = 0xBA11_0701,
+    /// The rule finds another remedy than this instruction's.
+    OtherRemedy = 0xBA11_0702,
+    /// The transaction's running top-level instruction is not this one: another program
+    /// called it.
+    CalledByProgram = 0xBA11_0703,
+    /// The transaction has a top-level instruction a remedy may not run with.
+    ForeignInstruction = 0xBA11_0704,
+    /// The instructions sysvar does not read as the runtime writes it.
+    UnreadableInstructions = 0xBA11_0705,
+    /// A margin withdrawal is queued or not finished: a new one would replace it.
+    WithdrawalPending = 0xBA11_0706,
+    /// The account has no withdrawal of the autopilot's to finish.
+    NoPendingWithdrawal = 0xBA11_0707,
+    /// The autopilot's withdrawal is still in the trading venue's queue.
+    WithdrawalNotPaid = 0xBA11_0708,
+    /// The token account named does not hold the payout of the autopilot's withdrawal, and
+    /// the window since the payout was first missed has not passed.
+    PayoutNotFound = 0xBA11_0709,
 }
 
 impl BallastError {
@@ -141,6 +191,7 @@ impl BallastError {
     pub const ALL: &[Self] = &[
         Self::UnknownInstruction,
         Self::InvalidInstructionData,
+        Self::ZeroAmount,
         Self::WrongAccountCount,
         Self::MissingSignature,
         Self::NotWritable,
@@ -156,6 +207,7 @@ impl BallastError {
         Self::UnsupportedVenueConfig,
         Self::WrongAddress,
         Self::AccountAlreadyExists,
+        Self::WrongTokenAccount,
         Self::InvalidTradingBand,
         Self::InvalidLendingBand,
         Self::InvalidBorrowCap,
@@ -168,6 +220,21 @@ impl BallastError {
         Self::MathOverflow,
         Self::InvalidDivisor,
         Self::NegativeValue,
+        Self::AboveBorrowCap,
+        Self::AboveLendingTrigger,
+        Self::BelowTradingMinimum,
+        Self::UnexpectedBalance,
+        Self::NotHealthier,
+        Self::AutopilotOff,
+        Self::NotTriggered,
+        Self::OtherRemedy,
+        Self::CalledByProgram,
+        Self::ForeignInstruction,
+        Self::UnreadableInstructions,
+        Self::WithdrawalPending,
+        Self::NoPendingWithdrawal,
+        Self::WithdrawalNotPaid,
+        Self::PayoutNotFound,
     ];
 
     /// The code the program returns for this error.
@@ -305,6 +372,7 @@ mod tests {
         let expected = [
             (BallastError::UnknownInstruction, 0xBA11_0001),
             (BallastError::InvalidInstructionData, 0xBA11_0002),
+            (BallastError::ZeroAmount, 0xBA11_0003),
             (BallastError::WrongAccountCount, 0xBA11_0100),
             (BallastError::MissingSignature, 0xBA11_0101),
             (BallastError::NotWritable, 0xBA11_0102),
@@ -320,6 +388,7 @@ mod tests {
             (BallastError::UnsupportedVenueConfig, 0xBA11_010C),
             (BallastError::WrongAddress, 0xBA11_010D),
             (BallastError::AccountAlreadyExists, 0xBA11_010E),
+            (BallastError::WrongTokenAccount, 0xBA11_010F),
             (BallastError::InvalidTradingBand, 0xBA11_0200),
             (BallastError::InvalidLendingBand, 0xBA11_0201),
             (BallastError::InvalidBorrowCap, 0xBA11_0202),
@@ -332,6 +401,21 @@ mod tests {
             (BallastError::MathOverflow, 0xBA11_0300),
             (BallastError::InvalidDivisor, 0xBA11_0301),
             (BallastError::NegativeValue, 0xBA11_0302),
+            (BallastError::AboveBorrowCap, 0xBA11_0600),
+            (BallastError::AboveLendingTrigger, 0xBA11_0601),
+            (BallastError::BelowTradingMinimum, 0xBA11_0602),
+            (BallastError::UnexpectedBalance, 0xBA11_0603),
+            (BallastError::NotHealthier, 0xBA11_0604),
+            (BallastError::AutopilotOff, 0xBA11_0700),
+            (BallastError::NotTriggered, 0xBA11_0701),
+            (BallastError::OtherRemedy, 0xBA11_0702),
+            (BallastError::CalledByProgram, 0xBA11_0703),
+            (BallastError::ForeignInstruction, 0xBA11_0704),
+            (BallastError::UnreadableInstructions, 0xBA11_0705),
+            (BallastError::WithdrawalPending, 0xBA11_0706),
+            (BallastError::NoPendingWithdrawal, 0xBA11_0707),
+            (BallastError::WithdrawalNotPaid, 0xBA11_0708),
+            (BallastError::PayoutNotFound, 0xBA11_0709),
         ];
         assert_eq!(
             expected.map(|(error, _)| error).as_slice(),

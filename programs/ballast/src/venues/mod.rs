@@ -8,7 +8,10 @@
 //! - reading the venue's health into the `ballast-math` types the decision rule takes;
 //! - its error codes, in its own area.
 //!
-//! The core reaches a venue through the kind in the slot of its role.
+//! The core reaches a venue through the kind in the slot of its role: [`lending`] for the
+//! lending venue, [`trading`] for the trading venue.
 
 pub mod kamino;
+pub mod lending;
 pub mod phoenix;
+pub mod trading;

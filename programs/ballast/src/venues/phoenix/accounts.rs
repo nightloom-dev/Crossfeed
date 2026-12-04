@@ -22,19 +22,23 @@ use core::ops::Range;
 
 use phoenix_rise_ix::sha2_const;
 use pinocchio::account_info::AccountInfo;
+use pinocchio::instruction::Seed;
 use pinocchio::program_error::ProgramError;
 use pinocchio::pubkey::Pubkey;
 
 use super::address::{
     ACTIVE_TRADER_BUFFER, EMBER, EMBER_STATE, EMBER_VAULT, ETERNAL, GLOBAL_CONFIG,
     GLOBAL_TRADER_INDEX, GLOBAL_VAULT, HAWKEYE, LOG_AUTHORITY, PERP_ASSET_MAP, PHOENIX_USDC_MINT,
-    SPL_TOKEN, SYSTEM_PROGRAM, TRADER_PDA_INDEX, TRADER_SUBACCOUNT, USDC_MINT, WITHDRAW_QUEUE,
+    SPL_TOKEN, SPLINE_SEED, SYSTEM_PROGRAM, TRADER_PDA_INDEX, TRADER_SUBACCOUNT, USDC_MINT,
+    WITHDRAW_QUEUE,
 };
 use super::config::{MAX_MARKETS, PhoenixConfig, PhoenixMarket};
 use super::error::PhoenixError;
 use crate::checked::{self, Ballast};
+use crate::env::Env;
 use crate::error::BallastError;
-use crate::state::{BallastAccount, SEED};
+use crate::instruction::AccountSpec;
+use crate::state::{BallastAccount, PdaSeeds};
 
 /// Phoenix's discriminant of a trader account, its first eight bytes.
 pub const TRADER_DISCRIMINANT: [u8; 8] = sha2_const(b"account:trader").to_le_bytes();
@@ -43,15 +47,22 @@ const TRADER_AUTHORITY: Range<usize> = 56..88;
 /// Where it keeps its PDA index, and then its subaccount index.
 const TRADER_PDA_INDEX_AT: usize = 154;
 const TRADER_SUBACCOUNT_AT: usize = 155;
+/// Where it keeps the number of positions it has room for, a `u32`.
+pub const TRADER_MAX_POSITIONS: Range<usize> = 112..116;
 /// The size of a trader account's header: the account is longer.
 pub const TRADER_HEADER_LEN: usize = 224;
 
+/// Phoenix's discriminant of a market's order book, its first eight bytes.
+pub const ORDERBOOK_DISCRIMINANT: [u8; 8] = sha2_const(b"account:orderbook").to_le_bytes();
+/// Where an order book's header keeps the id of the market's asset, a `u32`: after the
+/// discriminant, the market's status and lot decimals, padding and a sequence number.
+pub const ORDERBOOK_ASSET_ID: Range<usize> = 32..36;
+
 /// The size of an SPL Token account.
 const TOKEN_ACCOUNT_LEN: usize = 165;
-/// Where an SPL Token account keeps its mint, its owner, its balance and its state.
+/// Where an SPL Token account keeps its mint, its owner and its state.
 const TOKEN_MINT: Range<usize> = 0..32;
 const TOKEN_OWNER: Range<usize> = 32..64;
-const TOKEN_AMOUNT: Range<usize> = 64..72;
 const TOKEN_STATE_AT: usize = 108;
 /// The state of an initialized token account that is not frozen.
 const TOKEN_INITIALIZED: u8 = 1;
@@ -78,19 +89,6 @@ pub fn check_trader_account(info: &AccountInfo, authority: &Pubkey) -> Result<()
         return Err(PhoenixError::NotTheTrader.into());
     }
     Ok(())
-}
-
-/// The balance of an SPL Token account that an operation's checks accepted.
-///
-/// # Errors
-/// [`PhoenixError::WrongTokenAccount`] if the data is too short; a borrow error if it is
-/// borrowed mutably.
-pub fn token_balance(info: &AccountInfo) -> Result<u64, ProgramError> {
-    let data = info.try_borrow_data()?;
-    data.get(TOKEN_AMOUNT)
-        .and_then(|bytes| bytes.try_into().ok())
-        .map(u64::from_le_bytes)
-        .ok_or_else(|| PhoenixError::WrongTokenAccount.into())
 }
 
 /// Checks that `info` is an initialized SPL Token account of `owner` for `mint`, passed
@@ -143,14 +141,72 @@ fn writable(info: &AccountInfo) -> Result<&AccountInfo, ProgramError> {
     Ok(info)
 }
 
+/// How the groups list the accounts they share. An instruction that takes several groups lists
+/// a shared account once, at its first place (`instruction::merge`), so each is described the
+/// same way in every group, and only its writability differs.
+mod spec {
+    use super::{
+        ACTIVE_TRADER_BUFFER, AccountSpec, ETERNAL, GLOBAL_CONFIG, GLOBAL_TRADER_INDEX,
+        LOG_AUTHORITY, PERP_ASSET_MAP, SPL_TOKEN, USDC_MINT,
+    };
+
+    pub(super) const ETERNAL_PROGRAM: AccountSpec =
+        AccountSpec::new("eternal", "Phoenix's exchange program, Eternal").at(ETERNAL);
+    pub(super) const LOG_AUTHORITY_ACCOUNT: AccountSpec =
+        AccountSpec::new("log_authority", "Eternal's log authority").at(LOG_AUTHORITY);
+    pub(super) const GLOBAL_CONFIG_ACCOUNT: AccountSpec =
+        AccountSpec::new("global_config", "Phoenix's global configuration").at(GLOBAL_CONFIG);
+    pub(super) const PERP_ASSET_MAP_ACCOUNT: AccountSpec =
+        AccountSpec::new("perp_asset_map", "Phoenix's map of its perp assets").at(PERP_ASSET_MAP);
+    pub(super) const GLOBAL_TRADER_INDEX_ACCOUNT: AccountSpec =
+        AccountSpec::new("global_trader_index", "Phoenix's index of trader accounts")
+            .at(GLOBAL_TRADER_INDEX);
+    pub(super) const ACTIVE_TRADER_BUFFER_ACCOUNT: AccountSpec =
+        AccountSpec::new("active_trader_buffer", "Phoenix's buffer of active traders")
+            .at(ACTIVE_TRADER_BUFFER);
+    pub(super) const TOKEN_PROGRAM: AccountSpec =
+        AccountSpec::new("token_program", "SPL Token").at(SPL_TOKEN);
+    pub(super) const USDC_MINT_ACCOUNT: AccountSpec =
+        AccountSpec::new("usdc_mint", "the USDC mint").at(USDC_MINT);
+    pub(super) const PHOENIX_USDC_ACCOUNT: AccountSpec = AccountSpec::new(
+        "phoenix_usdc_account",
+        "the account's token account of Phoenix's wrapped USDC",
+    )
+    .writable();
+    pub(super) const TRADER_ACCOUNT: AccountSpec = AccountSpec::new(
+        "trader_account",
+        "the account's Phoenix trader account, the one the venue pinned",
+    );
+}
+
+/// The USDC mint, as Ember's group lists it.
+pub const USDC_MINT_ACCOUNT: AccountSpec = spec::USDC_MINT_ACCOUNT;
+
+/// Phoenix's withdraw queue, read-only: an autopilot instruction reads the trader's requests
+/// in it ([`super::queue`]). A withdrawal and the crank change it, and take it writable.
+pub const WITHDRAW_QUEUE_ACCOUNT: AccountSpec =
+    AccountSpec::new("withdraw_queue", "Phoenix's queue of withdrawals").at(WITHDRAW_QUEUE);
+
+/// Checks that `info` is Phoenix's withdraw queue, for reading.
+///
+/// # Errors
+/// [`PhoenixError::WrongExchangeAccount`] if it is another account.
+pub fn withdraw_queue(info: &AccountInfo) -> Result<&AccountInfo, PhoenixError> {
+    shared(info, &WITHDRAW_QUEUE)
+}
+
+/// The vault of the collateral that Phoenix holds for all traders.
+const GLOBAL_VAULT_ACCOUNT: AccountSpec =
+    AccountSpec::new("global_vault", "Phoenix's vault of its traders' collateral")
+        .writable()
+        .at(GLOBAL_VAULT);
+
 /// The Ballast account as a wallet: the address that owns its venue accounts, and the seeds
 /// it signs with.
 #[derive(Clone, Copy)]
 pub struct Wallet<'a> {
     info: &'a AccountInfo,
-    owner: Pubkey,
-    index: [u8; 2],
-    bump: [u8; 1],
+    seeds: PdaSeeds,
 }
 
 impl<'a> Wallet<'a> {
@@ -166,9 +222,7 @@ impl<'a> Wallet<'a> {
     fn of(info: &'a AccountInfo, state: &BallastAccount) -> Self {
         Self {
             info,
-            owner: state.owner,
-            index: *state.index.bytes(),
-            bump: [state.bump],
+            seeds: PdaSeeds::of(state),
         }
     }
 
@@ -181,13 +235,13 @@ impl<'a> Wallet<'a> {
     /// The Ballast account's owner, who pays for what the venue creates.
     #[must_use]
     pub fn owner(&self) -> &Pubkey {
-        &self.owner
+        self.seeds.owner()
     }
 
     /// The seeds the Ballast account signs with: its address seeds and its bump.
     #[must_use]
-    pub fn seeds(&self) -> [&[u8]; 4] {
-        [SEED, &self.owner, &self.index, &self.bump]
+    pub fn seeds(&self) -> [Seed<'_>; 4] {
+        self.seeds.seeds()
     }
 }
 
@@ -336,6 +390,25 @@ pub struct Ember<'a> {
 }
 
 impl<'a> Ember<'a> {
+    /// The accounts, in order, as an instruction lists them.
+    pub const ACCOUNTS: [AccountSpec; 8] = [
+        AccountSpec::new("ember", "Phoenix's program that wraps USDC, Ember").at(EMBER),
+        AccountSpec::new("ember_state", "Ember's state").at(EMBER_STATE),
+        spec::USDC_MINT_ACCOUNT,
+        AccountSpec::new("phoenix_usdc_mint", "the mint of Phoenix's wrapped USDC")
+            .writable()
+            .at(PHOENIX_USDC_MINT),
+        AccountSpec::new("usdc_account", "the account's USDC token account").writable(),
+        spec::PHOENIX_USDC_ACCOUNT,
+        AccountSpec::new("ember_vault", "Ember's vault of the USDC it wraps")
+            .writable()
+            .at(EMBER_VAULT),
+        spec::TOKEN_PROGRAM,
+    ];
+
+    /// The number of accounts.
+    pub const LEN: usize = Self::ACCOUNTS.len();
+
     /// Checks the accounts of a wrap or unwrap for `ballast`.
     ///
     /// # Errors
@@ -400,6 +473,22 @@ pub struct Deposit<'a> {
 }
 
 impl<'a> Deposit<'a> {
+    /// The accounts, in order, as an instruction lists them.
+    pub const ACCOUNTS: [AccountSpec; 9] = [
+        spec::ETERNAL_PROGRAM,
+        spec::LOG_AUTHORITY_ACCOUNT,
+        spec::GLOBAL_CONFIG_ACCOUNT.writable(),
+        spec::PHOENIX_USDC_ACCOUNT,
+        spec::TRADER_ACCOUNT.writable(),
+        GLOBAL_VAULT_ACCOUNT,
+        spec::TOKEN_PROGRAM,
+        spec::GLOBAL_TRADER_INDEX_ACCOUNT.writable(),
+        spec::ACTIVE_TRADER_BUFFER_ACCOUNT.writable(),
+    ];
+
+    /// The number of accounts.
+    pub const LEN: usize = Self::ACCOUNTS.len();
+
     /// Checks the accounts of a deposit for `ballast`.
     ///
     /// # Errors
@@ -468,6 +557,24 @@ pub struct Withdraw<'a> {
 }
 
 impl<'a> Withdraw<'a> {
+    /// The accounts, in order, as an instruction lists them.
+    pub const ACCOUNTS: [AccountSpec; 11] = [
+        spec::ETERNAL_PROGRAM,
+        spec::LOG_AUTHORITY_ACCOUNT,
+        spec::GLOBAL_CONFIG_ACCOUNT.writable(),
+        spec::TRADER_ACCOUNT.writable(),
+        spec::PERP_ASSET_MAP_ACCOUNT.writable(),
+        GLOBAL_VAULT_ACCOUNT,
+        spec::PHOENIX_USDC_ACCOUNT,
+        spec::TOKEN_PROGRAM,
+        spec::GLOBAL_TRADER_INDEX_ACCOUNT.writable(),
+        spec::ACTIVE_TRADER_BUFFER_ACCOUNT.writable(),
+        WITHDRAW_QUEUE_ACCOUNT.writable(),
+    ];
+
+    /// The number of accounts.
+    pub const LEN: usize = Self::ACCOUNTS.len();
+
     /// Checks the accounts of a withdrawal for `ballast`.
     ///
     /// # Errors
@@ -609,6 +716,22 @@ pub struct Market<'a> {
 }
 
 impl<'a> Market<'a> {
+    /// The accounts, in order, as an instruction lists them.
+    pub const ACCOUNTS: [AccountSpec; 9] = [
+        spec::ETERNAL_PROGRAM,
+        spec::LOG_AUTHORITY_ACCOUNT,
+        spec::GLOBAL_CONFIG_ACCOUNT.writable(),
+        spec::TRADER_ACCOUNT.writable(),
+        spec::PERP_ASSET_MAP_ACCOUNT.writable(),
+        spec::GLOBAL_TRADER_INDEX_ACCOUNT.writable(),
+        spec::ACTIVE_TRADER_BUFFER_ACCOUNT.writable(),
+        AccountSpec::new("orderbook", "the order book of a market the venue pinned").writable(),
+        AccountSpec::new("splines", "that market's splines").writable(),
+    ];
+
+    /// The number of accounts.
+    pub const LEN: usize = Self::ACCOUNTS.len();
+
     /// Checks the accounts of a call on one of `ballast`'s pinned markets.
     ///
     /// # Errors
@@ -677,6 +800,20 @@ pub struct Views<'a> {
 }
 
 impl<'a> Views<'a> {
+    /// The accounts, in order, as an instruction lists them.
+    pub const ACCOUNTS: [AccountSpec; 7] = [
+        AccountSpec::new("hawkeye", "Phoenix's program that reports margin, Hawkeye").at(HAWKEYE),
+        spec::ETERNAL_PROGRAM,
+        spec::GLOBAL_CONFIG_ACCOUNT,
+        spec::GLOBAL_TRADER_INDEX_ACCOUNT,
+        spec::ACTIVE_TRADER_BUFFER_ACCOUNT,
+        spec::PERP_ASSET_MAP_ACCOUNT,
+        spec::TRADER_ACCOUNT,
+    ];
+
+    /// The number of accounts.
+    pub const LEN: usize = Self::ACCOUNTS.len();
+
     /// Checks the accounts of a view of `ballast`'s trader account.
     ///
     /// # Errors
@@ -716,5 +853,209 @@ impl<'a> Views<'a> {
     /// The assets of the pinned markets, in the configuration's order.
     pub fn assets(&self) -> impl Iterator<Item = u32> + '_ {
         self.assets.iter().flatten().copied()
+    }
+}
+
+/// The accounts of `open_phoenix`, which pins the Ballast account's trader account and the
+/// markets it may trade. The opening only reads them.
+///
+/// Accounts, in order:
+/// 0. the trader account Phoenix registered for the Ballast account;
+/// 1. and 2. the first market's order book and splines;
+/// 3. and 4. the second market's, or this program's address for both if there is none;
+/// 5. and 6. the third market's, likewise. A market follows only a market.
+pub struct Open;
+
+impl Open {
+    /// The accounts, in order, as an instruction lists them.
+    pub const ACCOUNTS: [AccountSpec; 1 + 2 * MAX_MARKETS] = [
+        AccountSpec::new(
+            "trader_account",
+            "the account's Phoenix trader account, which Phoenix registered for it",
+        ),
+        orderbook("orderbook_0", "the order book of the first market to pin"),
+        splines("splines_0", "the first market's splines"),
+        orderbook(
+            "orderbook_1",
+            "the order book of the second market to pin; this program's address if none",
+        ),
+        splines(
+            "splines_1",
+            "the second market's splines; this program's address if none",
+        ),
+        orderbook(
+            "orderbook_2",
+            "the order book of the third market to pin; this program's address if none",
+        ),
+        splines(
+            "splines_2",
+            "the third market's splines; this program's address if none",
+        ),
+    ];
+
+    /// The number of accounts.
+    pub const LEN: usize = Self::ACCOUNTS.len();
+
+    /// The configuration that pins the accounts, checked for the Ballast account `ballast`:
+    /// the trader account and the markets given, in order. Each market's asset is read from
+    /// its order book.
+    ///
+    /// # Errors
+    /// - [`BallastError::WrongAccountCount`] unless there are [`Self::LEN`] accounts;
+    /// - an error of [`check_trader_account`], and [`PhoenixError::TooFewPositions`] if the
+    ///   trader account has room for fewer positions than the markets;
+    /// - [`PhoenixError::NotAMarket`] for an order book that is not Phoenix's, or splines
+    ///   that are not Phoenix's address of them;
+    /// - [`PhoenixError::InvalidMarkets`] for no market, a market after an unused one, or a
+    ///   configuration [`PhoenixConfig::new`] refuses: one market or asset twice.
+    pub fn config(
+        ballast: &Pubkey,
+        accounts: &[AccountInfo],
+        env: &impl Env,
+    ) -> Result<PhoenixConfig, ProgramError> {
+        let [
+            trader_account,
+            orderbook_0,
+            splines_0,
+            orderbook_1,
+            splines_1,
+            orderbook_2,
+            splines_2,
+        ] = checked::exactly(accounts)?;
+        check_trader_account(trader_account, ballast)?;
+        let given = [
+            (orderbook_0, splines_0),
+            (orderbook_1, splines_1),
+            (orderbook_2, splines_2),
+        ];
+        let mut markets = [PhoenixMarket::new([0; 32], [0; 32], 0); MAX_MARKETS];
+        let mut pinned: usize = 0;
+        let mut ended = false;
+        for ((orderbook, splines), market) in given.into_iter().zip(&mut markets) {
+            if orderbook.key() == &crate::ID && splines.key() == &crate::ID {
+                ended = true;
+            } else if ended {
+                return Err(PhoenixError::InvalidMarkets.into());
+            } else {
+                *market = Self::market(*orderbook, *splines, env)?;
+                pinned = pinned.saturating_add(1);
+            }
+        }
+        let room = max_positions(*trader_account)?;
+        if usize::try_from(room).is_ok_and(|room| room < pinned) {
+            return Err(PhoenixError::TooFewPositions.into());
+        }
+        let markets = markets.get(..pinned).unwrap_or_default();
+        Ok(PhoenixConfig::new(*trader_account.key(), markets)?)
+    }
+
+    /// The market of `orderbook` and `splines`, checked to be Phoenix's.
+    fn market(
+        orderbook: AccountInfo,
+        splines: AccountInfo,
+        env: &impl Env,
+    ) -> Result<PhoenixMarket, ProgramError> {
+        if !orderbook.is_owned_by(&ETERNAL) {
+            return Err(PhoenixError::NotAMarket.into());
+        }
+        let asset_id = {
+            let data = orderbook.try_borrow_data()?;
+            if data.get(..ORDERBOOK_DISCRIMINANT.len()) != Some(ORDERBOOK_DISCRIMINANT.as_slice()) {
+                return Err(PhoenixError::NotAMarket.into());
+            }
+            data.get(ORDERBOOK_ASSET_ID)
+                .and_then(|bytes| bytes.try_into().ok())
+                .map(u32::from_le_bytes)
+                .ok_or(PhoenixError::NotAMarket)?
+        };
+        let phoenixs = env
+            .find_program_address(&[SPLINE_SEED, orderbook.key()], &ETERNAL)
+            .map(|(address, _)| address);
+        if phoenixs.as_ref() != Some(splines.key()) {
+            return Err(PhoenixError::NotAMarket.into());
+        }
+        Ok(PhoenixMarket::new(
+            *orderbook.key(),
+            *splines.key(),
+            asset_id,
+        ))
+    }
+}
+
+/// An order book of a market to pin.
+const fn orderbook(name: &'static str, description: &'static str) -> AccountSpec {
+    AccountSpec::new(name, description)
+}
+
+/// The splines of a market to pin.
+const fn splines(name: &'static str, description: &'static str) -> AccountSpec {
+    AccountSpec::new(name, description)
+}
+
+/// The number of positions a trader account that [`check_trader_account`] accepted has room
+/// for.
+fn max_positions(info: AccountInfo) -> Result<u32, ProgramError> {
+    let data = info.try_borrow_data()?;
+    data.get(TRADER_MAX_POSITIONS)
+        .and_then(|bytes| bytes.try_into().ok())
+        .map(u32::from_le_bytes)
+        .ok_or_else(|| PhoenixError::NotTheTrader.into())
+}
+
+#[cfg(test)]
+mod tests {
+    use core::mem::{offset_of, size_of};
+
+    use phoenix_rise_accounts::PhoenixAccount;
+    use phoenix_rise_accounts::orderbook::OrderbookHeader;
+    use phoenix_rise_accounts::pda::derive_spline_collection_address;
+    use phoenix_rise_accounts::trader::TraderHeader;
+    use solana_address::Address;
+
+    use super::*;
+
+    #[test]
+    fn the_adapter_reads_phoenixs_layouts_where_phoenix_writes_them() {
+        assert_eq!(TRADER_DISCRIMINANT, PhoenixAccount::Trader.discriminant());
+        assert_eq!(size_of::<TraderHeader>(), TRADER_HEADER_LEN);
+        assert_eq!(TRADER_AUTHORITY.start, offset_of!(TraderHeader, authority));
+        assert_eq!(TRADER_AUTHORITY.len(), size_of::<Pubkey>());
+        assert_eq!(
+            TRADER_MAX_POSITIONS.start,
+            offset_of!(TraderHeader, max_positions)
+        );
+        assert_eq!(TRADER_MAX_POSITIONS.len(), size_of::<u32>());
+        assert_eq!(
+            TRADER_PDA_INDEX_AT,
+            offset_of!(TraderHeader, trader_pda_index)
+        );
+        assert_eq!(
+            TRADER_SUBACCOUNT_AT,
+            offset_of!(TraderHeader, trader_subaccount_index)
+        );
+
+        assert_eq!(
+            ORDERBOOK_DISCRIMINANT,
+            PhoenixAccount::Orderbook.discriminant()
+        );
+        assert_eq!(
+            ORDERBOOK_ASSET_ID.start,
+            offset_of!(OrderbookHeader, asset_id)
+        );
+        assert_eq!(ORDERBOOK_ASSET_ID.len(), size_of::<u32>());
+    }
+
+    #[test]
+    fn a_markets_splines_are_at_phoenixs_address_of_its_order_book() {
+        let orderbook = [0x51; 32];
+        let (address, _) = Address::find_program_address(
+            &[SPLINE_SEED, &orderbook],
+            &Address::new_from_array(ETERNAL),
+        );
+        let phoenixs = derive_spline_collection_address(
+            &Address::new_from_array(ETERNAL),
+            &Address::new_from_array(orderbook),
+        );
+        assert_eq!(address, phoenixs);
     }
 }

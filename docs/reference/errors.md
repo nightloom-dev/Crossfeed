@@ -21,6 +21,7 @@ Rules, which the program's tests check:
 | --- | --- | --- | --- |
 | `0xba110001` | 3121676289 | `UnknownInstruction` | The first byte of the instruction data names no instruction. |
 | `0xba110002` | 3121676290 | `InvalidInstructionData` | The instruction's arguments are too short, too long or malformed. |
+| `0xba110003` | 3121676291 | `ZeroAmount` | There is nothing to move: the amount is zero, or "all" of a balance that is zero. |
 
 ## Accounts (`0xba1101xx`)
 
@@ -41,6 +42,7 @@ Rules, which the program's tests check:
 | `0xba11010c` | 3121676556 | `UnsupportedVenueConfig` | The venue's configuration has a layout version this program does not read. |
 | `0xba11010d` | 3121676557 | `WrongAddress` | An account is not at the address the instruction expects: the program address of its seeds, or the address of a program the instruction calls. |
 | `0xba11010e` | 3121676558 | `AccountAlreadyExists` | The account the instruction creates already exists. |
+| `0xba11010f` | 3121676559 | `WrongTokenAccount` | A token account is not an SPL Token account of the owner and the mint the instruction expects. |
 
 ## Settings (`0xba1102xx`)
 
@@ -122,3 +124,32 @@ Variants of `PhoenixError`.
 | `0xba11050c` | 3121677580 | `ZeroAmount` | An amount, size or price of zero, which Phoenix and Ember refuse. |
 | `0xba11050d` | 3121677581 | `UnexpectedWithdrawal` | A withdrawal moved the token balance by something else than nothing (queued) or at most the amount asked (paid). |
 | `0xba11050e` | 3121677582 | `UnpinnedPosition` | The trader account has a position or resting orders in a market the configuration does not pin, so its health would leave them out. |
+| `0xba11050f` | 3121677583 | `TooFewPositions` | The trader account has room for fewer positions than the markets the opening pins. |
+| `0xba110510` | 3121677584 | `NotAMarket` | An account given as a market's order book is not a Phoenix order book, or its splines are not Phoenix's address of the order book's splines. |
+| `0xba110511` | 3121677585 | `UnreadableWithdrawQueue` | The withdraw queue does not read as Phoenix's: another size or discriminant, more requests than it holds, or a link to no node. |
+| `0xba110512` | 3121677586 | `WithdrawalNotQueued` | A withdrawal Phoenix did not pay is not in its queue as the trader's one request for the amount asked. |
+
+## Postconditions (`0xba1106xx`)
+
+| Code | Decimal | Name | What failed |
+| --- | --- | --- | --- |
+| `0xba110600` | 3121677824 | `AboveBorrowCap` | The debt would be above the borrow cap: more than the cap's share of the collateral. |
+| `0xba110601` | 3121677825 | `AboveLendingTrigger` | Debt over liquidation debt would be above the lending band's trigger. |
+| `0xba110602` | 3121677826 | `BelowTradingMinimum` | Equity over maintenance margin would be below the trading band's minimum. |
+| `0xba110603` | 3121677827 | `UnexpectedBalance` | A venue moved the account's tokens the other way than the operation moves them. |
+| `0xba110604` | 3121677828 | `NotHealthier` | The venue a remedy protects is not healthier after it: trading equity over maintenance margin did not rise, or lending debt over liquidation debt did not fall. |
+
+## Autopilot (`0xba1107xx`)
+
+| Code | Decimal | Name | What failed |
+| --- | --- | --- | --- |
+| `0xba110700` | 3121678080 | `AutopilotOff` | The mode in force is not `Protect`: the autopilot does not act. |
+| `0xba110701` | 3121678081 | `NotTriggered` | The rule finds nothing to do. |
+| `0xba110702` | 3121678082 | `OtherRemedy` | The rule finds another remedy than this instruction's. |
+| `0xba110703` | 3121678083 | `CalledByProgram` | The transaction's running top-level instruction is not this one: another program called it. |
+| `0xba110704` | 3121678084 | `ForeignInstruction` | The transaction has a top-level instruction a remedy may not run with. |
+| `0xba110705` | 3121678085 | `UnreadableInstructions` | The instructions sysvar does not read as the runtime writes it. |
+| `0xba110706` | 3121678086 | `WithdrawalPending` | A margin withdrawal is queued or not finished: a new one would replace it. |
+| `0xba110707` | 3121678087 | `NoPendingWithdrawal` | The account has no withdrawal of the autopilot's to finish. |
+| `0xba110708` | 3121678088 | `WithdrawalNotPaid` | The autopilot's withdrawal is still in the trading venue's queue. |
+| `0xba110709` | 3121678089 | `PayoutNotFound` | The token account named does not hold the payout of the autopilot's withdrawal, and the window since the payout was first missed has not passed. |

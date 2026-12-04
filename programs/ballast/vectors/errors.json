@@ -7,11 +7,14 @@
     {"block":2,"name":"settings"},
     {"block":3,"name":"math"},
     {"block":4,"name":"kamino"},
-    {"block":5,"name":"phoenix"}
+    {"block":5,"name":"phoenix"},
+    {"block":6,"name":"postconditions"},
+    {"block":7,"name":"autopilot"}
   ],
   "errors": [
     {"code":3121676289,"hex":"0xba110001","name":"UnknownInstruction","area":"instruction data","description":"The first byte of the instruction data names no instruction."},
     {"code":3121676290,"hex":"0xba110002","name":"InvalidInstructionData","area":"instruction data","description":"The instruction's arguments are too short, too long or malformed."},
+    {"code":3121676291,"hex":"0xba110003","name":"ZeroAmount","area":"instruction data","description":"There is nothing to move: the amount is zero, or \"all\" of a balance that is zero."},
     {"code":3121676544,"hex":"0xba110100","name":"WrongAccountCount","area":"accounts","description":"The instruction got more or fewer accounts than it takes."},
     {"code":3121676545,"hex":"0xba110101","name":"MissingSignature","area":"accounts","description":"An account that must sign did not."},
     {"code":3121676546,"hex":"0xba110102","name":"NotWritable","area":"accounts","description":"An account the instruction changes was passed read-only."},
@@ -27,6 +30,7 @@
     {"code":3121676556,"hex":"0xba11010c","name":"UnsupportedVenueConfig","area":"accounts","description":"The venue's configuration has a layout version this program does not read."},
     {"code":3121676557,"hex":"0xba11010d","name":"WrongAddress","area":"accounts","description":"An account is not at the address the instruction expects: the program address of its seeds, or the address of a program the instruction calls."},
     {"code":3121676558,"hex":"0xba11010e","name":"AccountAlreadyExists","area":"accounts","description":"The account the instruction creates already exists."},
+    {"code":3121676559,"hex":"0xba11010f","name":"WrongTokenAccount","area":"accounts","description":"A token account is not an SPL Token account of the owner and the mint the instruction expects."},
     {"code":3121676800,"hex":"0xba110200","name":"InvalidTradingBand","area":"settings","description":"The trading band must satisfy `100% < min < target < max`."},
     {"code":3121676801,"hex":"0xba110201","name":"InvalidLendingBand","area":"settings","description":"The lending band must satisfy `0 < target < trigger < 100%`."},
     {"code":3121676802,"hex":"0xba110202","name":"InvalidBorrowCap","area":"settings","description":"The borrow cap must be an LTV between 0% and 100%."},
@@ -67,6 +71,25 @@
     {"code":3121677579,"hex":"0xba11050b","name":"ValueOutOfRange","area":"phoenix","description":"A value of a view does not fit the program's money type."},
     {"code":3121677580,"hex":"0xba11050c","name":"ZeroAmount","area":"phoenix","description":"An amount, size or price of zero, which Phoenix and Ember refuse."},
     {"code":3121677581,"hex":"0xba11050d","name":"UnexpectedWithdrawal","area":"phoenix","description":"A withdrawal moved the token balance by something else than nothing (queued) or at most the amount asked (paid)."},
-    {"code":3121677582,"hex":"0xba11050e","name":"UnpinnedPosition","area":"phoenix","description":"The trader account has a position or resting orders in a market the configuration does not pin, so its health would leave them out."}
+    {"code":3121677582,"hex":"0xba11050e","name":"UnpinnedPosition","area":"phoenix","description":"The trader account has a position or resting orders in a market the configuration does not pin, so its health would leave them out."},
+    {"code":3121677583,"hex":"0xba11050f","name":"TooFewPositions","area":"phoenix","description":"The trader account has room for fewer positions than the markets the opening pins."},
+    {"code":3121677584,"hex":"0xba110510","name":"NotAMarket","area":"phoenix","description":"An account given as a market's order book is not a Phoenix order book, or its splines are not Phoenix's address of the order book's splines."},
+    {"code":3121677585,"hex":"0xba110511","name":"UnreadableWithdrawQueue","area":"phoenix","description":"The withdraw queue does not read as Phoenix's: another size or discriminant, more requests than it holds, or a link to no node."},
+    {"code":3121677586,"hex":"0xba110512","name":"WithdrawalNotQueued","area":"phoenix","description":"A withdrawal Phoenix did not pay is not in its queue as the trader's one request for the amount asked."},
+    {"code":3121677824,"hex":"0xba110600","name":"AboveBorrowCap","area":"postconditions","description":"The debt would be above the borrow cap: more than the cap's share of the collateral."},
+    {"code":3121677825,"hex":"0xba110601","name":"AboveLendingTrigger","area":"postconditions","description":"Debt over liquidation debt would be above the lending band's trigger."},
+    {"code":3121677826,"hex":"0xba110602","name":"BelowTradingMinimum","area":"postconditions","description":"Equity over maintenance margin would be below the trading band's minimum."},
+    {"code":3121677827,"hex":"0xba110603","name":"UnexpectedBalance","area":"postconditions","description":"A venue moved the account's tokens the other way than the operation moves them."},
+    {"code":3121677828,"hex":"0xba110604","name":"NotHealthier","area":"postconditions","description":"The venue a remedy protects is not healthier after it: trading equity over maintenance margin did not rise, or lending debt over liquidation debt did not fall."},
+    {"code":3121678080,"hex":"0xba110700","name":"AutopilotOff","area":"autopilot","description":"The mode in force is not `Protect`: the autopilot does not act."},
+    {"code":3121678081,"hex":"0xba110701","name":"NotTriggered","area":"autopilot","description":"The rule finds nothing to do."},
+    {"code":3121678082,"hex":"0xba110702","name":"OtherRemedy","area":"autopilot","description":"The rule finds another remedy than this instruction's."},
+    {"code":3121678083,"hex":"0xba110703","name":"CalledByProgram","area":"autopilot","description":"The transaction's running top-level instruction is not this one: another program called it."},
+    {"code":3121678084,"hex":"0xba110704","name":"ForeignInstruction","area":"autopilot","description":"The transaction has a top-level instruction a remedy may not run with."},
+    {"code":3121678085,"hex":"0xba110705","name":"UnreadableInstructions","area":"autopilot","description":"The instructions sysvar does not read as the runtime writes it."},
+    {"code":3121678086,"hex":"0xba110706","name":"WithdrawalPending","area":"autopilot","description":"A margin withdrawal is queued or not finished: a new one would replace it."},
+    {"code":3121678087,"hex":"0xba110707","name":"NoPendingWithdrawal","area":"autopilot","description":"The account has no withdrawal of the autopilot's to finish."},
+    {"code":3121678088,"hex":"0xba110708","name":"WithdrawalNotPaid","area":"autopilot","description":"The autopilot's withdrawal is still in the trading venue's queue."},
+    {"code":3121678089,"hex":"0xba110709","name":"PayoutNotFound","area":"autopilot","description":"The token account named does not hold the payout of the autopilot's withdrawal, and the window since the payout was first missed has not passed."}
   ]
 }

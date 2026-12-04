@@ -19,17 +19,17 @@ use phoenix_rise_ix::{HawkeyeInstruction, PhoenixInstruction};
 use pinocchio::ProgramResult;
 use pinocchio::account_info::AccountInfo;
 use pinocchio::cpi::slice_invoke;
-use pinocchio::instruction::{AccountMeta, Instruction, Seed, Signer};
+use pinocchio::instruction::{AccountMeta, Instruction, Signer};
 use pinocchio::program_error::ProgramError;
 use pinocchio::pubkey::Pubkey;
 
-use super::accounts::{
-    Crank, Deposit, Ember, Market, Register, Views, Wallet, Withdraw, token_balance,
-};
+use super::accounts::{Crank, Deposit, Ember, Market, Register, Views, Wallet, Withdraw};
 use super::address::{MAX_POSITIONS, TRADER_PDA_INDEX, TRADER_SUBACCOUNT};
 use super::config::MAX_MARKETS;
 use super::error::PhoenixError;
 use super::margin::{self, AssetMargin, Margin};
+use crate::env::Env;
+use crate::token;
 
 /// Accounts of the largest call: `WithdrawFunds` and `ConsumeWithdrawQueue` name twelve.
 pub const MAX_ACCOUNTS: usize = 12;
@@ -211,7 +211,7 @@ pub fn withdraw<'a>(
     buffers: &mut CpiBuffers<'a, '_>,
 ) -> Result<Withdrawal, ProgramError> {
     let amount = nonzero(amount)?;
-    let before = token_balance(accounts.phoenix_usdc_account)?;
+    let before = token::balance(accounts.phoenix_usdc_account)?;
     let wallet = accounts.trader.wallet();
     signed(wallet, |signers| {
         phoenix::PhoenixWithdraw {
@@ -234,7 +234,7 @@ pub fn withdraw<'a>(
             buffers,
         )
     })?;
-    let after = token_balance(accounts.phoenix_usdc_account)?;
+    let after = token::balance(accounts.phoenix_usdc_account)?;
     match Withdrawal::from_balances(before, after)? {
         Withdrawal::Paid(paid) if paid > amount => Err(PhoenixError::UnexpectedWithdrawal.into()),
         withdrawal => Ok(withdrawal),
@@ -252,7 +252,7 @@ pub fn consume_withdraw_queue<'a>(
     accounts: &Crank<'a>,
     buffers: &mut CpiBuffers<'a, '_>,
 ) -> Result<Withdrawal, ProgramError> {
-    let before = token_balance(accounts.phoenix_usdc_account)?;
+    let before = token::balance(accounts.phoenix_usdc_account)?;
     invoke_encoded(
         accounts.eternal.key(),
         [
@@ -272,7 +272,7 @@ pub fn consume_withdraw_queue<'a>(
         &PhoenixInstruction::ConsumeWithdrawQueue.discriminant(),
         buffers,
     )?;
-    let after = token_balance(accounts.phoenix_usdc_account)?;
+    let after = token::balance(accounts.phoenix_usdc_account)?;
     Ok(Withdrawal::from_balances(before, after)?)
 }
 
@@ -297,6 +297,34 @@ pub fn reduce<'a>(
     buffers: &mut CpiBuffers<'a, '_>,
 ) -> ProgramResult {
     let order = reduce_only(side, nonzero(base_lots)?, nonzero(price_limit)?);
+    market_order(accounts, order, buffers)
+}
+
+/// Sends a market order on the market of `accounts` that may open or add to a position: up
+/// to `base_lots` on `side`, filled at prices no worse than `price_limit` ticks. As with
+/// [`reduce`], Phoenix fills what the book allows within the limit and cancels the rest, and
+/// the call succeeds when nothing fills.
+///
+/// # Errors
+/// [`PhoenixError::ZeroAmount`] for no lots or a price of zero, or Phoenix's error if it
+/// refuses, for instance for an order its initial margin does not cover.
+pub fn place<'a>(
+    accounts: &Market<'a>,
+    side: Side,
+    base_lots: u64,
+    price_limit: u64,
+    buffers: &mut CpiBuffers<'a, '_>,
+) -> ProgramResult {
+    let order = immediate_or_cancel(side, nonzero(base_lots)?, nonzero(price_limit)?);
+    market_order(accounts, order, buffers)
+}
+
+/// Sends `order` on the market of `accounts`, signed by the Ballast account.
+fn market_order<'a>(
+    accounts: &Market<'a>,
+    order: phoenix::PlaceMarketOrderArgs,
+    buffers: &mut CpiBuffers<'a, '_>,
+) -> ProgramResult {
     let wallet = accounts.trader.wallet();
     signed(wallet, |signers| {
         phoenix::PlaceMarketOrder {
@@ -315,10 +343,24 @@ pub fn reduce<'a>(
     })
 }
 
-/// The order [`reduce`] sends: immediate or cancel, reduce-only, with a price limit and no
-/// minimum fill, so that a thin book fills what it can rather than fail the call.
+/// The order [`reduce`] sends: [`immediate_or_cancel`], and reduce-only.
 #[must_use]
 pub fn reduce_only(side: Side, base_lots: u64, price_limit: u64) -> phoenix::PlaceMarketOrderArgs {
+    phoenix::PlaceMarketOrderArgs {
+        order_flags: OrderFlags::ReduceOnly,
+        ..immediate_or_cancel(side, base_lots, price_limit)
+    }
+}
+
+/// The order [`place`] sends: immediate or cancel, with a price limit and no minimum fill,
+/// so that a thin book fills what it can rather than fail the call. A resting order of the
+/// account that it would match is cancelled.
+#[must_use]
+pub fn immediate_or_cancel(
+    side: Side,
+    base_lots: u64,
+    price_limit: u64,
+) -> phoenix::PlaceMarketOrderArgs {
     phoenix::PlaceMarketOrderArgs {
         side,
         price_in_ticks: Some(price_limit),
@@ -330,7 +372,7 @@ pub fn reduce_only(side: Side, base_lots: u64, price_limit: u64) -> phoenix::Pla
         match_limit: None,
         client_order_id: 0,
         last_valid_slot: None,
-        order_flags: OrderFlags::ReduceOnly,
+        order_flags: OrderFlags::None,
         cancel_existing: false,
     }
 }
@@ -366,6 +408,7 @@ pub fn cancel_all<'a>(accounts: &Market<'a>, buffers: &mut CpiBuffers<'a, '_>) -
 pub fn view_margin<'a>(
     accounts: &Views<'a>,
     buffers: &mut CpiBuffers<'a, '_>,
+    env: &impl Env,
 ) -> Result<Margin, ProgramError> {
     hawkeye::ViewMargin {
         hawkeye_program: accounts.hawkeye,
@@ -377,7 +420,7 @@ pub fn view_margin<'a>(
         trader: accounts.trader.account(),
     }
     .invoke_with_buffers(hawkeye::ViewMarginArgs, buffers)?;
-    Ok(margin::read_margin()?)
+    Ok(margin::read_margin(env)?)
 }
 
 /// The trader account's position in `asset_id` (Hawkeye's `ViewMarginForAsset`).
@@ -389,6 +432,7 @@ pub fn view_asset<'a>(
     accounts: &Views<'a>,
     asset_id: u32,
     buffers: &mut CpiBuffers<'a, '_>,
+    env: &impl Env,
 ) -> Result<AssetMargin, ProgramError> {
     invoke_encoded(
         accounts.hawkeye.key(),
@@ -403,7 +447,7 @@ pub fn view_asset<'a>(
         &view_asset_data(asset_id),
         buffers,
     )?;
-    Ok(margin::read_asset(asset_id)?)
+    Ok(margin::read_asset(env, asset_id)?)
 }
 
 /// `ViewMarginForAsset`'s data: the discriminant, the asset id and four bytes of padding.
@@ -423,12 +467,13 @@ pub fn view_asset_data(asset_id: u32) -> [u8; 16] {
 pub fn trading_health<'a>(
     accounts: &Views<'a>,
     buffers: &mut CpiBuffers<'a, '_>,
+    env: &impl Env,
 ) -> Result<TradingHealth, ProgramError> {
-    let margin = view_margin(accounts, buffers)?;
+    let margin = view_margin(accounts, buffers, env)?;
     let mut assets: [Option<AssetMargin>; MAX_MARKETS] = [None; MAX_MARKETS];
     if margin.position_count > 0 {
         for (asset, asset_id) in assets.iter_mut().zip(accounts.assets()) {
-            *asset = Some(view_asset(accounts, asset_id, buffers)?);
+            *asset = Some(view_asset(accounts, asset_id, buffers, env)?);
         }
     }
     margin::trading_health(&margin, assets.iter().flatten())
@@ -436,7 +481,7 @@ pub fn trading_health<'a>(
 
 /// Calls `call` with the Ballast account's signature.
 fn signed<R>(wallet: &Wallet<'_>, call: impl FnOnce(&[Signer<'_, '_>]) -> R) -> R {
-    let seeds = wallet.seeds().map(Seed::from);
+    let seeds = wallet.seeds();
     call(&[Signer::from(&seeds)])
 }
 

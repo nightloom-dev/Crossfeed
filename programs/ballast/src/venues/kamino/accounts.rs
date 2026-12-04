@@ -32,12 +32,12 @@
 //! of them can send the PDA's tokens elsewhere: klend moves them only between the PDA's token
 //! account and the reserve's vaults, which are checked here.
 
-use ballast_math::LendingHealth;
+use ballast_math::{LendingBand, LendingHealth};
 use pinocchio::account_info::AccountInfo;
 use pinocchio::program_error::ProgramError;
 use pinocchio::pubkey::Pubkey;
 
-use super::cpi::PdaSeeds;
+use super::decision::{self, OriginationFee};
 use super::obligation::{Obligation, Positions};
 use super::reserve::Reserve;
 use super::{
@@ -46,7 +46,10 @@ use super::{
     TOKEN_PROGRAM_ID, USDC_RESERVE,
 };
 use crate::checked;
+use crate::clock::Now;
 use crate::error::BallastError;
+use crate::instruction::AccountSpec;
+use crate::state::PdaSeeds;
 
 /// The discriminator klend writes at the start of a lending market:
 /// `sha256("account:LendingMarket")[..8]`.
@@ -101,7 +104,16 @@ pub struct Programs<'a> {
 
 impl<'a> Programs<'a> {
     /// The number of accounts.
-    pub const LEN: usize = 4;
+    pub const LEN: usize = Self::ACCOUNTS.len();
+
+    /// The accounts, in order, as an instruction lists them.
+    pub const ACCOUNTS: [AccountSpec; 4] = [
+        AccountSpec::new("klend", "Kamino Lend").at(KLEND_PROGRAM_ID),
+        AccountSpec::new("token_program", "SPL Token").at(TOKEN_PROGRAM_ID),
+        AccountSpec::new("farms", "Kamino Farms").at(FARMS_PROGRAM_ID),
+        AccountSpec::new("instructions_sysvar", "the instructions sysvar")
+            .at(SYSVAR_INSTRUCTIONS_ID),
+    ];
 
     /// Checks the accounts.
     ///
@@ -233,7 +245,55 @@ pub struct Refresh<'a> {
 
 impl<'a> Refresh<'a> {
     /// The number of accounts.
-    pub const LEN: usize = 12;
+    pub const LEN: usize = Self::ACCOUNTS.len();
+
+    /// The accounts, in order, as an instruction lists them.
+    pub const ACCOUNTS: [AccountSpec; 12] = [
+        AccountSpec::new("lending_market", "the lending market the venue pinned"),
+        AccountSpec::new(
+            "obligation",
+            "the account's obligation, the one the venue pinned",
+        )
+        .writable(),
+        AccountSpec::new(
+            "collateral_reserve",
+            "the collateral reserve the venue pinned",
+        )
+        .writable(),
+        oracle(
+            "collateral_pyth",
+            "the collateral reserve's Pyth price, or the klend program if it has none",
+        ),
+        oracle(
+            "collateral_switchboard_price",
+            "the collateral reserve's Switchboard price, or the klend program if it has none",
+        ),
+        oracle(
+            "collateral_switchboard_twap",
+            "the collateral reserve's Switchboard TWAP, or the klend program if it has none",
+        ),
+        oracle(
+            "collateral_scope_prices",
+            "the collateral reserve's Scope prices, or the klend program if it has none",
+        ),
+        AccountSpec::new("debt_reserve", "the debt reserve the venue pinned").writable(),
+        oracle(
+            "debt_pyth",
+            "the debt reserve's Pyth price, or the klend program if it has none",
+        ),
+        oracle(
+            "debt_switchboard_price",
+            "the debt reserve's Switchboard price, or the klend program if it has none",
+        ),
+        oracle(
+            "debt_switchboard_twap",
+            "the debt reserve's Switchboard TWAP, or the klend program if it has none",
+        ),
+        oracle(
+            "debt_scope_prices",
+            "the debt reserve's Scope prices, or the klend program if it has none",
+        ),
+    ];
 
     /// Checks the accounts against the venue's configuration.
     ///
@@ -245,6 +305,28 @@ impl<'a> Refresh<'a> {
     /// - [`KaminoError::NotKlendAccount`] if klend does not own an account;
     /// - [`BallastError::NotWritable`] if the obligation or a reserve is read-only.
     pub fn new(accounts: &'a [AccountInfo], config: &KaminoConfig) -> Result<Self, ProgramError> {
+        Self::check(accounts, config, false)
+    }
+
+    /// Checks the accounts as [`Self::new`] does, but accepts an obligation klend has closed:
+    /// an autopilot instruction reads it as no position ([`Self::obligation_closed`]). A
+    /// closed obligation is checked only for its address: klend no longer owns it, and
+    /// nothing is sent to it.
+    ///
+    /// # Errors
+    /// As [`Self::new`], except [`KaminoError::ObligationClosed`].
+    pub fn new_or_closed(
+        accounts: &'a [AccountInfo],
+        config: &KaminoConfig,
+    ) -> Result<Self, ProgramError> {
+        Self::check(accounts, config, true)
+    }
+
+    fn check(
+        accounts: &'a [AccountInfo],
+        config: &KaminoConfig,
+        closed_allowed: bool,
+    ) -> Result<Self, ProgramError> {
         let [
             lending_market,
             obligation,
@@ -270,11 +352,14 @@ impl<'a> Refresh<'a> {
             &config.obligation,
             KaminoError::WrongObligation,
         )?;
-        if obligation.data_is_empty() {
-            return Err(KaminoError::ObligationClosed.into());
+        if closed(*obligation) {
+            if !closed_allowed {
+                return Err(KaminoError::ObligationClosed.into());
+            }
+        } else {
+            klend_owned(*obligation)?;
+            writable(*obligation)?;
         }
-        klend_owned(*obligation)?;
-        writable(*obligation)?;
         let collateral = ReserveAccounts::new(
             collateral_reserve,
             [
@@ -317,7 +402,7 @@ impl<'a> Refresh<'a> {
     /// read then.
     #[must_use]
     pub fn obligation_closed(&self) -> bool {
-        self.obligation.data_is_empty()
+        closed(*self.obligation)
     }
 
     /// The obligation's positions, each in the reserve of its side.
@@ -353,6 +438,34 @@ impl<'a> Refresh<'a> {
     pub fn health(&self, slot: u64, required: PriceChecks) -> Result<LendingHealth, ProgramError> {
         let data = self.obligation.try_borrow_data()?;
         Obligation::new(&data)?.health(slot, required)
+    }
+
+    /// The debt reserve's origination fee: what a borrow owes on top of what it receives.
+    ///
+    /// # Errors
+    /// [`KaminoError::WrongKlendAccountType`] if the reserve does not read as one; a borrow
+    /// error if its data is borrowed mutably.
+    pub fn origination_fee(&self) -> Result<OriginationFee, ProgramError> {
+        self.debt.read(|reserve| Ok(reserve.origination_fee()))
+    }
+
+    /// The obligation's health for an autopilot decision, in base units of the debt reserve's
+    /// token, from the obligation and the debt reserve klend refreshed in `now.slot`, with the
+    /// room to borrow under `band` ([`decision::decision_health`]).
+    ///
+    /// # Errors
+    /// An error of [`decision::decision_health`]; [`KaminoError::WrongKlendAccountType`] if the
+    /// obligation or the reserve does not read as one; a borrow error if their data is
+    /// borrowed mutably.
+    pub fn decision_health(
+        &self,
+        now: Now,
+        band: &LendingBand,
+    ) -> Result<LendingHealth, ProgramError> {
+        let data = self.obligation.try_borrow_data()?;
+        let obligation = Obligation::new(&data)?;
+        self.debt
+            .read(|reserve| decision::decision_health(&obligation, reserve, now, band))
     }
 }
 
@@ -421,7 +534,7 @@ impl<'a> FarmAccounts<'a> {
 /// 5. `[writable]` the Ballast account's token account of the liquidity mint: the deposit's
 ///    source, the withdrawal's destination;
 /// 6. `[writable]` the obligation's account in the reserve's collateral farm, or the klend
-///    program if the reserve has no collateral farm;
+///    program, read-only, if the reserve has no collateral farm;
 /// 7. `[writable]` the reserve's collateral farm, or the klend program likewise.
 #[derive(Clone, Copy, Debug)]
 pub struct Collateral<'a> {
@@ -436,7 +549,52 @@ pub struct Collateral<'a> {
 
 impl<'a> Collateral<'a> {
     /// The number of accounts.
-    pub const LEN: usize = 8;
+    pub const LEN: usize = Self::ACCOUNTS.len();
+
+    /// The accounts, in order, as an instruction lists them.
+    pub const ACCOUNTS: [AccountSpec; 8] = [
+        AccountSpec::new(
+            "lending_market_authority",
+            "the lending market's authority, which klend derives from the market",
+        )
+        .checked_by_venue(),
+        AccountSpec::new(
+            "collateral_liquidity_mint",
+            "the collateral reserve's token (JLP), the mint it records",
+        ),
+        AccountSpec::new(
+            "collateral_liquidity_vault",
+            "the collateral reserve's vault of its token",
+        )
+        .writable(),
+        AccountSpec::new(
+            "collateral_reserve_collateral_mint",
+            "the mint of the collateral reserve's receipts, which klend mints for a deposit",
+        )
+        .writable(),
+        AccountSpec::new(
+            "collateral_reserve_collateral_vault",
+            "the collateral reserve's vault of its receipts",
+        )
+        .writable(),
+        AccountSpec::new(
+            "collateral_token_account",
+            "the account's token account of the collateral token",
+        )
+        .writable(),
+        AccountSpec::new(
+            "collateral_obligation_farm",
+            "the obligation's account in the collateral reserve's farm, which klend checks; \
+             the klend program, read-only, if the reserve has no collateral farm",
+        )
+        .writable()
+        .checked_by_venue(),
+        AccountSpec::new(
+            "collateral_reserve_farm",
+            "the collateral reserve's collateral farm; the klend program, read-only, if it has none",
+        )
+        .writable(),
+    ];
 
     /// Checks the accounts against the collateral reserve of `refresh` and the PDA of `owner`.
     ///
@@ -509,8 +667,8 @@ impl<'a> Collateral<'a> {
 /// 3. `[writable]` the reserve's fee vault, which a borrow pays its fee to;
 /// 4. `[writable]` the Ballast account's token account of the liquidity mint: the borrow's
 ///    destination, the repayment's source;
-/// 5. `[writable]` the obligation's account in the reserve's debt farm, or the klend program if
-///    the reserve has no debt farm;
+/// 5. `[writable]` the obligation's account in the reserve's debt farm, or the klend program,
+///    read-only, if the reserve has no debt farm;
 /// 6. `[writable]` the reserve's debt farm, or the klend program likewise.
 ///
 /// A repayment does not pass the fee vault to klend. The group keeps it so that one account
@@ -527,7 +685,47 @@ pub struct Debt<'a> {
 
 impl<'a> Debt<'a> {
     /// The number of accounts.
-    pub const LEN: usize = 7;
+    pub const LEN: usize = Self::ACCOUNTS.len();
+
+    /// The accounts, in order, as an instruction lists them.
+    pub const ACCOUNTS: [AccountSpec; 7] = [
+        AccountSpec::new(
+            "lending_market_authority",
+            "the lending market's authority, which klend derives from the market",
+        )
+        .checked_by_venue(),
+        AccountSpec::new(
+            "debt_liquidity_mint",
+            "the debt reserve's token (USDC), the mint it records",
+        ),
+        AccountSpec::new(
+            "debt_liquidity_vault",
+            "the debt reserve's vault of its token",
+        )
+        .writable(),
+        AccountSpec::new(
+            "debt_fee_vault",
+            "the debt reserve's fee vault, which a borrow pays its fee to",
+        )
+        .writable(),
+        AccountSpec::new(
+            "debt_token_account",
+            "the account's token account of the debt token",
+        )
+        .writable(),
+        AccountSpec::new(
+            "debt_obligation_farm",
+            "the obligation's account in the debt reserve's farm, which klend checks; the \
+             klend program, read-only, if the reserve has no debt farm",
+        )
+        .writable()
+        .checked_by_venue(),
+        AccountSpec::new(
+            "debt_reserve_farm",
+            "the debt reserve's debt farm; the klend program, read-only, if it has none",
+        )
+        .writable(),
+    ];
 
     /// Checks the accounts against the debt reserve of `refresh` and the PDA of `owner`.
     ///
@@ -592,11 +790,11 @@ impl<'a> Debt<'a> {
 /// 0. the lending market;
 /// 1. the lending market's authority;
 /// 2. `[writable]` the collateral reserve;
-/// 3. `[writable]` its collateral farm, or the klend program if it has none;
+/// 3. `[writable]` its collateral farm, or the klend program, read-only, if it has none;
 /// 4. `[writable]` the obligation's account in that farm, which Kamino Farms creates; the
-///    klend program if the reserve has no collateral farm;
+///    klend program, read-only, if the reserve has no collateral farm;
 /// 5. `[writable]` the debt reserve;
-/// 6. `[writable]` its debt farm, or the klend program if it has none;
+/// 6. `[writable]` its debt farm, or the klend program, read-only, if it has none;
 /// 7. `[writable]` the obligation's account in that farm, or the klend program likewise;
 /// 8. `[writable]` the obligation, which klend creates;
 /// 9. `[writable]` the PDA's user metadata, which klend creates;
@@ -618,7 +816,61 @@ pub struct Open<'a> {
 
 impl<'a> Open<'a> {
     /// The number of accounts.
-    pub const LEN: usize = 12;
+    pub const LEN: usize = Self::ACCOUNTS.len();
+
+    /// The accounts, in order, as an instruction lists them.
+    pub const ACCOUNTS: [AccountSpec; 12] = [
+        AccountSpec::new("lending_market", "Kamino's JLP market").at(JLP_MARKET),
+        AccountSpec::new(
+            "lending_market_authority",
+            "the lending market's authority, which klend derives from the market",
+        )
+        .checked_by_venue(),
+        AccountSpec::new("collateral_reserve", "the JLP market's JLP reserve")
+            .writable()
+            .at(JLP_RESERVE),
+        AccountSpec::new(
+            "collateral_reserve_farm",
+            "the collateral reserve's collateral farm; the klend program, read-only, if it has none",
+        )
+        .writable(),
+        AccountSpec::new(
+            "collateral_obligation_farm",
+            "the obligation's account in that farm, which Kamino Farms creates at the address \
+             it derives; the klend program, read-only, if the reserve has no collateral farm",
+        )
+        .writable()
+        .checked_by_venue(),
+        AccountSpec::new("debt_reserve", "the JLP market's USDC reserve")
+            .writable()
+            .at(USDC_RESERVE),
+        AccountSpec::new(
+            "debt_reserve_farm",
+            "the debt reserve's debt farm; the klend program, read-only, if it has none",
+        )
+        .writable(),
+        AccountSpec::new(
+            "debt_obligation_farm",
+            "the obligation's account in that farm, which Kamino Farms creates at the address \
+             it derives; the klend program, read-only, if the reserve has no debt farm",
+        )
+        .writable()
+        .checked_by_venue(),
+        AccountSpec::new(
+            "obligation",
+            "the account's obligation, which klend creates at the address it derives",
+        )
+        .writable()
+        .checked_by_venue(),
+        AccountSpec::new(
+            "user_metadata",
+            "the account's user metadata, which klend creates at the address it derives",
+        )
+        .writable()
+        .checked_by_venue(),
+        AccountSpec::new("rent_sysvar", "the rent sysvar").at(SYSVAR_RENT_ID),
+        AccountSpec::new("system_program", "the System Program").at(SYSTEM_PROGRAM_ID),
+    ];
 
     /// Checks the accounts.
     ///
@@ -708,6 +960,47 @@ impl<'a> Open<'a> {
             *self.debt_reserve.key(),
         )
     }
+
+    /// Checks that these accounts open again the venue `pinned` describes: they are its
+    /// market, reserves and obligation, and klend has closed the obligation (a withdrawal of
+    /// everything), so there is one to create again.
+    ///
+    /// # Errors
+    /// - [`KaminoError::WrongLendingMarket`], [`KaminoError::WrongReserve`] or
+    ///   [`KaminoError::WrongObligation`] if an account is not the one `pinned` holds;
+    /// - [`BallastError::VenueAlreadyOpen`] if the obligation exists.
+    pub fn reopening(&self, pinned: &KaminoConfig) -> Result<(), ProgramError> {
+        expect_key(
+            *self.lending_market,
+            &pinned.lending_market,
+            KaminoError::WrongLendingMarket,
+        )?;
+        expect_key(
+            *self.collateral_reserve,
+            &pinned.collateral_reserve,
+            KaminoError::WrongReserve,
+        )?;
+        expect_key(
+            *self.debt_reserve,
+            &pinned.debt_reserve,
+            KaminoError::WrongReserve,
+        )?;
+        expect_key(
+            *self.obligation,
+            &pinned.obligation,
+            KaminoError::WrongObligation,
+        )?;
+        if !self.obligation.data_is_empty() {
+            return Err(BallastError::VenueAlreadyOpen.into());
+        }
+        Ok(())
+    }
+}
+
+/// An oracle of a reserve's refresh: klend compares it with the reserve's configuration, and
+/// takes the klend program where the reserve reads none.
+const fn oracle(name: &'static str, description: &'static str) -> AccountSpec {
+    AccountSpec::new(name, description).checked_by_venue()
 }
 
 /// Checks a reserve the venue is opened with, expected at `address`, and its farm accounts for
@@ -745,6 +1038,13 @@ fn expect_key(info: AccountInfo, key: &Pubkey, error: KaminoError) -> Result<(),
 }
 
 /// Checks that klend owns `info`.
+/// Whether an account was closed: its data emptied, or, for a close that only takes the
+/// lamports, none left. Within the transaction that closed it, the runtime has not yet removed
+/// such an account, so either is what an instruction after the close sees.
+fn closed(info: AccountInfo) -> bool {
+    info.data_is_empty() || info.lamports() == 0
+}
+
 fn klend_owned(info: AccountInfo) -> Result<(), KaminoError> {
     if info.is_owned_by(&KLEND_PROGRAM_ID) {
         Ok(())
@@ -906,6 +1206,71 @@ mod tests {
     }
 
     #[test]
+    fn each_group_lists_its_accounts_as_the_fixture_gives_them() {
+        let groups: [(&[AccountSpec], Vec<Account>); 5] = [
+            (&Programs::ACCOUNTS, fixture::program_accounts()),
+            (&Refresh::ACCOUNTS, fixture::refresh_accounts()),
+            (&Collateral::ACCOUNTS, fixture::collateral_accounts()),
+            (&Debt::ACCOUNTS, fixture::debt_accounts()),
+            (&Open::ACCOUNTS, fixture::open_accounts()),
+        ];
+        for (specs, accounts) in groups {
+            assert_eq!(specs.len(), accounts.len());
+            for (spec, account) in specs.iter().zip(accounts) {
+                assert_eq!(spec.writable, account.writable, "{}", spec.name);
+                assert!(!spec.signer && !account.signer, "{}", spec.name);
+                if let Some(address) = spec.address {
+                    assert_eq!(address, account.key, "{}", spec.name);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn klend_checks_what_the_adapter_leaves_to_it() {
+        // The accounts klend derives or compares with a reserve's configuration, and only those.
+        let checked_by_klend = |specs: &[AccountSpec]| {
+            specs
+                .iter()
+                .filter(|spec| spec.checked_by_venue)
+                .map(|spec| spec.name)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(checked_by_klend(&Programs::ACCOUNTS), [] as [&str; 0]);
+        assert_eq!(
+            checked_by_klend(&Refresh::ACCOUNTS),
+            [
+                "collateral_pyth",
+                "collateral_switchboard_price",
+                "collateral_switchboard_twap",
+                "collateral_scope_prices",
+                "debt_pyth",
+                "debt_switchboard_price",
+                "debt_switchboard_twap",
+                "debt_scope_prices",
+            ]
+        );
+        assert_eq!(
+            checked_by_klend(&Collateral::ACCOUNTS),
+            ["lending_market_authority", "collateral_obligation_farm"]
+        );
+        assert_eq!(
+            checked_by_klend(&Debt::ACCOUNTS),
+            ["lending_market_authority", "debt_obligation_farm"]
+        );
+        assert_eq!(
+            checked_by_klend(&Open::ACCOUNTS),
+            [
+                "lending_market_authority",
+                "collateral_obligation_farm",
+                "debt_obligation_farm",
+                "obligation",
+                "user_metadata",
+            ]
+        );
+    }
+
+    #[test]
     fn programs_are_checked_by_address() {
         let accounts = operation(|_| {});
         let programs = programs_of(accounts.infos()).unwrap();
@@ -975,6 +1340,34 @@ mod tests {
             &USDC.scope_prices
         );
         assert!(!refresh.obligation_closed());
+    }
+
+    #[test]
+    fn an_obligation_klend_closed_in_this_transaction_reads_as_closed() {
+        // A withdrawal of the last position closes the obligation: its rent goes to the PDA,
+        // and its data is emptied, unless the close only took the lamports.
+        let accounts = operation(|_| {});
+        let infos = accounts.infos();
+        let refresh = refresh_of(infos).unwrap();
+        let obligation = &infos[at::REFRESH + 1];
+        *obligation.try_borrow_mut_lamports().unwrap() = 0;
+        assert!(refresh.obligation_closed());
+
+        let accounts = operation(|_| {});
+        let infos = accounts.infos();
+        let refresh = refresh_of(infos).unwrap();
+        infos[at::REFRESH + 1].resize(0).unwrap();
+        assert!(refresh.obligation_closed());
+    }
+
+    #[test]
+    fn an_obligation_without_lamports_is_closed_before_the_operation_too() {
+        let accounts = operation(|accounts| accounts[at::REFRESH + 1].lamports = 0);
+        let infos = accounts.infos();
+        assert_eq!(
+            refresh_of(infos).map(|_| ()),
+            Err(KaminoError::ObligationClosed.into())
+        );
     }
 
     #[test]
@@ -1354,6 +1747,64 @@ mod tests {
         for (case, change, expected) in cases {
             let accounts = opening(change);
             assert_eq!(error(Open::new(accounts.infos())), expected, "{case}");
+        }
+    }
+
+    #[test]
+    fn reopening_takes_the_pinned_accounts_with_the_obligation_closed() {
+        let accounts = opening(|_| {});
+        let open = Open::new(accounts.infos()).unwrap();
+        assert_eq!(open.reopening(&fixture::config()), Ok(()));
+        // The obligation klend still holds: nothing to open again.
+        let accounts = opening(|accounts| accounts[8] = fixture::obligation(true, false));
+        let open = Open::new(accounts.infos()).unwrap();
+        assert_eq!(
+            open.reopening(&fixture::config()),
+            Err(code(BallastError::VenueAlreadyOpen))
+        );
+    }
+
+    #[test]
+    fn reopening_other_accounts_than_the_pinned_ones_is_refused() {
+        let accounts = opening(|_| {});
+        let open = Open::new(accounts.infos()).unwrap();
+        let pinned = fixture::config();
+        let cases = [
+            (
+                "another market pinned",
+                KaminoConfig {
+                    lending_market: [0x99; 32],
+                    ..pinned
+                },
+                KaminoError::WrongLendingMarket,
+            ),
+            (
+                "another collateral reserve pinned",
+                KaminoConfig {
+                    collateral_reserve: USDC_RESERVE,
+                    ..pinned
+                },
+                KaminoError::WrongReserve,
+            ),
+            (
+                "another debt reserve pinned",
+                KaminoConfig {
+                    debt_reserve: JLP_RESERVE,
+                    ..pinned
+                },
+                KaminoError::WrongReserve,
+            ),
+            (
+                "another obligation pinned",
+                KaminoConfig {
+                    obligation: [0x99; 32],
+                    ..pinned
+                },
+                KaminoError::WrongObligation,
+            ),
+        ];
+        for (case, pinned, expected) in cases {
+            assert_eq!(open.reopening(&pinned), Err(code(expected)), "{case}");
         }
     }
 }

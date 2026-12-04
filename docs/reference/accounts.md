@@ -71,7 +71,13 @@ Owned by this program, `Ba11ast1111111111111111111111111111111111111`, and 1024 
 | 399 | 6 | `trading.reserved` | bytes | Zero. Room for flags. |
 | 405 | 256 | `trading.config` | bytes | The venue's configuration, laid out by its adapter. |
 | 661 | 8 | `event_count` | u64 | Events emitted about the account so far: the `seq` of the last one (ADR 0005). |
-| 669 | 355 | `reserved` | bytes | Zero. Room for later fields: a field taken from here must read all-zero as its default, since accounts created before it hold zeros there. |
+| 669 | 32 | `withdrawal` | `PendingWithdrawal` | The margin withdrawal the autopilot asked for and has not finished (ADR 0009). |
+| 669 | 8 | `withdrawal.amount` | u64 | The amount asked for, in the base units of the trading venue's collateral (USDC's). |
+| 677 | 8 | `withdrawal.slot` | u64 | The slot the remedy asked in. |
+| 685 | 8 | `withdrawal.unpaid_since` | u64 | The slot `finish_withdrawal` first missed the payout in; zero while it has not. |
+| 693 | 1 | `withdrawal.remedy` | u8 | The tag of the remedy that asked: `repay_lending` or `return_excess`. |
+| 694 | 7 | `withdrawal.reserved` | bytes | Zero. Room for later fields. |
+| 701 | 323 | `reserved` | bytes | Zero. Room for later fields: a field taken from here must read all-zero as its default, since accounts created before it hold zeros there. |
 
 
 ### `VenueKind`

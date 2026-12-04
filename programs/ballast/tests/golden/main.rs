@@ -3,8 +3,9 @@
 //! - `programs/ballast/vectors/*.json`, for the SDK and the indexer: each instruction, account,
 //!   event and error in bytes, and what it decodes to. Their encoders and decoders must match
 //!   every vector exactly (ADR 0004, ADR 0005).
-//! - `docs/reference/*.md`, for people: the instructions, accounts, events and errors, made of
-//!   the program's own doc comments and layouts ([`source`]).
+//! - `docs/reference/*.md`, for people: the instructions, accounts, events and errors, and the
+//!   venues' data the program reads in place, made of the program's own doc comments and
+//!   layouts ([`source`]).
 //!
 //! Each file has a test that fails while the committed file is stale. After an intended
 //! change, `make vectors` rewrites every file, and the diff is reviewed like code.
@@ -32,6 +33,7 @@ mod instructions;
 mod json;
 mod markdown;
 mod source;
+mod venues;
 
 use std::fs;
 use std::path::Path;
@@ -67,14 +69,18 @@ fn golden(path: &str, text: &str) {
 
 /// Where the references describe `name`, as a link from the reference `here`: the
 /// instructions, the events and their enumeration, the account and its venues, the errors,
-/// and the constants the docs name.
+/// the views of Phoenix's margin, and the constants the docs name.
 fn place(name: &str, here: &str) -> Option<String> {
     let head = name.split("::").next().unwrap_or(name);
     let (file, anchor) = if Tag::ALL.iter().any(|tag| tag.name() == name) {
         ("instructions.md", name.to_owned())
     } else {
         match head {
-            "SettingsChanged" | "SettingsChange" => ("events.md", head.to_lowercase()),
+            "SettingsChanged" | "SettingsChange" | "VenueOpened" | "FundsMoved"
+            | "FundsOperation" | "HealthKind" | "OrderSent" | "OrderAction" | "OrderSide"
+            | "Protected" | "WithdrawalFinished" | "WithdrawalUnpaid" => {
+                ("events.md", head.to_lowercase())
+            }
             "TAG" | "AUTHORITY" | "AUTHORITY_SEED" | "AUTHORITY_BUMP" => {
                 ("events.md", "constants".to_owned())
             }
@@ -82,10 +88,14 @@ fn place(name: &str, here: &str) -> Option<String> {
                 ("accounts.md", head.to_lowercase())
             }
             "PhoenixMarket" => ("accounts.md", "phoenixconfig".to_owned()),
+            "Margin" => ("venues.md", "viewmargin".to_owned()),
+            "AssetMargin" => ("venues.md", "viewmarginforasset".to_owned()),
             "SEED" | "DISCRIMINATOR" | "VERSION" => ("accounts.md", "constants".to_owned()),
             "BallastError" => ("errors.md", String::new()),
             "KaminoError" | "PhoenixError" => ("errors.md", errors::section(head)?),
-            "SETTINGS_DELAY_SECONDS" => ("instructions.md", "constants".to_owned()),
+            "SETTINGS_DELAY_SECONDS" | "PAYOUT_WINDOW_SLOTS" => {
+                ("instructions.md", "constants".to_owned())
+            }
             _ => return None,
         }
     };
@@ -141,4 +151,9 @@ fn event_reference_is_current() {
 #[test]
 fn error_reference_is_current() {
     golden("docs/reference/errors.md", &errors::reference());
+}
+
+#[test]
+fn venue_reference_is_current() {
+    golden("docs/reference/venues.md", &venues::reference());
 }
