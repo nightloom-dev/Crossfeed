@@ -35,3 +35,11 @@ solana-signer = "3.0.1"
 solana-transaction = "4.3.0"
 solana-transaction-error = "3.4.0"
 thiserror = "2.0.21"
+
+[dev-dependencies]
+# The program's host-side readers and encoders, checked against the venues' mainnet binaries.
+ballast-program = { path = "../programs/ballast", features = ["no-entrypoint"] }
+# The program's adapters run on the host (`programs/ballast/tests/phoenix/host.rs`): their
+# CPI buffers hold the instructions the tests send to the venues' programs.
+phoenix-rise-ix = { version = "0.15.0", features = ["cpi", "solana"] }
+pinocchio = "=0.9.3"
