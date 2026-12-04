@@ -4,7 +4,8 @@ yanked = "deny"
 ignore = [
     # curve25519-dalek 4.1.3 computes wrongly on its AVX-512 backend, which 4.x builds
     # only with a nightly compiler. The toolchain is pinned to stable (rust-toolchain.toml),
-    # the Solana crates require ^4, and only the test harness (ballast-fork) uses it.
+    # the Solana crates require ^4, and only test code uses it: the fork harness (ballast-fork)
+    # and the program's host tests (program addresses).
     { id = "RUSTSEC-2026-0620", reason = "AVX-512 backend needs nightly; we build on stable" },
 ]
 

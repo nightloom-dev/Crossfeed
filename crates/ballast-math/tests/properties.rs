@@ -60,8 +60,8 @@ proptest! {
         let action = decide(&p, &s).unwrap();
         let after = simulate(&p, action, &s).unwrap();
         let (l, t) = (&p.lending, &p.trading);
-        let trading_danger = t.is_below(s.trading.min).unwrap();
-        let lending_danger = l.is_above(s.lending.trigger).unwrap();
+        let trading_danger = t.is_below(s.trading.min);
+        let lending_danger = l.is_above(s.lending.trigger);
 
         match action {
             Action::None => {
@@ -69,35 +69,35 @@ proptest! {
             }
             Action::TopUpTrading { amount } => {
                 prop_assert!(trading_danger && amount.is_positive());
-                prop_assert!(!after.trading.is_below(s.trading.min).unwrap());
-                prop_assert!(!after.lending.is_above(s.lending.trigger).unwrap());
+                prop_assert!(!after.trading.is_below(s.trading.min));
+                prop_assert!(!after.lending.is_above(s.lending.trigger));
                 prop_assert!(after.lending.debt() <= l.allowed_debt().max(l.debt()));
                 let cap = frac(l.collateral().micros(), s.lending.borrow_cap_ltv.get());
                 prop_assert!(after.lending.debt().micros() <= cap.max(l.debt().micros()));
                 // Aims at the target whenever the lending venue can lend that much.
                 let capacity =
-                    l.borrow_capacity(s.lending.borrow_cap_ltv, s.lending.trigger).unwrap();
+                    l.borrow_capacity(s.lending.borrow_cap_ltv, s.lending.trigger);
                 if capacity >= t.shortfall_to(s.trading.target).unwrap() {
-                    prop_assert!(!after.trading.is_below(s.trading.target).unwrap());
+                    prop_assert!(!after.trading.is_below(s.trading.target));
                 }
             }
             Action::RepayLending { amount } => {
                 prop_assert!(!trading_danger && lending_danger && amount.is_positive());
                 prop_assert!(amount <= t.withdrawable());
-                prop_assert!(!after.lending.is_above(s.lending.trigger).unwrap());
-                prop_assert!(!after.trading.is_below(s.trading.target).unwrap());
+                prop_assert!(!after.lending.is_above(s.lending.trigger));
+                prop_assert!(!after.trading.is_below(s.trading.target));
                 // Aims at the target whenever enough margin is free.
-                let free = t.free_above(s.trading.target).unwrap();
-                if free >= l.excess_debt_over(s.lending.target).unwrap() {
-                    prop_assert!(!after.lending.is_above(s.lending.target).unwrap());
+                let free = t.free_above(s.trading.target);
+                if free >= l.excess_debt_over(s.lending.target) {
+                    prop_assert!(!after.lending.is_above(s.lending.target));
                 }
             }
             Action::ReturnExcess { amount } => {
                 prop_assert!(!trading_danger && !lending_danger);
-                prop_assert!(t.is_above(s.trading.max).unwrap());
+                prop_assert!(t.is_above(s.trading.max));
                 prop_assert!(amount.is_positive() && amount >= s.return_threshold);
                 prop_assert!(amount <= t.withdrawable() && amount <= l.debt());
-                prop_assert!(!after.trading.is_below(s.trading.target).unwrap());
+                prop_assert!(!after.trading.is_below(s.trading.target));
             }
             Action::ReduceTrading { fraction } => {
                 prop_assert!(fraction > Bps::ZERO && fraction <= Bps::ONE);
@@ -111,8 +111,8 @@ proptest! {
                     // prefers it, and enough that the repayment clears the trigger.
                     prop_assert!(lending_danger);
                     prop_assert_eq!(s.deleverage_order, DeleverageOrder::TradingFirst);
-                    let freed = after.trading.free_above(s.trading.target).unwrap().micros();
-                    let needed = l.excess_debt_over(s.lending.trigger).unwrap().micros();
+                    let freed = after.trading.free_above(s.trading.target).micros();
+                    let needed = l.excess_debt_over(s.lending.trigger).micros();
                     prop_assert!(
                         i128::from(freed) + SLACK >= i128::from(needed),
                         "freed {freed}, needed {needed}"
@@ -163,9 +163,9 @@ proptest! {
     #[test]
     fn healthy_needs_nothing(p in portfolio(), s in settings()) {
         let (l, t) = (&p.lending, &p.trading);
-        let healthy = !t.is_below(s.trading.min).unwrap()
-            && !t.is_above(s.trading.max).unwrap()
-            && !l.is_above(s.lending.trigger).unwrap();
+        let healthy = !t.is_below(s.trading.min)
+            && !t.is_above(s.trading.max)
+            && !l.is_above(s.lending.trigger);
         if healthy {
             prop_assert_eq!(decide(&p, &s).unwrap(), Action::None);
         }
@@ -202,7 +202,7 @@ proptest! {
         p in portfolio(), s in settings(), loss in 0i64..=MAX / 100, fall in 0u32..=5_000
     ) {
         let base = decide(&p, &s).unwrap();
-        let trading_danger = |q: &Portfolio| q.trading.is_below(s.trading.min).unwrap();
+        let trading_danger = |q: &Portfolio| q.trading.is_below(s.trading.min);
 
         let poorer = Portfolio { trading: after_loss(&p.trading, loss), ..p };
         match (base, decide(&poorer, &s).unwrap()) {

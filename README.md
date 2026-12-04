@@ -2,7 +2,7 @@
 
 One Solana account across Kamino and Phoenix that keeps each venue solvent while the portfolio as a whole is healthy. No shared pool, no admin key over funds, withdrawals only to the owner.
 
-Status: early development. The risk math and the decision rule (phase 1) are in place, with a backtest on price history that chose their default settings. The mainnet fork for tests is in place (phase 0.2). The UX groundwork (phase 7) is in place: users, principles, screens, copy, risk visualization, design tokens, accessibility requirements, and a clickable prototype checked for accessibility in a browser. Its usability test is next. The on-chain program waits on the Solana (SBF) toolchain.
+Status: early development. The risk math and the decision rule (phase 1) are in place, with a backtest on price history that chose their default settings. The mainnet fork for tests is in place (phase 0.2). The on-chain program has begun (phase 2): accounts, settings with a time lock and events, tested on the host. Building it for Solana (SBF), and every instruction that calls a venue, wait on the SBF toolchain. The UX groundwork (phase 7) is in place: users, principles, screens, copy, risk visualization, design tokens, accessibility requirements, and a clickable prototype checked for accessibility in a browser. Usability tests and the global update of the interface come after the implementation.
 
 ## Documents
 
@@ -15,6 +15,8 @@ Status: early development. The risk math and the decision rule (phase 1) are in 
 | [`docs/ux/`](docs/ux) | Users and their tasks, UX principles, screens, flows, voice and tone, the glossary, risk visualization, the design system, accessibility | Russian |
 | [`docs/adr/`](docs/adr) | Architecture decision records | English |
 | [`docs/research/`](docs/research) | Verified facts about external protocols; the backtest of the decision rule | English |
+| [`docs/security/threat-model.md`](docs/security/threat-model.md) | Threat model: assets, trust boundaries, threats with their mitigations and tests, open decisions, the attack-test matrix | English |
+| [`docs/reference/`](docs/reference) | The program's interface, generated from its source: [instructions](docs/reference/instructions.md), [accounts](docs/reference/accounts.md), [events](docs/reference/events.md), [errors](docs/reference/errors.md) | English |
 
 ## Quick start
 
@@ -30,6 +32,10 @@ make check
 
 `make check` formats, lints, typechecks and tests everything. CI runs the same targets. Other targets: `make help`.
 
+## Program
+
+The on-chain program (`programs/ballast/`) is written with Pinocchio (ADR 0004). Until it builds for Solana here, its tests run on the host: a harness hands each instruction the loader's input, and the runtime is modeled behind a trait, `Env`: time, rent, addresses, the System program and events. Instructions that call Kamino or Phoenix are tested on the fork once the program builds for SBF. `make rust-check` runs the tests. The program's interface is written down from its source: vectors of every instruction, account, event and error for the SDK (`programs/ballast/vectors/`, ADR 0004 and 0005) and references for people (`docs/reference/`). `make vectors` rewrites them after an intended change, and the tests fail while one is stale.
+
 ## Prototype
 
 A clickable prototype of the app for usability tests (`apps/prototype/`). Its numbers come from the real decision rule on a model of the strategy, and no transaction is sent anywhere. A bar at the top lets the facilitator pick a scenario, the language and the theme, and make things go wrong: data out of date, a venue with problems, a wallet that refuses to sign.
@@ -44,7 +50,7 @@ make ux-check
 
 `make ux-check` builds the prototype and checks it in Chromium on every screen of every scenario: axe against WCAG 2.2 A and AA, layout at 320, 768 and 1280 px, the keyboard and focus, target sizes, reduced motion and contrast themes (`docs/ux/accessibility.md`, «Как проверяем»). CI runs it on every pull request. The first run downloads Chromium for Playwright. On Linux without the libraries Chromium needs, `pnpm --filter @ballast/prototype exec playwright install --with-deps chromium` installs them too.
 
-For a usability session the prototype is one HTML file that opens from disk or any static host, offline (`docs/ux/usability-test.md`). `make ux-check` opens it from disk with the network off and goes through a session in it.
+For a usability session (phase 7) the prototype is one HTML file that opens from disk or any static host, offline. `make ux-check` opens it from disk with the network off and goes through a session in it.
 
 ```bash
 make prototype-html
@@ -85,10 +91,13 @@ packages/copy/             @ballast/copy: every word the user reads, in Russian 
 packages/tokens/           @ballast/tokens: colors for both themes, type, spacing and motion, as TypeScript and CSS variables, with contrast checks
 packages/sdk/              TypeScript SDK shared by every client
 apps/prototype/            the clickable prototype for usability tests, and its checks in a browser
+programs/ballast/          the on-chain program (Pinocchio, ADR 0004), tested on the host
 fork/                      the mainnet fork for tests: snapshot script and LiteSVM harness (ADR 0003)
 docs/adr/                  architecture decision records
 docs/ux/                   users, UX principles, screens, flows, voice and tone, the glossary, design system, accessibility
 docs/research/             research notes on Kamino, Phoenix, Jupiter, and the backtest
+docs/security/             the threat model
+docs/reference/            the program's instructions, accounts, events and errors, generated from its source
 ```
 
-The on-chain program, keeper and web app are added in later phases (see `ballast-plan.md`).
+The keeper and web app are added in later phases (see `ballast-plan.md`).

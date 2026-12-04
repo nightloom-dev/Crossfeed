@@ -1,5 +1,5 @@
 /**
- * The prototype as one HTML file, for usability sessions (docs/ux/usability-test.md): the
+ * The prototype as one HTML file, for usability sessions (`ballast-plan.md`, phase 7): the
  * built page with its stylesheet and script written into it. It opens from a file or from
  * any static host, offline, with nothing to install.
  *

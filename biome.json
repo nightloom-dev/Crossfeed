@@ -12,6 +12,7 @@
       "!**/*.md",
       "!packages/math/src/generated",
       "!crates/ballast-math/vectors",
+      "!programs/ballast/vectors",
       "!**/*.generated.ts",
       "!packages/tokens/tokens.css"
     ]
