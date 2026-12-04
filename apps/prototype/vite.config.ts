@@ -17,5 +17,8 @@ export default defineConfig({
     // Most of the bundle is the generated scenario data (about 0.9 MB of source, 0.2 MB
     // gzipped), loaded once per test session: one chunk is simpler than splitting it.
     chunkSizeWarningLimit: 1_200,
+    // The typefaces go into the stylesheet itself: the prototype as one file opens from
+    // disk and asks for nothing besides it. The largest of them is about 40 kB.
+    assetsInlineLimit: 64 * 1024,
   },
 });

@@ -7,13 +7,16 @@ import {
   compile,
   confirmTransaction,
   type ProgramError,
+  priorityPrice,
   sendTransaction,
   simulate,
+  transactionFee,
   unitLimit,
 } from "@ballast/sdk";
 import type { I18n, TxPhase } from "@ballast/ui";
 import type { Address, Instruction, Signature } from "@solana/kit";
 import { useCallback, useState } from "react";
+import { forgetAccounts } from "./account.js";
 import { rpc } from "./rpc.js";
 import { signTransaction } from "./wallet.js";
 
@@ -35,11 +38,14 @@ export interface TxState {
   readonly problem?: Problem;
   /** A failed transaction that reached the chain and paid its fee. */
   readonly landed?: boolean;
+  /** What the transaction the wallet is asked to sign costs, in lamports. */
+  readonly fee?: bigint;
 }
 
 const IDLE: TxState = { phase: "idle", busy: false };
 
 type RunRpc = Parameters<typeof simulate>[0] &
+  Parameters<typeof priorityPrice>[0] &
   Parameters<typeof sendTransaction>[0] &
   Parameters<typeof confirmTransaction>[0] &
   Pick<typeof rpc, "getLatestBlockhash">;
@@ -56,13 +62,18 @@ export async function run(
 ): Promise<TxState> {
   const { value: lifetime } = await on.rpc.getLatestBlockhash({ commitment: "confirmed" }).send();
   const plan = { payer, instructions, lifetime };
-  const simulated = await simulate(on.rpc, plan);
+  const [simulated, price] = await Promise.all([
+    simulate(on.rpc, plan),
+    // An RPC that does not tell recent fees: the transaction goes without a priority fee.
+    priorityPrice(on.rpc, instructions).catch(() => 0n),
+  ]);
   if (!simulated.ok) {
     return { ...failed(simulated.programError, simulated.error), landed: false };
   }
-  // ponytail: no priority fee; estimate one from recent fees when transactions stop landing.
-  const unsigned = compile({ ...plan, units: unitLimit(simulated.units) });
-  seen({ phase: "awaitingSignature", busy: true });
+  // ponytail: the SDK's ceiling on the price; a higher one when transactions expire under load.
+  const units = unitLimit(simulated.units);
+  const unsigned = compile({ ...plan, units, ...(price > 0n ? { price } : {}) });
+  seen({ phase: "awaitingSignature", busy: true, fee: transactionFee(units, price) });
   let signed: Uint8Array;
   try {
     signed = await on.sign(unsigned);
@@ -112,6 +123,10 @@ export function useTransaction(): {
     const end = await run({ rpc, sign: signTransaction }, payer, instructions, setState).catch(
       (): TxState => ({ phase: "failed", busy: false, problem: { kind: "rpc" }, landed: false }),
     );
+    if (end.phase === "confirmed") {
+      // What the page read of the account is now out of date.
+      forgetAccounts();
+    }
     setState(end);
     return end.phase === "confirmed";
   }, []);

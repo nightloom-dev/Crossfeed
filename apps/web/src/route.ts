@@ -4,13 +4,13 @@
  * the creation of an account, `/crash-test` the crash test, `/account/{id}` an account's
  * overview, `/account/{id}/history` its history, `/account/{id}/deposit` and
  * `/account/{id}/withdraw` adding funds to it and withdrawing them, `/account/{id}/loan` its
- * Kamino loan, and
- * `/account/{id}/autopilot` its autopilot. Anything else is the home page.
+ * Kamino loan, `/account/{id}/autopilot` its autopilot, and `/account/{id}/close` closing
+ * everything. Anything else is the home page.
  */
 import { useCallback, useEffect, useState } from "react";
 
 /** An account's screens besides its overview. */
-export type AccountPage = "history" | "deposit" | "withdraw" | "loan" | "autopilot";
+export type AccountPage = "history" | "deposit" | "withdraw" | "loan" | "autopilot" | "close";
 
 export type Route =
   | { readonly screen: "home" }
@@ -26,7 +26,9 @@ export function parseRoute(path: string): Route {
     return { screen: plain[1] as "connect" | "new" | "crash-test" };
   }
   const match =
-    /^\/(check|account)\/([^/]+)(?:\/(history|deposit|withdraw|loan|autopilot))?\/?$/u.exec(path);
+    /^\/(check|account)\/([^/]+)(?:\/(history|deposit|withdraw|loan|autopilot|close))?\/?$/u.exec(
+      path,
+    );
   if (match?.[2] === undefined || (match[1] === "check" && match[3] !== undefined)) {
     return { screen: "home" };
   }

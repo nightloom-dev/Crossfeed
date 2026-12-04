@@ -8,6 +8,7 @@ import { NETWORK_FEE } from "@ballast/sdk/risk";
 import { Button, Card, Choice, Preview, stateChange, useI18n } from "@ballast/ui";
 import type { Address } from "@solana/kit";
 import { useState } from "react";
+import { useStaleReason } from "../account.js";
 import {
   DECIMALS,
   type Funds,
@@ -20,7 +21,7 @@ import {
   withdrawn,
 } from "../funds.js";
 import { type Problem, useTransaction } from "../tx.js";
-import { AmountField, Owned, Sending } from "./fundsParts.js";
+import { AmountField, FundsTabs, Owned, Sending } from "./fundsParts.js";
 import type { Go } from "./parts.js";
 
 const SOURCES = ["free", "kamino", "phoenix"] as const satisfies readonly Source[];
@@ -36,7 +37,12 @@ export function wouldQueue(problem: Problem | undefined): boolean {
 export function Withdraw({ account, go }: { readonly account: Address; readonly go: Go }) {
   const i18n = useI18n();
   return (
-    <Owned account={account} go={go} title={i18n.t("funds.withdraw.title")}>
+    <Owned
+      account={account}
+      go={go}
+      title={i18n.t("funds.withdraw.title")}
+      lead={<FundsTabs account={account} go={go} current="withdraw" />}
+    >
       {(funds, wallet, again) => {
         const limits = withdrawLimits(funds);
         const held = SOURCES.filter((source) => limits[source] > 0n);
@@ -90,6 +96,9 @@ function Form({
   const parsed = parseAmount(text, max);
   const amount = "amount" in parsed ? parsed.amount : null;
   const account = funds.reading.address;
+  // Taking funds from a venue brings it closer to its limit; free USDC backs nothing.
+  const stale = useStaleReason(account, i18n);
+  const unavailable = from === "free" ? null : stale;
   const name = (source: Source) =>
     source === "free" ? i18n.t("funds.from.free") : i18n.t(`funds.to.${source}`);
   const submit = (queue: boolean) => {
@@ -182,7 +191,7 @@ function Form({
         <Card title={i18n.t("funds.withdraw.queued.done.title")}>
           <p>{i18n.t("funds.withdraw.queue.body")}</p>
           <div className="actions">
-            <Button variant="primary" onClick={() => submit(true)}>
+            <Button variant="primary" unavailable={unavailable} onClick={() => submit(true)}>
               {i18n.t("funds.withdraw.queue.button")}
             </Button>
           </div>
@@ -190,7 +199,12 @@ function Form({
       ) : (
         <>
           <div className="actions">
-            <Button variant="primary" busy={state.busy} onClick={() => submit(false)}>
+            <Button
+              variant="primary"
+              busy={state.busy}
+              unavailable={unavailable}
+              onClick={() => submit(false)}
+            >
               {i18n.t("funds.withdraw.button")}
             </Button>
           </div>

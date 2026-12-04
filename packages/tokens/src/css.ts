@@ -40,10 +40,11 @@ const em = (px: number) => `${px / 16}em`;
 type Declarations = readonly (readonly [string, string | number])[];
 
 function themeDeclarations(theme: ThemeName): Declarations {
-  const { shadowRaised, shadowOverlay, scrim } = effects[theme];
+  const { shadowCard, shadowRaised, shadowOverlay, scrim } = effects[theme];
   return [
     ["color-scheme", theme],
     ...COLOR_ROLES.map((role) => [colorProperty(role), color(theme, role)] as const),
+    ["--shadow-card", shadowCard],
     ["--shadow-raised", shadowRaised],
     ["--shadow-overlay", shadowOverlay],
     ["--scrim", scrim],

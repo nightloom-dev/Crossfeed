@@ -5,6 +5,8 @@ export const account = {
   "header.headroom": { ru: "Запас хода: {up} / {down}", en: "Headroom: {up} / {down}" },
   "header.switch.label": { ru: "Выбрать счёт", en: "Switch account" },
   "header.address.label": { ru: "Адрес счёта", en: "Account address" },
+  "header.account": { ru: "Счёт", en: "Account" },
+  "header.example": { ru: "Пример счёта", en: "Example account" },
   "header.closeAll.button": { ru: "Закрыть всё", en: "Close everything" },
 
   "health.title": { ru: "Здоровье", en: "Health" },

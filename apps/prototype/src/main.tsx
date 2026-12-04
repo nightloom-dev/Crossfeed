@@ -1,3 +1,4 @@
+import "@ballast/ui/fonts.css";
 import "@ballast/tokens/tokens.css";
 import "@ballast/ui/app.css";
 import { StrictMode } from "react";

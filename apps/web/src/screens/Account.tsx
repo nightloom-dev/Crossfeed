@@ -5,7 +5,6 @@
  * needs its owner's wallet.
  */
 import {
-  Address,
   AutopilotActing,
   Button,
   Card,
@@ -17,8 +16,13 @@ import {
   VenuesCard,
 } from "@ballast/ui";
 import type { Address as SolanaAddress } from "@solana/kit";
-import { useState } from "react";
-import { type AccountShown, EXAMPLE_CAPITAL, useAccount } from "../account.js";
+import {
+  type AccountShown,
+  type AccountState,
+  EXAMPLE_CAPITAL,
+  forgetAccounts,
+  useAccount,
+} from "../account.js";
 import { EXAMPLE } from "../rpc.js";
 import { type Go, ReadError, Reading, Title } from "./parts.js";
 
@@ -26,10 +30,25 @@ type Named = SolanaAddress | typeof EXAMPLE;
 
 export function AccountOverview({ account, go }: { readonly account: Named; readonly go: Go }) {
   const i18n = useI18n();
-  const [attempt, setAttempt] = useState(0);
+  const state = useAccount(account);
   return (
     <>
-      <Title>{i18n.t("nav.overview")}</Title>
+      <div className="screen-head">
+        <Title>{i18n.t("nav.overview")}</Title>
+        {account !== EXAMPLE && state.status === "done" ? (
+          <div className="actions">
+            <Button
+              variant="primary"
+              onClick={() => go({ screen: "account", account, page: "deposit" })}
+            >
+              {i18n.t("funds.deposit.button")}
+            </Button>
+            <Button onClick={() => go({ screen: "account", account, page: "withdraw" })}>
+              {i18n.t("funds.withdraw.button")}
+            </Button>
+          </div>
+        ) : null}
+      </div>
       {account === EXAMPLE ? (
         <p>
           {i18n.t("account.demo.note", {
@@ -37,30 +56,27 @@ export function AccountOverview({ account, go }: { readonly account: Named; read
             capital: i18n.usd(EXAMPLE_CAPITAL),
           })}
         </p>
-      ) : (
-        <Address address={account} label={i18n.t("header.address.label")} />
-      )}
-      <Read key={attempt} account={account} go={go} retry={() => setAttempt((n) => n + 1)} />
+      ) : null}
+      <Read state={state} account={account} go={go} />
     </>
   );
 }
 
 function Read({
+  state,
   account,
   go,
-  retry,
 }: {
+  readonly state: AccountState;
   readonly account: Named;
   readonly go: Go;
-  readonly retry: () => void;
 }) {
   const i18n = useI18n();
-  const state = useAccount(account);
   switch (state.status) {
     case "loading":
       return <Reading>{i18n.t("account.loading")}</Reading>;
     case "error":
-      return <ReadError retry={retry} />;
+      return <ReadError retry={forgetAccounts} />;
     case "none":
       return (
         <Card title={i18n.t("account.notFound.title")}>
@@ -73,42 +89,11 @@ function Read({
         </Card>
       );
     case "done":
-      return (
-        <>
-          <Overview shown={state.account} viewOnly={account !== EXAMPLE} />
-          <div className="actions">
-            {account === EXAMPLE ? null : (
-              <>
-                <Button onClick={() => go({ screen: "account", account, page: "deposit" })}>
-                  {i18n.t("funds.deposit.button")}
-                </Button>
-                <Button onClick={() => go({ screen: "account", account, page: "withdraw" })}>
-                  {i18n.t("funds.withdraw.button")}
-                </Button>
-                <Button onClick={() => go({ screen: "account", account, page: "loan" })}>
-                  {i18n.t("loan.button")}
-                </Button>
-                <Button onClick={() => go({ screen: "account", account, page: "autopilot" })}>
-                  {i18n.t("autopilot.manage.button")}
-                </Button>
-              </>
-            )}
-            <Button onClick={() => go({ screen: "account", account, page: "history" })}>
-              {i18n.t("history.title")}
-            </Button>
-          </div>
-        </>
-      );
+      return <Overview shown={state.account} />;
   }
 }
 
-function Overview({
-  shown,
-  viewOnly,
-}: {
-  readonly shown: AccountShown;
-  readonly viewOnly: boolean;
-}) {
+function Overview({ shown }: { readonly shown: AccountShown }) {
   const i18n = useI18n();
   const { state, settings } = shown;
   const waits = shown.pendingAt === null ? 0 : shown.pendingAt - Date.now();
@@ -116,7 +101,6 @@ function Overview({
     state === null ? null : settings.mode === "protect" ? state.protect : state.notActing;
   return (
     <div className="screen overview">
-      {viewOnly ? <StatusLine tone="info">{i18n.t("banner.readOnly.title")}</StatusLine> : null}
       {waits > 0 ? (
         <StatusLine tone="info">
           {i18n.t("banner.pending.title", { remaining: i18n.duration(waits) })}

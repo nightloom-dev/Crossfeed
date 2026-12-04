@@ -26,7 +26,10 @@ export type Health = keyof typeof HEALTH_TONES;
  *   a disabled action always says why it is unavailable.
  * - `border.subtle` separates (cards, dividers); `border.control` outlines what can be
  *   operated (inputs, checkboxes, secondary buttons) and clears 3:1.
- * - `accent.*`: the primary action, links, selection. `onFill` is text on `fill`.
+ * - `accent.*`: the primary action, links, selection. `fill` is the strongest neutral of
+ *   its theme (near black on light, near white on dark), so the one primary action of a
+ *   screen stands out by contrast and color stays free for links, data and status;
+ *   `onFill` is text on `fill`; `fg` and `tint` are the blue of links and selection.
  * - `status.<tone>.mark`: a data mark showing state, such as a meter fill. Never alone:
  *   a mark always sits next to the status icon and word, so it has no contrast
  *   requirement, but the marks must stay apart from each other (`requirements.ts`).
@@ -103,9 +106,9 @@ const light: Theme = {
   "ink.disabled": "gray-400",
   "border.subtle": "gray-100",
   "border.control": "gray-400",
-  "accent.fill": "blue-550",
-  "accent.fillHover": "blue-600",
-  "accent.fillPressed": "blue-650",
+  "accent.fill": "gray-900",
+  "accent.fillHover": "gray-800",
+  "accent.fillPressed": "gray-700",
   "accent.onFill": "gray-0",
   "accent.fg": "blue-550",
   "accent.tint": "blue-50",
@@ -135,7 +138,7 @@ const light: Theme = {
 
 /**
  * Dark is chosen, not inverted: surfaces get lighter as they rise, the primary button
- * turns light with dark text, and status marks stay the same (status never follows
+ * is light with dark text, and status marks stay the same (status never follows
  * the theme) while their foregrounds get lighter.
  */
 const dark: Theme = {
@@ -149,9 +152,9 @@ const dark: Theme = {
   "ink.disabled": "gray-500",
   "border.subtle": "gray-800",
   "border.control": "gray-500",
-  "accent.fill": "blue-250",
-  "accent.fillHover": "blue-200",
-  "accent.fillPressed": "blue-150",
+  "accent.fill": "gray-75",
+  "accent.fillHover": "gray-0",
+  "accent.fillPressed": "gray-200",
   "accent.onFill": "gray-950",
   "accent.fg": "blue-300",
   "accent.tint": "blue-950",
@@ -188,6 +191,8 @@ export function color(theme: ThemeName, role: ColorRole): Hex {
 
 /** Values that are not palette colors: shadows and the dialog scrim. */
 export interface Effects {
+  /** A card's edge: a soft drop on light, a lit upper edge on dark. */
+  readonly shadowCard: string;
   /** Cards that lift off the page: menus, popovers. */
   readonly shadowRaised: string;
   /** Dialogs and sheets. */
@@ -198,11 +203,13 @@ export interface Effects {
 
 export const effects: Readonly<Record<ThemeName, Effects>> = {
   light: {
+    shadowCard: "0 1px 2px rgb(8 11 17 / 0.04), 0 1px 1px rgb(8 11 17 / 0.03)",
     shadowRaised: "0 1px 2px rgb(0 0 0 / 0.06), 0 2px 8px rgb(0 0 0 / 0.06)",
     shadowOverlay: "0 8px 32px rgb(0 0 0 / 0.16)",
     scrim: "rgb(11 11 11 / 0.4)",
   },
   dark: {
+    shadowCard: "inset 0 1px 0 rgb(255 255 255 / 0.04)",
     shadowRaised: "0 1px 2px rgb(0 0 0 / 0.5)",
     shadowOverlay: "0 8px 32px rgb(0 0 0 / 0.6)",
     scrim: "rgb(0 0 0 / 0.6)",

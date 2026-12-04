@@ -24,22 +24,25 @@ export type Space = keyof typeof space;
 /** Corner radii in px. `full` makes a pill: badges, thin meters. */
 export const radius = {
   none: 0,
-  sm: 4,
-  md: 8,
-  lg: 12,
+  sm: 6,
+  md: 10,
+  lg: 16,
   full: 9999,
 } as const satisfies Readonly<Record<string, number>>;
 
 /**
- * The system sans everywhere, the hero figure included; no display face. Monospace only
- * for addresses, signatures and codes in technical details.
+ * One sans everywhere, the hero figure included: Manrope, a variable face with Latin and
+ * Cyrillic, served by the app itself (`@ballast/ui/fonts.css`); the system sans until it
+ * loads, and where it is not served. Monospace, JetBrains Mono, for what is read character
+ * by character (addresses, signatures, codes) and for the small labels over figures.
  */
 export const font = {
-  sans: 'system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif',
-  mono: 'ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace',
+  sans: '"Manrope Variable", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif',
+  mono: '"JetBrains Mono Variable", ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace',
 } as const;
 
-export const weight = { regular: 400, semibold: 600 } as const;
+/** `medium` is for what is operated (buttons, sections, labels); `semibold` for headings and figures. */
+export const weight = { regular: 400, medium: 500, semibold: 600 } as const;
 
 /** One step of the type scale: size and line height in px. */
 export interface TextStyle {

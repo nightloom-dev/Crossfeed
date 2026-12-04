@@ -11,22 +11,26 @@ import {
   SETTINGS_DELAY_SECONDS,
   updateSettingsInstruction,
 } from "@ballast/sdk";
-import { NETWORK_FEE } from "@ballast/sdk/risk";
+import { NETWORK_FEE, SLIPPAGE_CEILING } from "@ballast/sdk/risk";
 import {
   Button,
   Card,
   Choice,
   modeChange,
   Preview,
+  SettingsCard,
   StatusLine,
   TxStatus,
   useI18n,
 } from "@ballast/ui";
 import type { Address } from "@solana/kit";
 import { useState } from "react";
+import { forgetAccounts, useAccount, useStaleReason } from "../account.js";
 import { type Funds, settledMode, stateFor, useFunds } from "../funds.js";
+import { EXAMPLE } from "../rpc.js";
 import { problemText, useTransaction } from "../tx.js";
 import { useWallet } from "../wallet.js";
+import { SigningNote } from "./fundsParts.js";
 import { type Go, ReadError, Reading, Title } from "./parts.js";
 
 const MODES = ["protect", "warnOnly", "off"] as const satisfies readonly Mode[];
@@ -39,11 +43,6 @@ export function Autopilot({ account, go }: { readonly account: Address; readonly
   return (
     <>
       <Title>{i18n.t("autopilot.title")}</Title>
-      <div className="actions">
-        <Button variant="quiet" onClick={() => go({ screen: "account", account })}>
-          {i18n.t("nav.overview")}
-        </Button>
-      </div>
       <Read
         key={`${wallet}-${attempt}`}
         account={account}
@@ -99,10 +98,82 @@ function Read({
           ) : null}
           <PendingCard funds={funds} wallet={wallet} owner={owner} again={again} />
           <ModeCard funds={funds} owner={owner} again={again} />
+          <SettingsCard settings={funds.settings} slippageCeiling={SLIPPAGE_CEILING} />
+          <NotifyCard account={account} />
         </div>
       );
     }
   }
+}
+
+/**
+ * The example account's autopilot: its mode among the three and its settings, read only.
+ * An example has nothing to sign.
+ */
+export function ExampleAutopilot() {
+  const i18n = useI18n();
+  const read = useAccount(EXAMPLE);
+  return (
+    <>
+      <Title>{i18n.t("autopilot.title")}</Title>
+      {read.status === "error" ? (
+        <ReadError retry={forgetAccounts} />
+      ) : read.status !== "done" ? (
+        <Reading>{i18n.t("account.loading")}</Reading>
+      ) : (
+        <div className="check-found">
+          <StatusLine tone="info">
+            {i18n.t("autopilot.example.note", {
+              delay: i18n.period(SETTINGS_DELAY_SECONDS * 1_000),
+            })}
+          </StatusLine>
+          <Card title={i18n.t("autopilot.mode.label")} className="card-mode">
+            <ul className="mode-list">
+              {MODES.map((mode) => (
+                <li key={mode} className={mode === read.account.settings.mode ? "is-current" : ""}>
+                  <span className="mode-name">
+                    {i18n.t(`autopilot.mode.${mode}`)}
+                    {mode === read.account.settings.mode ? (
+                      <span className="label">{i18n.t("autopilot.mode.inForce")}</span>
+                    ) : null}
+                  </span>
+                  <span className="secondary">{i18n.t(`autopilot.mode.${mode}.description`)}</span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+          <SettingsCard settings={read.account.settings} slippageCeiling={SLIPPAGE_CEILING} />
+          <NotifyCard account={EXAMPLE} />
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Crossfeed's bot in Telegram (`services/notifier`). */
+const TELEGRAM_BOT = "trycrossfeedbot";
+
+/**
+ * Where the autopilot's actions are told without the site open. The link carries the
+ * account to the bot; for the example the bot plays the crash test's messages.
+ */
+function NotifyCard({ account }: { readonly account: Address | typeof EXAMPLE }) {
+  const i18n = useI18n();
+  return (
+    <Card title={i18n.t("notify.title")}>
+      <p>{i18n.t(account === EXAMPLE ? "notify.telegram.example.body" : "notify.telegram.body")}</p>
+      <div className="actions">
+        <a
+          className="button button-regular"
+          href={`https://t.me/${TELEGRAM_BOT}?start=${account}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {i18n.t("notify.telegram.button")}
+        </a>
+      </div>
+    </Card>
+  );
 }
 
 /** The mode a stored mode shows as; one a newer program wrote has no name here. */
@@ -128,6 +199,7 @@ function ModeCard({
   // Back to the mode in force is the pending change's cancellation, which has its own button.
   const changing = draft !== settled && draft !== settings.mode;
   const account = funds.reading.address;
+  const stale = useStaleReason(account, i18n);
 
   if (state.phase === "confirmed") {
     return (
@@ -191,6 +263,8 @@ function ModeCard({
             <Button
               variant="primary"
               busy={state.busy}
+              // Out-of-date data: nothing that weakens protection.
+              unavailable={increase ? stale : null}
               onClick={() =>
                 void send(owner, [updateSettingsInstruction({ owner, account, settings: next })])
               }
@@ -201,6 +275,7 @@ function ModeCard({
         </>
       ) : null}
       <TxStatus phase={state.phase} />
+      <SigningNote state={state} />
       <Problem state={state} />
     </Card>
   );
@@ -289,6 +364,7 @@ function PendingCard({
         ) : null}
       </div>
       <TxStatus phase={state.phase} />
+      <SigningNote state={state} />
       <Problem state={state} />
     </Card>
   );

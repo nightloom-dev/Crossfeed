@@ -113,6 +113,7 @@ export const operations = {
     en: "Positions opened through a Phoenix delegate in another interface show up here, and the autopilot protects them.",
   },
 
+  "funds.tabs.label": { ru: "Пополнить или вывести", en: "Add or withdraw" },
   "funds.deposit.title": { ru: "Пополнить", en: "Add funds" },
   "funds.withdraw.title": { ru: "Вывести", en: "Withdraw" },
   "funds.asset.label": { ru: "Актив", en: "Asset" },
@@ -231,7 +232,7 @@ export const operations = {
   "funds.deposit.button": { ru: "Пополнить", en: "Add funds" },
   "funds.withdraw.button": { ru: "Вывести", en: "Withdraw" },
 
-  "history.title": { ru: "История операций", en: "Activity" },
+  "history.title": { ru: "История операций", en: "History" },
   "history.loading": { ru: "Читаем транзакции счёта…", en: "Reading the account’s transactions…" },
   "history.empty": {
     ru: "У счёта пока нет операций.",
@@ -354,6 +355,23 @@ export const operations = {
     en: "You can close everything without our website too, via the CLI. Help explains how.",
   },
   "closeAll.start.button": { ru: "Начать закрытие", en: "Start closing" },
+  "closeAll.start.notYet": {
+    ru: "Пока сайт только показывает оценку. Отправлять шаги он начнёт, когда программа появится в основной сети.",
+    en: "For now the site only shows the estimate. It will send the steps once the program is on mainnet.",
+  },
+  "closeAll.start.example": {
+    ru: "Это пример: закрывать нечего.",
+    en: "This is an example: there is nothing to close.",
+  },
+  "closeAll.start.readOnly": {
+    ru: "Закрыть счёт может только его владелец.",
+    en: "Only the account’s owner can close it.",
+  },
+  "closeAll.empty": {
+    ru: "На счёте ничего нет: закрывать нечего.",
+    en: "The account holds nothing: there is nothing to close.",
+  },
+  "closeAll.steps.title": { ru: "Шаги по порядку", en: "The steps, in order" },
   "closeAll.step.closePositions": {
     ru: "Отменить ордера и закрыть позиции на Phoenix",
     en: "Cancel orders and close Phoenix positions",

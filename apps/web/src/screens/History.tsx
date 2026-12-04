@@ -6,17 +6,17 @@
 
 import { shortAddress } from "@ballast/copy";
 import type { HistoryTransaction } from "@ballast/sdk";
-import { Address, Button, Card, type I18n, useI18n } from "@ballast/ui";
+import { Button, Card, callerOf, type I18n, told, useI18n } from "@ballast/ui";
 import type { Address as SolanaAddress } from "@solana/kit";
 import { useState } from "react";
 import { EXAMPLE_CAPITAL } from "../account.js";
-import { callerOf, type HistoryState, told, useHistory } from "../history.js";
+import { type HistoryState, useHistory } from "../history.js";
 import { EXAMPLE } from "../rpc.js";
-import { type Go, ReadError, Reading, Title } from "./parts.js";
+import { ReadError, Reading, Title } from "./parts.js";
 
 type Named = SolanaAddress | typeof EXAMPLE;
 
-export function AccountHistory({ account, go }: { readonly account: Named; readonly go: Go }) {
+export function AccountHistory({ account }: { readonly account: Named }) {
   const i18n = useI18n();
   const [attempt, setAttempt] = useState(0);
   return (
@@ -29,14 +29,7 @@ export function AccountHistory({ account, go }: { readonly account: Named; reado
             capital: i18n.usd(EXAMPLE_CAPITAL),
           })}
         </p>
-      ) : (
-        <Address address={account} label={i18n.t("header.address.label")} />
-      )}
-      <div className="actions">
-        <Button variant="quiet" onClick={() => go({ screen: "account", account })}>
-          {i18n.t("nav.overview")}
-        </Button>
-      </div>
+      ) : null}
       <Read key={attempt} account={account} retry={() => setAttempt((n) => n + 1)} />
     </>
   );

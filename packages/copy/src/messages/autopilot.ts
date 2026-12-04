@@ -24,6 +24,11 @@ export const autopilot = {
     ru: "Ни действий, ни предупреждений. Площадки ликвидируют позиции по своим правилам.",
     en: "No actions and no warnings. Each venue liquidates by its own rules.",
   },
+  "autopilot.mode.inForce": { ru: "действует", en: "in force" },
+  "autopilot.example.note": {
+    ru: "Это пример: менять здесь нечего. На своём счёте режим меняется на этом экране, а ослабление защиты вступает в силу через {delay}.",
+    en: "This is an example: there is nothing to change here. On your own account you change the mode on this screen, and a change that weakens protection takes effect in {delay}.",
+  },
   "autopilot.lastCheck": { ru: "Последняя проверка: {ago}", en: "Last check: {ago}" },
   "autopilot.lastAction": { ru: "Последнее действие: {ago}", en: "Last action: {ago}" },
   "autopilot.noActions": { ru: "Пока ничего не делал", en: "No actions yet" },

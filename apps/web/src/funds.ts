@@ -19,7 +19,6 @@ import {
   type KaminoAccounts,
   PHOENIX_USDC_MINT,
   type PhoenixAccounts,
-  readAccount,
   readTokenBalances,
   repayInstruction,
   resolveKaminoAccounts,
@@ -40,6 +39,7 @@ import {
 } from "@ballast/sdk/risk";
 import { type Address, getBase64Encoder, type Instruction } from "@solana/kit";
 import { useEffect, useState } from "react";
+import { accountReading, useReadings } from "./account.js";
 import { rpc } from "./rpc.js";
 
 /** Where funds go: JLP to Kamino as collateral, USDC to Phoenix as margin. */
@@ -72,7 +72,7 @@ export interface Funds {
 /** Reads the account at `account` and what `wallet` holds; `null` if there is no account. */
 export async function readFunds(account: Address, wallet: Address): Promise<Funds | null> {
   const [reading, balances, [unclaimed], rule] = await Promise.all([
-    readAccount(rpc, account),
+    accountReading(account),
     readTokenBalances(rpc, wallet, [TOKENS.kamino.mint, TOKENS.phoenix.mint]),
     readTokenBalances(rpc, account, [PHOENIX_USDC_MINT]),
     loadBallastMath(),
@@ -480,27 +480,32 @@ export type FundsState =
   | { readonly status: "none" }
   | { readonly status: "done"; readonly funds: Funds };
 
-/** A component keyed by the attempt reads again. */
+/**
+ * Read again after a transaction, with what was read left on the page meanwhile; a component
+ * keyed by the attempt starts over.
+ */
 export function useFunds(account: Address, wallet: Address | null): FundsState {
   const [state, setState] = useState<FundsState>({ status: "loading" });
+  const round = useReadings();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new round means "read again"
   useEffect(() => {
     if (wallet === null) {
       return undefined;
     }
     let live = true;
-    setState({ status: "loading" });
     readFunds(account, wallet).then(
       (funds) => live && setState(funds === null ? { status: "none" } : { status: "done", funds }),
       (error: unknown) => {
         console.error("reading the account and the wallet failed", error);
         if (live) {
-          setState({ status: "error" });
+          // What was read stays under a form being filled in; the header says it is out of date.
+          setState((was) => (was.status === "done" ? was : { status: "error" }));
         }
       },
     );
     return () => {
       live = false;
     };
-  }, [account, wallet]);
+  }, [account, wallet, round]);
   return state;
 }

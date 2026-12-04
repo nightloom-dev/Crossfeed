@@ -11,7 +11,12 @@
 
 :root {
   /* The top bar: the logo, and the sections from 60em. */
-  --topbar-height: 3rem;
+  --topbar-height: 3.5rem;
+  /* Large type sets tighter: the headings, and tighter still the figures a screen leads with. */
+  --tracking-heading: -0.02em;
+  --tracking-figure: -0.035em;
+  /* The small labels over figures, set in capitals, need air instead. */
+  --tracking-label: 0.06em;
   /* The bottom bar on a phone: 56 px items at least. */
   --bottom-nav-height: 3.5rem;
   /* Set from the bottom bar's measured height (Navigation.tsx): a label broken onto two
@@ -45,6 +50,9 @@ body {
   font-size: var(--text-body-size);
   line-height: var(--text-body-line);
   overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 h1,
@@ -137,6 +145,19 @@ main:focus-visible {
   font-size: var(--text-display-size);
   line-height: var(--text-display-line);
   font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-figure);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A small label over a figure or a group: capitals in the monospace, never a heading's size. */
+.label {
+  color: var(--color-ink-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-line);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
 }
 
 .subheading {
@@ -252,7 +273,7 @@ main:focus-visible {
   border-radius: var(--radius-full);
   background: var(--tone-tint);
   color: var(--color-ink-primary);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
   white-space: nowrap;
 }
 
@@ -293,12 +314,14 @@ main:focus-visible {
   background: transparent;
   font-weight: var(--weight-semibold);
   line-height: var(--text-body-line);
+  letter-spacing: -0.005em;
   text-align: center;
   text-decoration: none;
   cursor: pointer;
   transition:
     background-color var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard);
+    border-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
 }
 
 .button-primary {
@@ -314,13 +337,17 @@ main:focus-visible {
   background: var(--color-accent-fill-pressed);
 }
 
+/* The second action: a quiet fill, so the one primary action of a screen stays the loudest. */
 .button-regular {
-  background: var(--color-bg-surface);
-  border-color: var(--color-border-control);
+  background: var(--color-bg-hover);
+  border-color: var(--color-border-subtle);
   color: var(--color-ink-primary);
 }
 
-.button-regular:hover,
+.button-regular:hover {
+  border-color: var(--color-border-control);
+}
+
 .button-quiet:hover {
   background: var(--color-bg-hover);
 }
@@ -346,7 +373,8 @@ main:focus-visible {
 .button.is-unavailable:hover,
 .button.is-unavailable:active {
   background: var(--color-bg-sunken);
-  border-color: transparent;
+  /* An edge, since on a dark page the sunken ground is the page's own. */
+  border-color: var(--color-border-subtle);
   color: var(--color-ink-disabled);
   cursor: not-allowed;
 }
@@ -439,13 +467,19 @@ main {
   position: sticky;
   top: calc(-1 * var(--topbar-height));
   z-index: var(--layer-sticky);
-  background: var(--color-bg-surface);
+  /* The page shows through, blurred: the bars read as glass over what scrolls under them. */
+  background: color-mix(in srgb, var(--color-bg-page) 80%, transparent);
+  backdrop-filter: saturate(160%) blur(16px);
+  -webkit-backdrop-filter: saturate(160%) blur(16px);
   border-bottom: 1px solid var(--color-border-subtle);
 }
 
 .topbar {
   height: var(--topbar-height);
-  box-shadow: inset 0 -1px 0 var(--color-border-subtle);
+}
+
+.account-header {
+  border-top: 1px solid var(--color-border-subtle);
 }
 
 .topbar-inner {
@@ -457,41 +491,50 @@ main {
 
 .logo {
   color: var(--color-ink-primary);
-  font-size: var(--text-title-size);
+  font-size: 1.125rem;
   line-height: var(--text-title-line);
   font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-heading);
   text-decoration: none;
 }
 
 .nav-top {
   display: none;
-  align-self: stretch;
 }
 
 .nav-top ul {
   display: flex;
-  height: 100%;
+  gap: var(--space-1);
   list-style: none;
 }
 
 .nav-top a {
   display: flex;
   align-items: center;
-  height: 100%;
+  min-height: 2rem;
   padding-inline: var(--space-3);
-  border-bottom: 2px solid transparent;
+  /* Drawn only by a contrast theme, which drops the ground of the current section. */
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
   color: var(--color-ink-secondary);
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-line);
+  font-weight: var(--weight-medium);
   text-decoration: none;
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
 }
 
 .nav-top a:hover {
+  background: var(--color-bg-hover);
   color: var(--color-ink-primary);
 }
 
-/* The current section: color, weight and an underline, never color alone. */
+/* The current section: its own ground, ink and weight, never color alone. */
 .nav-top a[aria-current="page"] {
-  border-bottom-color: var(--color-accent-fill);
-  color: var(--color-accent-fg);
+  background: var(--color-bg-hover);
+  color: var(--color-ink-primary);
   font-weight: var(--weight-semibold);
 }
 
@@ -505,6 +548,7 @@ main {
 .address-text {
   white-space: nowrap;
   color: var(--color-ink-secondary);
+  font-family: var(--font-mono);
   font-size: var(--text-small-size);
   line-height: var(--text-small-line);
 }
@@ -638,7 +682,9 @@ main {
   inset: auto 0 0;
   z-index: var(--layer-sticky);
   padding-bottom: env(safe-area-inset-bottom, 0);
-  background: var(--color-bg-surface);
+  background: color-mix(in srgb, var(--color-bg-page) 86%, transparent);
+  backdrop-filter: saturate(160%) blur(16px);
+  -webkit-backdrop-filter: saturate(160%) blur(16px);
   border-top: 1px solid var(--color-border-subtle);
 }
 
@@ -665,7 +711,7 @@ main {
 }
 
 .nav-bottom a[aria-current="page"] {
-  color: var(--color-accent-fg);
+  color: var(--color-ink-primary);
   font-weight: var(--weight-semibold);
 }
 
@@ -845,12 +891,14 @@ main {
   font-size: var(--text-heading-size);
   line-height: var(--text-heading-line);
   font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-heading);
 }
 
 .section-title {
   font-size: var(--text-title-size);
   line-height: var(--text-title-line);
   font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-heading);
 }
 
 .card {
@@ -863,6 +911,7 @@ main {
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-lg);
   background: var(--color-bg-surface);
+  box-shadow: var(--shadow-card);
 }
 
 .card-head {
@@ -878,9 +927,20 @@ main {
 }
 
 .card-title {
-  font-size: var(--text-title-size);
+  font-size: 1.125rem;
   line-height: var(--text-title-line);
   font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-heading);
+}
+
+/* On the overview a card's title is the label of its figure, not a heading to read first. */
+.overview-grid .card-title {
+  color: var(--color-ink-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption-size);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
 }
 
 /* A card that opens from its title: the whole title is the button. */
@@ -896,6 +956,8 @@ main {
   border-radius: var(--radius-sm);
   background: none;
   font-weight: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
   text-align: start;
   cursor: pointer;
 }
@@ -1033,11 +1095,40 @@ main {
   line-height: var(--text-small-line);
 }
 
-/* A row of short options, as the view toggle: the check only on the chosen one. */
+/*
+ * A row of short options, as the view toggle: one control of segments, the chosen one
+ * raised, with the check only on it.
+ */
+.choice-row .choice-options {
+  align-self: flex-start;
+  width: fit-content;
+  max-width: 100%;
+  gap: var(--space-0-5);
+  padding: var(--space-0-5);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-sunken);
+}
+
 .choice-row .choice-option {
   align-items: center;
   min-height: 2.25rem;
   padding-block: var(--space-1);
+  border-color: transparent;
+  border-radius: calc(var(--radius-md) - 3px);
+  background: transparent;
+  color: var(--color-ink-secondary);
+}
+
+.choice-row .choice-option:hover {
+  color: var(--color-ink-primary);
+}
+
+.choice-row .choice-option.is-checked {
+  border-color: var(--color-border-subtle);
+  background: var(--color-bg-raised);
+  box-shadow: var(--shadow-raised);
+  color: var(--color-ink-primary);
 }
 
 .choice-row .choice-mark {
@@ -1049,20 +1140,24 @@ main {
   margin: 0;
   border: 0;
   background: none;
-  color: var(--color-accent-fg);
+  color: var(--color-ink-primary);
 }
 
 .choice-row .choice-label {
   font-weight: var(--weight-regular);
 }
 
-/* The chosen option's label: in the accent, and bold in a row too. */
+/* The chosen option's label: in the accent in a list, in the ink in a row, and bold in both. */
 .choice-option.is-checked .choice-label {
   color: var(--color-accent-fg);
 }
 
 .choice-row .is-checked .choice-label {
   font-weight: var(--weight-semibold);
+}
+
+.choice-row .choice-option.is-checked .choice-label {
+  color: inherit;
 }
 
 /* ---------------------------------------------------------------- Disclosure */
@@ -1430,35 +1525,26 @@ main {
 @media (min-width: 60em) {
   .overview-grid {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    grid-template-areas:
-      "headroom figures"
-      "headroom autopilot"
-      "actions actions"
-      "money venues";
+    /*
+     * Headroom on the left for its whole height; beside it everything else in the order of
+     * the markup, each at its own height. The last row takes what is left over.
+     */
+    grid-template-rows: repeat(5, auto) 1fr;
+    align-items: start;
   }
 
-  .card-headroom {
-    grid-area: headroom;
+  .overview-grid > * {
+    grid-column: 2;
   }
 
-  .figures {
-    grid-area: figures;
+  .overview-grid > .card-headroom {
+    grid-column: 1;
+    grid-row: 1 / -1;
   }
 
-  .card-autopilot {
-    grid-area: autopilot;
-  }
-
+  /* In the narrower column the actions go two to a row, as on a phone. */
   .overview-actions {
-    grid-area: actions;
-  }
-
-  .card-money {
-    grid-area: money;
-  }
-
-  .card-venues {
-    grid-area: venues;
+    display: grid;
   }
 
   .card-money,
@@ -1478,6 +1564,8 @@ main {
   font-size: clamp(2rem, 9vw, var(--text-hero-size));
   line-height: 1.17;
   font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-figure);
+  font-variant-numeric: tabular-nums;
 }
 
 .headroom-mode {
@@ -1702,7 +1790,7 @@ main {
   position: absolute;
   top: calc(var(--bar-y) - 0.25rem);
   height: 0.5rem;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-full);
   background: var(--bar);
 }
 
@@ -1814,7 +1902,7 @@ main {
   padding: 0 var(--space-2);
   border: 1px solid var(--color-border-control);
   border-radius: var(--radius-md);
-  background: var(--color-bg-surface);
+  background: var(--color-bg-sunken);
   color: var(--color-ink-primary);
   text-align: end;
   font-variant-numeric: tabular-nums;
@@ -2262,6 +2350,14 @@ main {
   .button.is-unavailable {
     border-color: GrayText;
     color: GrayText;
+  }
+
+  .nav-top a {
+    border-color: Canvas;
+  }
+
+  .nav-top a[aria-current="page"] {
+    border-color: CanvasText;
   }
 
   .banner,

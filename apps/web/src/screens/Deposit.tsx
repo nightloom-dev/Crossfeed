@@ -18,13 +18,18 @@ import {
   TOKENS,
 } from "../funds.js";
 import { useTransaction } from "../tx.js";
-import { AmountField, Owned, Sending } from "./fundsParts.js";
+import { AmountField, FundsTabs, Owned, Sending } from "./fundsParts.js";
 import type { Go } from "./parts.js";
 
 export function Deposit({ account, go }: { readonly account: Address; readonly go: Go }) {
   const i18n = useI18n();
   return (
-    <Owned account={account} go={go} title={i18n.t("funds.deposit.title")}>
+    <Owned
+      account={account}
+      go={go}
+      title={i18n.t("funds.deposit.title")}
+      lead={<FundsTabs account={account} go={go} current="deposit" />}
+    >
       {(funds, wallet, again) => {
         const open = (["kamino", "phoenix"] as const).filter((venue) => funds[venue] !== null);
         const [first] = open;

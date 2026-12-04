@@ -7,7 +7,7 @@
  * first load leaves focus where the browser puts it.
  */
 
-import { AnnouncerProvider, LiveRegions } from "@ballast/ui";
+import { AnnouncerProvider, LiveRegions, useBarHeight } from "@ballast/ui";
 import { type ReactNode, useEffect, useRef } from "react";
 import { useCurrent } from "./app/account.js";
 import { useI18n, usePrototype } from "./app/context.js";
@@ -19,7 +19,6 @@ import { Placeholder } from "./screens/Placeholder.js";
 import { SCREEN_TITLE_ID } from "./screens/ScreenTitle.js";
 import { AccountHeader } from "./shell/AccountHeader.js";
 import { Banners } from "./shell/Banners.js";
-import { useBarHeight } from "./shell/barHeight.js";
 import { BottomNav, SkipLink, TopBar } from "./shell/Navigation.js";
 import { screenTitle } from "./shell/nav.js";
 import { PrototypeBar } from "./shell/PrototypeBar.js";

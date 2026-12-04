@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 // The module makes the app's RPC from the page's address: there is no page here.
 vi.stubGlobal("location", { origin: "http://localhost" });
-const { exampleAccount, shown } = await import("../src/account.js");
+const { exampleAccount, isStale, shown, STALE_AFTER } = await import("../src/account.js");
 const math = await loadBallastMath();
 
 describe("what the overview shows of an account", () => {
@@ -51,5 +51,21 @@ describe("what the overview shows of an account", () => {
     expect(shown({ ...held, model: collateral }, math).state?.health).toBe("ok");
     const cash = { ...collateral, jlp: 0n, idle: 500_000_000n };
     expect(shown({ ...held, model: cash }, math).state?.account.netValue).toBe(500_000_000n);
+  });
+});
+
+describe("an account's data", () => {
+  const read = (stale: boolean) =>
+    ({ status: "done", account: shown(exampleAccount(), math), readAt: 1_000, stale }) as const;
+
+  it("is out of date once its reading failed, or is older than two missed readings", () => {
+    expect(isStale(read(false), 1_000 + STALE_AFTER)).toBe(false);
+    expect(isStale(read(false), 1_001 + STALE_AFTER)).toBe(true);
+    expect(isStale(read(true), 1_000)).toBe(true);
+  });
+
+  it("is not out of date while there is none to show", () => {
+    expect(isStale({ status: "loading" }, 9e12)).toBe(false);
+    expect(isStale({ status: "error" }, 9e12)).toBe(false);
   });
 });

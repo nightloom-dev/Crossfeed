@@ -1,10 +1,10 @@
 /** The history in words: the example's, which holds every kind of event the screen tells. */
-import { createI18n } from "@ballast/ui";
+import { callerOf, createI18n, told } from "@ballast/ui";
 import { describe, expect, it, vi } from "vitest";
 
 // The app's RPC is on the page's own origin.
 vi.stubGlobal("location", { origin: "http://localhost" });
-const { callerOf, exampleHistory, told } = await import("../src/history.js");
+const { exampleHistory } = await import("../src/history.js");
 
 const i18n = createI18n("en");
 const NOW = Date.UTC(2026, 11, 4, 12);

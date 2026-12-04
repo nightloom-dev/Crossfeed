@@ -22,6 +22,74 @@ export const entry = {
     en: "“Close everything” works even without our website.",
   },
   "home.crashTest.button": { ru: "Посмотреть crash test", en: "Watch the crash test" },
+  "home.eyebrow": {
+    ru: "Kamino и Phoenix на одном счёте",
+    en: "Kamino and Phoenix in one account",
+  },
+  "home.example.caption": {
+    ru: "Пример: стратегия «{strategy}» на {capital}. Тот же портфель с Crossfeed и без него.",
+    en: "An example: the “{strategy}” strategy on {capital}. The same portfolio with Crossfeed and without it.",
+  },
+  "home.how.title": { ru: "Что это даёт", en: "What you get" },
+  "home.flow.title": { ru: "Как Crossfeed переносит деньги", en: "How Crossfeed moves money" },
+  "home.flow.lead": {
+    ru: "Залог и заём лежат на Kamino, хедж на Phoenix. Цена сдвигает их в разные стороны: одной площадке не хватает денег как раз тогда, когда у другой появляется запас.",
+    en: "The collateral and the loan sit on Kamino, the hedge on Phoenix. A price move pushes them opposite ways: one venue runs short just as the other gains room.",
+  },
+  "home.flow.move.label": { ru: "Цена крипты", en: "Crypto’s price" },
+  "home.flow.move.fall": { ru: "Падает", en: "Falls" },
+  "home.flow.move.rise": { ru: "Растёт", en: "Rises" },
+  "home.flow.kamino.role": { ru: "Залог и заём", en: "Collateral and loan" },
+  "home.flow.phoenix.role": { ru: "Хедж", en: "Hedge" },
+  "home.flow.fall.kamino": {
+    ru: "Залог дешевеет, заём становится тяжелее.",
+    en: "The collateral loses value, so the loan weighs more.",
+  },
+  "home.flow.fall.phoenix": {
+    ru: "Хедж зарабатывает: маржи больше, чем нужно.",
+    en: "The hedge gains: more margin than it needs.",
+  },
+  "home.flow.fall.action": {
+    ru: "Crossfeed забирает лишнюю маржу с Phoenix и гасит ей часть займа на Kamino.",
+    en: "Crossfeed takes the spare margin from Phoenix and repays part of the loan on Kamino.",
+  },
+  "home.flow.rise.kamino": {
+    ru: "Залог дорожает: под него можно занять ещё.",
+    en: "The collateral gains value: there is room to borrow.",
+  },
+  "home.flow.rise.phoenix": {
+    ru: "Хедж теряет: маржи не хватает.",
+    en: "The hedge loses: its margin runs short.",
+  },
+  "home.flow.rise.action": {
+    ru: "Crossfeed занимает под залог на Kamino и добавляет маржу на Phoenix.",
+    en: "Crossfeed borrows against the collateral on Kamino and adds margin on Phoenix.",
+  },
+  "home.flow.alone": { ru: "Без Crossfeed", en: "Alone" },
+  "home.flow.with": { ru: "С Crossfeed", en: "With Crossfeed" },
+  "home.flow.limit": { ru: "Ликвидация", en: "Liquidation" },
+  "home.flow.note": {
+    ru: "Это схема, а не расчёт. Настоящие числа счёта показывает его обзор.",
+    en: "A sketch, not a calculation. An account’s overview shows its real numbers.",
+  },
+  "home.crashTest.body": {
+    ru: "Два одинаковых счёта на одной истории цен, с автопилотом и без него. Расчёт по модели, минута за минутой.",
+    en: "Two identical accounts on one price history, with the autopilot and without it. A model’s calculation, minute by minute.",
+  },
+  "home.proof.liquidated": {
+    ru: "Хедж ликвидирован через {period}",
+    en: "Hedge liquidated after {period}",
+  },
+  "home.proof.kept": { ru: "Ликвидаций нет", en: "No liquidations" },
+  "home.proof.moves": {
+    ru: "{count, plural, one {# перенос} few {# переноса} many {# переносов} other {# переноса}} автопилота",
+    en: "{count, plural, one {# autopilot move} other {# autopilot moves}}",
+  },
+  "footer.claim": {
+    ru: "Счёт принадлежит только вам. Код открыт.",
+    en: "The account is yours alone. The code is open.",
+  },
+  "footer.code": { ru: "Код на GitHub", en: "Code on GitHub" },
 
   "crashTest.title": { ru: "Crash test", en: "Crash test" },
   "crashTest.lead": {
@@ -44,6 +112,16 @@ export const entry = {
     en: "Since the start: SOL {sol}, ETH {eth}, BTC {btc}.",
   },
   "crashTest.chart.label": { ru: "Цена SOL за сценарий", en: "SOL’s price over the scenario" },
+  "crashTest.legend.price": { ru: "Цена SOL", en: "SOL’s price" },
+  "crashTest.legend.acted": { ru: "Автопилот действовал", en: "The autopilot acted" },
+  "crashTest.legend.liquidation": {
+    ru: "Ликвидация или зов владельца",
+    en: "A liquidation or an alert",
+  },
+  "crashTest.legend.rows": {
+    ru: "Отметки сверху: обычный счёт. Снизу: счёт с Crossfeed.",
+    en: "Marks along the top: the plain account. Along the bottom: the account with Crossfeed.",
+  },
   "crashTest.table.caption": { ru: "Оба счёта в этот момент", en: "Both accounts at this moment" },
   "crashTest.plain.title": { ru: "Обычный счёт", en: "Plain account" },
   "crashTest.guarded.title": { ru: "Счёт с Crossfeed", en: "Account with Crossfeed" },

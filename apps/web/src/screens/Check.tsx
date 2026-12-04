@@ -1,14 +1,29 @@
 /**
- * «Проверь кошелёк» (`docs/ux/information-architecture.md`): the home page's address field
- * and the result. Read-only: it needs no wallet and no Ballast program. Its last card leads
+ * «Проверь кошелёк» (`docs/ux/information-architecture.md`): the home page, with what the
+ * product is and the address field, and the result. Read-only: it needs no wallet and no Ballast program. Its last card leads
  * on to creating an account.
  */
+
+import { loadBallastMath } from "@ballast/math";
 import type { KaminoHolding, WalletCheck } from "@ballast/sdk";
-import { Address, Button, Card, HeadroomCard, type I18n, useI18n } from "@ballast/ui";
+import { type CrashTest, crashTest } from "@ballast/sdk/risk";
+import {
+  Address,
+  Button,
+  Card,
+  HeadroomCard,
+  HeadroomChart,
+  headroomWords,
+  type I18n,
+  StatusLine,
+  useI18n,
+} from "@ballast/ui";
 import { isAddress, type Address as SolanaAddress } from "@solana/kit";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useState } from "react";
+import { EXAMPLE_CAPITAL, useAccount } from "../account.js";
 import { EXAMPLE_DEBT, EXAMPLE_JLP, useWalletCheck } from "../check.js";
 import { EXAMPLE } from "../rpc.js";
+import { Flow } from "./Flow.js";
 import { type Go, ReadError, Reading, Title } from "./parts.js";
 
 export function Home({ go }: { readonly go: Go }) {
@@ -18,6 +33,7 @@ export function Home({ go }: { readonly go: Go }) {
   const fieldId = useId();
   const hintId = useId();
   const errorId = useId();
+  const howId = useId();
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -30,46 +46,176 @@ export function Home({ go }: { readonly go: Go }) {
   };
 
   return (
-    <>
-      <Title>{i18n.t("check.title")}</Title>
-      <p>{i18n.t("check.body")}</p>
-      <form className="check-form" onSubmit={submit} noValidate>
-        <label htmlFor={fieldId}>{i18n.t("check.address.label")}</label>
-        <input
-          id={fieldId}
-          type="text"
-          className={`field check-field${invalid ? " is-invalid" : ""}`}
-          autoComplete="off"
-          spellCheck={false}
-          value={text}
-          aria-invalid={invalid || undefined}
-          aria-describedby={invalid ? `${errorId} ${hintId}` : hintId}
-          onChange={(event) => {
-            setText(event.target.value);
-            setInvalid(false);
-          }}
-        />
-        <p id={hintId} className="note">
-          {i18n.t("check.address.hint")}
-        </p>
-        {invalid ? (
-          <p id={errorId} className="field-error tone-critical" role="alert">
-            {i18n.t("check.address.invalid")}
-          </p>
-        ) : null}
+    <div className="landing">
+      <div className="landing-backdrop" aria-hidden="true" />
+      <section className="landing-hero">
+        <div className="landing-pitch">
+          <p className="eyebrow">{i18n.t("home.eyebrow")}</p>
+          <Title className="landing-title">{i18n.t("home.title")}</Title>
+          <p className="landing-lead">{i18n.t("app.tagline")}</p>
+          <form className="landing-form" onSubmit={submit} noValidate>
+            <label className="label" htmlFor={fieldId}>
+              {i18n.t("check.title")}
+            </label>
+            <div className="landing-field">
+              <input
+                id={fieldId}
+                type="text"
+                className={`field check-field${invalid ? " is-invalid" : ""}`}
+                autoComplete="off"
+                spellCheck={false}
+                placeholder={i18n.t("check.address.label")}
+                value={text}
+                aria-invalid={invalid || undefined}
+                aria-describedby={invalid ? `${errorId} ${hintId}` : hintId}
+                onChange={(event) => {
+                  setText(event.target.value);
+                  setInvalid(false);
+                }}
+              />
+              <Button variant="primary" type="submit" onClick={() => {}}>
+                {i18n.t("check.submit.button")}
+              </Button>
+            </div>
+            {invalid ? (
+              <p id={errorId} className="field-error tone-critical" role="alert">
+                {i18n.t("check.address.invalid")}
+              </p>
+            ) : null}
+            <p id={hintId} className="note">
+              {i18n.t("check.body")}
+            </p>
+            <div className="actions">
+              <Button onClick={() => go({ screen: "check", wallet: EXAMPLE })}>
+                {i18n.t("check.demo.button")}
+              </Button>
+              <Button variant="quiet" onClick={() => go({ screen: "account", account: EXAMPLE })}>
+                {i18n.t("account.demo.button")}
+              </Button>
+            </div>
+          </form>
+        </div>
+        <ExampleFigure />
+      </section>
+      <Flow />
+      <section className="home-section" aria-labelledby={howId}>
+        <h2 id={howId} className="section-title">
+          {i18n.t("home.how.title")}
+        </h2>
+        <ol className="claims">
+          {CLAIMS.map((claim, i) => (
+            <li key={claim} className="claim">
+              <span className="label" aria-hidden="true">
+                {String(i + 1).padStart(2, "0")}
+              </span>
+              <h3 className="claim-title">{i18n.t(`home.claim.${claim}.title`)}</h3>
+              <p>{i18n.t(`home.claim.${claim}.body`)}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+      <Proof go={go} />
+    </div>
+  );
+}
+
+const CLAIMS = ["protect", "noPool", "exit"] as const;
+
+/**
+ * The crash test in two lines: what the model's invented rally does to each of the two
+ * accounts. Counted here from the same run the crash test plays, never written by hand.
+ */
+function Proof({ go }: { readonly go: Go }) {
+  const i18n = useI18n();
+  const [test, setTest] = useState<CrashTest | null>(null);
+  useEffect(() => {
+    let live = true;
+    // The page is whole without it: a failure leaves the words and the button.
+    loadBallastMath().then(
+      (math) => live && setTest(crashTest("rally", math)),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  const outcome = (account: "plain" | "guarded") => {
+    const events = test?.events.filter((event) => event.account === account) ?? [];
+    const liquidated = events.find((event) => event.event.kind.endsWith("Liquidation"));
+    const moves = events.filter((event) => event.event.kind === "acted").length;
+    return {
+      verdict:
+        liquidated === undefined
+          ? i18n.t("home.proof.kept")
+          : i18n.t("home.proof.liquidated", {
+              period: i18n.duration(liquidated.minute * 60_000),
+            }),
+      failed: liquidated !== undefined,
+      moves: moves === 0 ? null : i18n.t("home.proof.moves", { count: moves }),
+    };
+  };
+  return (
+    <section className="proof">
+      <div className="proof-text">
+        <p className="label">{i18n.t("crashTest.title")}</p>
+        <h2 className="section-title">{i18n.t("crashTest.scenario.rally")}</h2>
+        <p>{i18n.t("home.crashTest.body")}</p>
         <div className="actions">
-          <Button variant="primary" type="submit" onClick={() => {}}>
-            {i18n.t("check.submit.button")}
-          </Button>
-          <Button onClick={() => go({ screen: "check", wallet: EXAMPLE })}>
-            {i18n.t("check.demo.button")}
-          </Button>
-          <Button variant="quiet" onClick={() => go({ screen: "crash-test" })}>
+          <Button onClick={() => go({ screen: "crash-test" })}>
             {i18n.t("home.crashTest.button")}
           </Button>
         </div>
-      </form>
-    </>
+      </div>
+      {test === null ? null : (
+        <dl className="proof-results">
+          {(["plain", "guarded"] as const).map((account) => {
+            const { verdict, failed, moves } = outcome(account);
+            return (
+              <div key={account} className={`proof-result${failed ? " is-failed" : ""}`}>
+                <dt className="label">{i18n.t(`crashTest.${account}.title`)}</dt>
+                <dd>
+                  <StatusLine tone={failed ? "critical" : "good"}>{verdict}</StatusLine>
+                  {moves === null ? null : <p className="note">{moves}</p>}
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
+      )}
+    </section>
+  );
+}
+
+/** The example account's headroom, the overview's figure in short: the product at a glance. */
+function ExampleFigure() {
+  const i18n = useI18n();
+  const example = useAccount(EXAMPLE);
+  const state = example.status === "done" ? example.account.state : null;
+  if (state === null) {
+    return null;
+  }
+  const { headroom } = state.protect.risk;
+  const words = headroomWords(headroom, i18n);
+  return (
+    <figure className="landing-example">
+      <Card title={i18n.t("headroom.title")} className="card-headroom">
+        <div className="headroom">
+          <p className="hero" aria-hidden="true">
+            <span className="nowrap">{words.hero[0]}</span> /{" "}
+            <span className="nowrap">{words.hero[1]}</span>
+          </p>
+          <p className="headroom-summary">{words.summary}</p>
+          <HeadroomChart headroom={headroom} marker={null} stale={false} />
+        </div>
+        <p>{words.compare}</p>
+      </Card>
+      <figcaption className="note">
+        {i18n.t("home.example.caption", {
+          strategy: i18n.t("strategy.hedgedJlp.name"),
+          capital: i18n.usd(EXAMPLE_CAPITAL),
+        })}
+      </figcaption>
+    </figure>
   );
 }
 
