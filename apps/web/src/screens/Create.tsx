@@ -2,11 +2,13 @@
  * `/new`: what will be created and what it costs, then one transaction the owner signs. The
  * trading venue is opened in a step of its own: Phoenix activates its account itself.
  */
+import { SIGNATURE_FEE } from "@ballast/sdk";
 import { Button, Card, TxStatus, useI18n } from "@ballast/ui";
 import { useEffect, useState } from "react";
-import { type Creation, SIGNATURE_FEE, useCreation } from "../create.js";
+import { type Creation, useCreation } from "../create.js";
 import { problemOf, problemText, useTransaction } from "../tx.js";
 import { useWallet } from "../wallet.js";
+import { SigningNote } from "./fundsParts.js";
 import { type Go, ReadError, Reading, Title } from "./parts.js";
 
 const SOL_DECIMALS = 9;
@@ -98,9 +100,7 @@ function Plan({
         </Button>
       </div>
       <TxStatus phase={state.phase} />
-      {state.phase === "awaitingSignature" ? (
-        <p className="note">{i18n.t("tx.awaitingSignature.note")}</p>
-      ) : null}
+      <SigningNote state={state} />
       {problem === undefined ? null : (
         <Card title={i18n.t("error.title")}>
           <p>

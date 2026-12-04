@@ -1,0 +1,207 @@
+/**
+ * What a visitor without a wallet does (docs/ux/flows.md): from the home page to the
+ * example and the crash test, by pointer and by keyboard, and what the app says when the
+ * chain does not answer.
+ */
+import { gzipSync } from "node:zlib";
+import { expect, open, PHONE, test } from "./support.js";
+
+const ADDRESS = "JEKNVnkbo3jma5nREBBJCDoXFVeKkD56V3xKrvRmWxFG";
+
+test("the home page leads to the example account, and its sections to each other", async ({
+  page,
+}) => {
+  await open(page, "/");
+  await page.getByRole("button", { name: "See an example account" }).click();
+  await expect(page).toHaveURL(/\/account\/example$/u);
+  await expect(page).toHaveTitle("Overview — Crossfeed");
+  // A new screen takes focus to its heading: a screen reader says where it is.
+  await expect(page.locator("#screen-title")).toBeFocused();
+
+  const nav = page.getByRole("navigation", { name: "Account sections" }).first();
+  for (const [section, title] of [
+    ["Autopilot", "Autopilot"],
+    ["History", "History"],
+    ["Overview", "Overview"],
+  ] as const) {
+    await nav.getByRole("link", { name: section }).click();
+    await expect(page.locator("#screen-title")).toHaveText(title);
+    await expect(nav.getByRole("link", { name: section })).toHaveAttribute("aria-current", "page");
+  }
+  await page.goBack();
+  await expect(page.locator("#screen-title")).toHaveText("History");
+});
+
+test("the skip link comes first and leads past the header to the screen", async ({ page }) => {
+  await open(page, "/account/example");
+  await page.keyboard.press("Tab");
+  const skip = page.locator(".skip-link");
+  await expect(skip).toBeFocused();
+  await expect(skip).toBeInViewport();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("main")).toBeFocused();
+});
+
+test("on a phone the sections are in the bar at the bottom", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await open(page, "/account/example");
+  const bar = page.locator(".nav-bottom");
+  await expect(bar).toBeInViewport();
+  await expect(bar.getByRole("link")).toHaveText(["Overview", "Autopilot", "History"]);
+  await expect(page.locator(".nav-top")).toBeHidden();
+  await bar.getByRole("link", { name: "Autopilot" }).click();
+  await expect(page.locator("#screen-title")).toHaveText("Autopilot");
+});
+
+test("an address that is not one is refused before anything is read", async ({ page }) => {
+  await open(page, "/");
+  const field = page.getByLabel("Check your wallet");
+  await field.fill("not an address");
+  await field.press("Enter");
+  await expect(page.getByRole("alert")).toHaveText(/doesn’t look like a Solana address/u);
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  await expect(page).toHaveURL(/\/$/u);
+  // Typing again takes the error away.
+  await field.fill("J");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test.describe("when the chain does not answer", () => {
+  test.use({ chain: "down" });
+
+  test("a wallet's check says so, says the funds are safe, and offers to try again", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByLabel("Check your wallet").fill(ADDRESS);
+    await page.getByRole("button", { name: "Check", exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/check/${ADDRESS}$`, "u"));
+    await expect(page.getByText("Couldn’t read the data")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("This doesn’t affect your funds.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+  });
+});
+
+test("the crash test plays, pauses, and moves by the keyboard", async ({ page }) => {
+  await open(page, "/crash-test");
+  const slider = page.getByRole("slider");
+  await expect(slider).toHaveValue("0");
+  await page.getByRole("button", { name: "Play" }).click();
+  await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+  await expect(slider).not.toHaveValue("0");
+  await page.getByRole("button", { name: "Pause" }).click();
+  const paused = await slider.inputValue();
+  await slider.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(slider).toHaveValue(String(Number(paused) + 1));
+  await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
+});
+
+test("the crash test shows the plain account liquidated in the invented rise, and the guarded one not", async ({
+  page,
+}) => {
+  await open(page, "/crash-test");
+  await page.getByRole("radio", { name: "An invented 25% rise in 12 hours" }).check();
+  const slider = page.getByRole("slider");
+  await slider.fill(await slider.getAttribute("max").then((max) => max ?? "0"));
+  const row = page.getByRole("row", { name: /Liquidations/u });
+  await expect(row.getByRole("cell").nth(0)).toHaveText("1 liquidation");
+  await expect(row.getByRole("cell").nth(1)).toHaveText("None");
+});
+
+test("the example's autopilot shows the mode in force and links the bot with the example", async ({
+  page,
+}) => {
+  await open(page, "/account/example/autopilot");
+  await expect(page.locator(".mode-list .is-current")).toContainText("Protect");
+  await expect(page.getByRole("button")).toHaveCount(
+    // The header's wallet button and the settings' disclosure: nothing here is signed.
+    await page.locator(".site-header button, .card-settings button").count(),
+  );
+  const bot = page.getByRole("link", { name: "Open in Telegram" });
+  await expect(bot).toHaveAttribute("href", /^https:\/\/t\.me\/\w+\?start=example$/u);
+  await expect(bot).toHaveAttribute("rel", "noreferrer");
+});
+
+test("closing everything is an estimate with its steps, and says why it cannot start", async ({
+  page,
+}) => {
+  await open(page, "/account/example");
+  await page.getByRole("link", { name: "Close everything" }).click();
+  await expect(page.locator("#screen-title")).toHaveText("Close everything");
+  await expect(page.getByText(/Back to your wallet: \$[\d,]+/u)).toBeVisible();
+  await expect(page.locator("main ol > li")).toHaveCount(4);
+  const start = page.getByRole("button", { name: "Start closing" });
+  await expect(start).toHaveAttribute("aria-disabled", "true");
+  await start.click({ force: true });
+  await expect(page.locator("#screen-title")).toHaveText("Close everything");
+  await expect(page.getByText("This is an example: there is nothing to close.")).toBeVisible();
+});
+
+test("an address the app does not know opens the home page", async ({ page }) => {
+  await open(page, "/no/such/place");
+  await expect(page.locator("#screen-title")).toHaveText(
+    "No venue should liquidate a healthy portfolio",
+  );
+});
+
+test.describe("the built page's content security policy", () => {
+  // The check has the browser refuse two scripts, which it reports to the console.
+  test.use({ expectedErrors: /Content Security Policy/u });
+
+  test("allows scripts, styles and requests only from where the app needs them", async ({
+    page,
+  }) => {
+    await open(page, "/");
+    const policy = await page
+      .locator('meta[http-equiv="Content-Security-Policy"]')
+      .getAttribute("content");
+    expect(policy?.split("; ")).toEqual([
+      "default-src 'none'",
+      "script-src 'self' 'wasm-unsafe-eval'",
+      "style-src 'self'",
+      "img-src 'self' data:",
+      "font-src 'self'",
+      "connect-src 'self' https://perp-api.phoenix.trade",
+      "base-uri 'none'",
+      "form-action 'none'",
+    ]);
+    // The policy is in force: a script from elsewhere and an inline one are refused.
+    const refused = await page.evaluate(
+      () =>
+        new Promise<string[]>((resolve) => {
+          const seen: string[] = [];
+          document.addEventListener("securitypolicyviolation", (event) => {
+            seen.push(event.effectiveDirective);
+            if (seen.length === 2) {
+              resolve(seen);
+            }
+          });
+          const outside = document.createElement("script");
+          outside.src = "https://example.com/x.js";
+          const inline = document.createElement("script");
+          inline.textContent = "window.__inline = true";
+          document.head.append(outside, inline);
+        }),
+    );
+    expect(refused).toEqual(["script-src-elem", "script-src-elem"]);
+    expect(await page.evaluate(() => "__inline" in window)).toBe(false);
+  });
+});
+
+test("the first screen stays within its budget of code", async ({ page }) => {
+  const sizes = { script: 0, style: 0 };
+  page.on("response", async (response) => {
+    const kind = response.request().resourceType();
+    if (kind === "script" || kind === "stylesheet") {
+      const size = gzipSync(await response.body()).length;
+      sizes[kind === "script" ? "script" : "style"] += size;
+    }
+  });
+  await open(page, "/");
+  await page.waitForLoadState("networkidle");
+  // Compressed, in kB: what a visitor's browser fetches before the home page works.
+  expect(Math.round(sizes.script / 1_000)).toBeLessThanOrEqual(220);
+  expect(Math.round(sizes.style / 1_000)).toBeLessThanOrEqual(20);
+  expect(sizes.script).toBeGreaterThan(0);
+});

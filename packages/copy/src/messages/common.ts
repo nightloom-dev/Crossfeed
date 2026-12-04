@@ -19,6 +19,7 @@ export const common = {
   "common.done.button": { ru: "Готово", en: "Done" },
   "common.refresh.button": { ru: "Обновить", en: "Refresh" },
   "common.retry.button": { ru: "Повторить", en: "Retry" },
+  "common.loading": { ru: "Загружаем…", en: "Loading…" },
   "common.approx": { ru: "≈ {value}", en: "≈ {value}" },
   "common.beyond": { ru: "дальше {value}", en: "beyond {value}" },
   "common.view.label": { ru: "Показать", en: "Show as" },
@@ -32,6 +33,12 @@ export const common = {
 
   "nav.main.label": { ru: "Разделы счёта", en: "Account sections" },
   "nav.skipToContent": { ru: "Перейти к содержимому", en: "Skip to content" },
+  "nav.site.label": { ru: "Разделы сайта", en: "Site sections" },
+  "nav.check": { ru: "Проверка кошелька", en: "Wallet check" },
+  "nav.crashTest": { ru: "Crash test", en: "Crash test" },
+  "nav.example": { ru: "Пример счёта", en: "Example account" },
+  "nav.funds": { ru: "Средства", en: "Funds" },
+  "nav.loan": { ru: "Заём", en: "Loan" },
   "nav.overview": { ru: "Обзор", en: "Overview" },
   "nav.strategies": { ru: "Стратегии", en: "Strategies" },
   "nav.trade": { ru: "Торговля", en: "Trade" },
@@ -108,6 +115,10 @@ export const common = {
   "tx.awaitingSignature.note": {
     ru: "Отменить подпись можно в кошельке.",
     en: "You can cancel the signature in your wallet.",
+  },
+  "tx.fee.note": {
+    ru: "Комиссия сети за эту транзакцию: {fee}.",
+    en: "Network fee for this transaction: {fee}.",
   },
   "tx.failed.body": {
     ru: "{reason} Деньги на месте, кроме комиссии сети. Попробуйте ещё раз, а если не выйдет, напишите в поддержку.",

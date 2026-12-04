@@ -23,6 +23,7 @@ import {
   type Rule,
   recordOf,
   replay,
+  SLIPPAGE_CEILING,
   scalePrices,
   stateOf,
   type TimedEvent,
@@ -59,13 +60,6 @@ export interface Rules extends Rule {
  * (docs/ux/flows.md, 6).
  */
 export const TIMELOCK_MINUTES = 60;
-
-/**
- * The most slippage the settings may allow, in basis points: the rule's `MAX_SLIPPAGE`
- * (`crates/ballast-math/src/settings.rs`), which its settings check enforces. The
- * settings' hint names it.
- */
-export const SLIPPAGE_CEILING = 1_000;
 
 /** Every scenario, generated with `rule`. */
 export function generate(rule: Rules): PrototypeData {

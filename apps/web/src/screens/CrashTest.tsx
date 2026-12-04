@@ -106,6 +106,7 @@ function Playback({ test }: { readonly test: CrashTest }) {
     <div className="check-found">
       <Card title={moment}>
         <Chart test={test} minute={minute} />
+        <Legend />
         <div className="crash-controls">
           <Button
             variant="primary"
@@ -295,41 +296,89 @@ const HEIGHT = 160;
  */
 function Chart({ test, minute }: { readonly test: CrashTest; readonly minute: number }) {
   const i18n = useI18n();
+  const clipId = useId();
   const last = test.frames.length - 1;
-  const line = useMemo(() => {
+  const { line, area, start } = useMemo(() => {
     const prices = test.frames.map((frame) => Number(frame.prices.sol));
     const low = Math.min(...prices);
     const span = Math.max(...prices) - low || 1;
     // Room above and below the line for the two rows of marks.
     const y = (price: number) => 30 + (1 - (price - low) / span) * (HEIGHT - 60);
     const stride = Math.max(1, Math.floor(prices.length / 500));
-    return prices
+    const points = prices
       .filter((_, at) => at % stride === 0 || at === last)
       .map((price, at) => `${(Math.min(at * stride, last) / last) * WIDTH},${y(price)}`)
       .join(" ");
+    return {
+      line: points,
+      area: `0,${HEIGHT - 24} ${points} ${WIDTH},${HEIGHT - 24}`,
+      start: y(prices[0] ?? low),
+    };
   }, [test, last]);
   const x = (at: number) => (at / last) * WIDTH;
   return (
-    <svg
-      className="crash-chart"
-      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-      preserveAspectRatio="none"
-      role="img"
-      aria-label={i18n.t("crashTest.chart.label")}
-    >
-      <polyline className="crash-line" points={line} />
-      {test.events.map((event, index) => (
-        <line
-          // biome-ignore lint/suspicious/noArrayIndexKey: the events never change.
-          key={index}
-          className={event.event.kind === "acted" ? "crash-mark" : "crash-mark is-liquidation"}
-          x1={x(event.minute)}
-          x2={x(event.minute)}
-          y1={event.account === "plain" ? 2 : HEIGHT - 18}
-          y2={event.account === "plain" ? 18 : HEIGHT - 2}
-        />
-      ))}
-      <line className="crash-cursor" x1={x(minute)} x2={x(minute)} y1={0} y2={HEIGHT} />
-    </svg>
+    <div className="crash-plot">
+      {/* The rows of marks, named where they are; the legend says the same in words. */}
+      <p className="label" aria-hidden="true">
+        {i18n.t("crashTest.plain.title")}
+      </p>
+      <svg
+        className="crash-chart"
+        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+        preserveAspectRatio="none"
+        role="img"
+        aria-label={i18n.t("crashTest.chart.label")}
+      >
+        <clipPath id={clipId}>
+          <rect x={0} y={0} width={x(minute)} height={HEIGHT} />
+        </clipPath>
+        <line className="crash-start" x1={0} x2={WIDTH} y1={start} y2={start} />
+        <polyline className="crash-line" points={line} />
+        {/* What has played: the price so far, over its ground. */}
+        <g clipPath={`url(#${clipId})`}>
+          <polygon className="crash-area" points={area} />
+          <polyline className="crash-line is-played" points={line} />
+        </g>
+        {test.events.map((event, index) => (
+          <line
+            // biome-ignore lint/suspicious/noArrayIndexKey: the events never change.
+            key={index}
+            className={[
+              "crash-mark",
+              event.event.kind === "acted" ? null : "is-liquidation",
+              event.minute > minute ? "is-ahead" : null,
+            ]
+              .filter(Boolean)
+              .join(" ")}
+            x1={x(event.minute)}
+            x2={x(event.minute)}
+            y1={event.account === "plain" ? 2 : HEIGHT - 18}
+            y2={event.account === "plain" ? 18 : HEIGHT - 2}
+          />
+        ))}
+        <line className="crash-cursor" x1={x(minute)} x2={x(minute)} y1={0} y2={HEIGHT} />
+      </svg>
+      <p className="label" aria-hidden="true">
+        {i18n.t("crashTest.guarded.title")}
+      </p>
+    </div>
+  );
+}
+
+/** What the chart's line and marks are; the marks' colors are the chart's own classes. */
+function Legend() {
+  const i18n = useI18n();
+  return (
+    <div className="crash-legend note">
+      <ul>
+        {(["price", "acted", "liquidation"] as const).map((key) => (
+          <li key={key}>
+            <span className={`crash-key crash-key-${key}`} aria-hidden="true" />
+            {i18n.t(`crashTest.legend.${key}`)}
+          </li>
+        ))}
+      </ul>
+      <p className="visually-hidden">{i18n.t("crashTest.legend.rows")}</p>
+    </div>
   );
 }

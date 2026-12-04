@@ -8,6 +8,7 @@ import { NETWORK_FEE } from "@ballast/sdk/risk";
 import { Button, Card, Choice, Preview, stateChange, useI18n } from "@ballast/ui";
 import type { Address } from "@solana/kit";
 import { useState } from "react";
+import { useStaleReason } from "../account.js";
 import {
   DECIMALS,
   type Funds,
@@ -79,6 +80,7 @@ function Form({
   const amount = "amount" in parsed ? parsed.amount : null;
   const account = funds.reading.address;
   const borrowing = move === "borrow";
+  const stale = useStaleReason(account, i18n);
 
   if (state.phase === "confirmed" && amount !== null) {
     return (
@@ -147,6 +149,8 @@ function Form({
         <Button
           variant="primary"
           busy={state.busy}
+          // Repaying lowers risk, so it stays available on data that is out of date.
+          unavailable={borrowing ? stale : null}
           onClick={() => {
             if (amount !== null) {
               void loanInstructions(funds, wallet, move, amount).then((instructions) =>

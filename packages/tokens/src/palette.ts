@@ -8,8 +8,11 @@ import type { Hex } from "./color.js";
  * Steps are named so that a higher number is darker within a ramp; a test checks it.
  * Where the values come from:
  *
- * - Grays and the blue ramp: the reference palette of the data-visualization method the
- *   charts follow.
+ * - The blue ramp: the reference palette of the data-visualization method the charts
+ *   follow.
+ * - Grays: the reference grays at their own lightness, turned a little toward the blue
+ *   ramp's hue (OKLCH hue 258, chroma at most 0.026), so that surfaces and text read as
+ *   one cool family with the accent. The dark surfaces sit a step closer to the page.
  * - Status marks (green-500, amber-400, orange-400, red-600): the reference status
  *   colors, moved slightly (at most 4.2 ΔE) so that every pair of them stays apart for
  *   people with protanopia or deuteranopia, not only neighbors.
@@ -20,32 +23,27 @@ import type { Hex } from "./color.js";
  */
 export const palette = {
   "gray-0": "#ffffff",
-  "gray-25": "#f9f9f9",
-  "gray-50": "#f2f2f2",
-  "gray-75": "#efefef",
-  "gray-100": "#e7e7e7",
-  "gray-200": "#c2c2c2",
-  "gray-300": "#9c9c9c",
-  "gray-400": "#8a8a8a",
-  "gray-500": "#757575",
-  "gray-600": "#666666",
-  "gray-700": "#474747",
-  "gray-800": "#303030",
-  "gray-850": "#262626",
-  "gray-875": "#222222",
-  "gray-900": "#191919",
-  "gray-950": "#0b0b0b",
+  "gray-25": "#f8f9fb",
+  "gray-50": "#f0f2f5",
+  "gray-75": "#edeff3",
+  "gray-100": "#e4e7ed",
+  "gray-200": "#bdc3cb",
+  "gray-300": "#959da9",
+  "gray-400": "#828b98",
+  "gray-500": "#6c7683",
+  "gray-600": "#5d6775",
+  "gray-700": "#3f4854",
+  "gray-800": "#28303a",
+  "gray-850": "#1f252e",
+  "gray-875": "#1a2028",
+  "gray-900": "#11161e",
+  "gray-950": "#080b11",
 
   "blue-50": "#e7f1fe",
-  "blue-150": "#b6d5f8",
-  "blue-200": "#9dc8f7",
-  "blue-250": "#84b9f3",
   "blue-300": "#6aabf1",
   "blue-400": "#338ced",
   "blue-450": "#257de0",
   "blue-550": "#1b64be",
-  "blue-600": "#1757ac",
-  "blue-650": "#0f4a96",
   "blue-950": "#1b2737",
 
   "green-50": "#e5f6e4",

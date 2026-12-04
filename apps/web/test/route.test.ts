@@ -16,6 +16,7 @@ describe("routes", () => {
     ["/account/abc/autopilot", { screen: "account", account: "abc", page: "autopilot" }],
     ["/account/abc/withdraw", { screen: "account", account: "abc", page: "withdraw" }],
     ["/account/abc/loan", { screen: "account", account: "abc", page: "loan" }],
+    ["/account/example/close", { screen: "account", account: "example", page: "close" }],
     ["/account/abc/else", { screen: "home" }],
     ["/check/abc/history", { screen: "home" }],
     ["/connect", { screen: "connect" }],

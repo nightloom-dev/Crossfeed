@@ -19,9 +19,6 @@ import { type Address, getBase64Encoder, type Instruction } from "@solana/kit";
 import { useEffect, useState } from "react";
 import { rpc } from "./rpc.js";
 
-/** The fee of a transaction one wallet signs, in lamports. */
-export const SIGNATURE_FEE = 5_000n;
-
 export interface Creation {
   /** The address the account will have. */
   readonly account: Address;

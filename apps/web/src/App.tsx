@@ -1,27 +1,39 @@
 /**
- * The page: the header, the screen the address names, and the live regions screen readers
+ * The page: the shell, the screen the address names, and the live regions screen readers
  * hear. Navigation moves focus to the new screen's heading (docs/ux/accessibility.md,
  * «Фокус»).
  */
 import { AnnouncerProvider, LiveRegions, useI18n } from "@ballast/ui";
 import { type Address, isAddress } from "@solana/kit";
-import { useEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import { type AccountPage, formatRoute, useRoute } from "./route.js";
 import { EXAMPLE } from "./rpc.js";
-import { AccountOverview } from "./screens/Account.js";
-import { Autopilot } from "./screens/Autopilot.js";
 import { CheckResult, Home } from "./screens/Check.js";
 import { Connect, WalletCorner } from "./screens/Connect.js";
-import { CrashTestScreen } from "./screens/CrashTest.js";
-import { Create } from "./screens/Create.js";
-import { Deposit } from "./screens/Deposit.js";
-import { AccountHistory } from "./screens/History.js";
-import { Loan } from "./screens/Loan.js";
-import { SCREEN_TITLE_ID } from "./screens/parts.js";
-import { Withdraw } from "./screens/Withdraw.js";
+import { focusScreenTitle, Reading } from "./screens/parts.js";
+import { PRODUCT, Shell } from "./shell.js";
 
-/** The product's name, which is not translated. */
-const PRODUCT = "Crossfeed";
+// The first screen is the home page's: every other screen's code is fetched when it is opened.
+const AccountOverview = lazy(async () => ({
+  default: (await import("./screens/Account.js")).AccountOverview,
+}));
+const Autopilot = lazy(async () => ({
+  default: (await import("./screens/Autopilot.js")).Autopilot,
+}));
+const ExampleAutopilot = lazy(async () => ({
+  default: (await import("./screens/Autopilot.js")).ExampleAutopilot,
+}));
+const CloseAll = lazy(async () => ({ default: (await import("./screens/Close.js")).CloseAll }));
+const CrashTestScreen = lazy(async () => ({
+  default: (await import("./screens/CrashTest.js")).CrashTestScreen,
+}));
+const Create = lazy(async () => ({ default: (await import("./screens/Create.js")).Create }));
+const Deposit = lazy(async () => ({ default: (await import("./screens/Deposit.js")).Deposit }));
+const AccountHistory = lazy(async () => ({
+  default: (await import("./screens/History.js")).AccountHistory,
+}));
+const Loan = lazy(async () => ({ default: (await import("./screens/Loan.js")).Loan }));
+const Withdraw = lazy(async () => ({ default: (await import("./screens/Withdraw.js")).Withdraw }));
 
 /** Whether `name` is an address or the example in its place. */
 const named = (name: string): name is Address | typeof EXAMPLE =>
@@ -36,13 +48,17 @@ const PAGE_TITLE = {
   withdraw: "funds.withdraw.title",
   loan: "loan.title",
   autopilot: "autopilot.title",
+  close: "closeAll.title",
 } as const satisfies Record<AccountPage, string>;
 
 export function App() {
   const i18n = useI18n();
   const [route, go] = useRoute();
   const OwnerPage =
-    route.screen === "account" && route.page !== undefined && route.page !== "history"
+    route.screen === "account" &&
+    route.page !== undefined &&
+    route.page !== "history" &&
+    route.page !== "close"
       ? OWNER_PAGES[route.page]
       : null;
   const shown = useRef<string | null>(null);
@@ -63,48 +79,47 @@ export function App() {
     document.title = title === null ? PRODUCT : `${title} — ${PRODUCT}`;
     const place = formatRoute(route);
     if (shown.current !== null && shown.current !== place) {
-      document.getElementById(SCREEN_TITLE_ID)?.focus();
+      focusScreenTitle();
     }
     shown.current = place;
   }, [route, i18n]);
 
   return (
     <AnnouncerProvider>
-      <header className="site-header web-header">
-        <a
-          className="web-brand"
-          href="/"
-          onClick={(event) => {
-            event.preventDefault();
-            go({ screen: "home" });
-          }}
-        >
-          {PRODUCT}
-        </a>
-        {route.screen === "connect" ? null : <WalletCorner go={go} />}
-      </header>
-      <main id="main" tabIndex={-1}>
-        <div className="screen">
-          {route.screen === "check" && named(route.wallet) ? (
-            <CheckResult key={route.wallet} wallet={route.wallet} go={go} />
-          ) : route.screen === "account" && named(route.account) && route.page === "history" ? (
-            <AccountHistory key={route.account} account={route.account} go={go} />
-          ) : route.screen === "account" && OwnerPage !== null && isAddress(route.account) ? (
-            <OwnerPage key={route.account} account={route.account} go={go} />
-          ) : route.screen === "account" && named(route.account) ? (
-            <AccountOverview key={route.account} account={route.account} go={go} />
-          ) : route.screen === "connect" ? (
-            <Connect go={go} />
-          ) : route.screen === "new" ? (
-            <Create go={go} />
-          ) : route.screen === "crash-test" ? (
-            <CrashTestScreen />
-          ) : (
-            <Home go={go} />
-          )}
+      <Shell
+        route={route}
+        go={go}
+        wallet={route.screen === "connect" ? null : <WalletCorner go={go} />}
+      >
+        <div className={OwnerPage === null ? "screen" : "screen screen-form"}>
+          <Suspense fallback={<Reading>{i18n.t("common.loading")}</Reading>}>
+            {route.screen === "check" && named(route.wallet) ? (
+              <CheckResult key={route.wallet} wallet={route.wallet} go={go} />
+            ) : route.screen === "account" && named(route.account) && route.page === "history" ? (
+              <AccountHistory key={route.account} account={route.account} />
+            ) : route.screen === "account" && named(route.account) && route.page === "close" ? (
+              <CloseAll key={route.account} account={route.account} />
+            ) : route.screen === "account" &&
+              route.account === EXAMPLE &&
+              route.page === "autopilot" ? (
+              <ExampleAutopilot />
+            ) : route.screen === "account" && OwnerPage !== null && isAddress(route.account) ? (
+              <OwnerPage key={route.account} account={route.account} go={go} />
+            ) : route.screen === "account" && named(route.account) ? (
+              <AccountOverview key={route.account} account={route.account} go={go} />
+            ) : route.screen === "connect" ? (
+              <Connect go={go} />
+            ) : route.screen === "new" ? (
+              <Create go={go} />
+            ) : route.screen === "crash-test" ? (
+              <CrashTestScreen />
+            ) : (
+              <Home go={go} />
+            )}
+          </Suspense>
         </div>
         <LiveRegions />
-      </main>
+      </Shell>
     </AnnouncerProvider>
   );
 }

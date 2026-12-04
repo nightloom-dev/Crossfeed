@@ -1,7 +1,7 @@
 /**
  * A transaction's way from the click to its landing, with the RPC and the wallet faked.
  */
-import { applySettingsInstruction, findProgramError } from "@ballast/sdk";
+import { applySettingsInstruction, findProgramError, unitLimit } from "@ballast/sdk";
 import { createI18n } from "@ballast/ui";
 import { address } from "@solana/kit";
 import { describe, expect, it, vi } from "vitest";
@@ -51,6 +51,38 @@ describe("run", () => {
     expect(end).toEqual({ phase: "confirmed", busy: false, signature: SIGNATURE });
     expect(phases).toEqual(["awaitingSignature", "sent"]);
     expect(sent).toHaveLength(1);
+  });
+
+  it("tells what the transaction costs before the wallet is asked", async () => {
+    const { rpc } = rpcSaying(OK);
+    Object.assign(rpc, {
+      getRecentPrioritizationFees: () => ({
+        send: async () => [{ slot: 1n, prioritizationFee: 1_000_000n }],
+      }),
+    });
+    const fees: (bigint | undefined)[] = [];
+    await run({ rpc, sign }, PAYER, INSTRUCTIONS, (state) => fees.push(state.fee));
+    // The signature's 5,000 lamports, and the SDK's ceiling of 50,000 micro-lamports a unit.
+    expect(fees[0]).toBe(5_000n + (BigInt(unitLimit(20_000)) * 50_000n) / 1_000_000n);
+    expect(fees[1]).toBeUndefined();
+  });
+
+  it("offers the priority fee recent transactions paid, and none when the RPC tells none", async () => {
+    const priced = (wire: string | undefined) =>
+      Buffer.from(wire ?? "", "base64")
+        .toString("hex")
+        .includes("03d204000000000000");
+    const plain = rpcSaying(OK);
+    await run({ rpc: plain.rpc, sign }, PAYER, INSTRUCTIONS, () => {});
+    expect(priced(plain.sent[0])).toBe(false);
+    const busy = rpcSaying(OK);
+    Object.assign(busy.rpc, {
+      getRecentPrioritizationFees: () => ({
+        send: async () => [{ slot: 1n, prioritizationFee: 1_234n }],
+      }),
+    });
+    await run({ rpc: busy.rpc, sign }, PAYER, INSTRUCTIONS, () => {});
+    expect(priced(busy.sent[0])).toBe(true);
   });
 
   it("asks the wallet nothing when the simulation fails, and names the program's error", async () => {

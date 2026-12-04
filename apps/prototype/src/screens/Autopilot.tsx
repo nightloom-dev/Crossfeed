@@ -13,10 +13,10 @@ import {
   Button,
   Card,
   Choice,
-  CollapsibleCard,
   Dialog,
   modeChange,
   Preview,
+  SettingsCard,
   SignActions,
   StatusLine,
 } from "@ballast/ui";
@@ -47,7 +47,7 @@ function focusChosenMode() {
 }
 
 export function Autopilot() {
-  const { session } = usePrototype();
+  const { data, scenario, session } = usePrototype();
   const i18n = useI18n();
   const { state } = useCurrent();
   return (
@@ -60,7 +60,7 @@ export function Autopilot() {
           <div className="autopilot-side">
             {session.pending === null ? null : <PendingCard pending={session.pending} />}
             <ModeCard />
-            <SettingsCard />
+            <SettingsCard settings={scenario.settings} slippageCeiling={data.slippageCeiling} />
           </div>
           <History />
         </div>
@@ -274,77 +274,6 @@ function PendingCard({ pending }: { readonly pending: PendingChange }) {
       </div>
       <TxStatus phase={tx.phase} />
     </section>
-  );
-}
-
-/** The advanced settings, read only in the prototype: each value and why it is what it is. */
-function SettingsCard() {
-  const { scenario, data } = usePrototype();
-  const i18n = useI18n();
-  const { trading, lending, maxSlippage, deleverageOrder, returnThreshold } = scenario.settings;
-  const level = (label: string, value: number) => `${label} ${i18n.bps(value)}`;
-  const items = [
-    {
-      id: "marginBand",
-      label: i18n.t("autopilot.settings.marginBand.label"),
-      value: [
-        level(i18n.t("autopilot.settings.min.label"), trading.min),
-        level(i18n.t("autopilot.settings.target.label"), trading.target),
-        level(i18n.t("autopilot.settings.max.label"), trading.max),
-      ].join(" · "),
-      hint: i18n.t("autopilot.settings.marginBand.hint"),
-    },
-    {
-      id: "debtBand",
-      label: i18n.t("autopilot.settings.debtBand.label"),
-      value: [
-        level(i18n.t("autopilot.settings.target.label"), lending.target),
-        level(i18n.t("autopilot.settings.trigger.label"), lending.trigger),
-      ].join(" · "),
-      hint: i18n.t("autopilot.settings.debtBand.hint"),
-    },
-    {
-      id: "borrowCap",
-      label: i18n.t("autopilot.settings.borrowCap.label"),
-      value: i18n.bps(lending.borrowCapLtv),
-      hint: i18n.t("autopilot.settings.borrowCap.hint"),
-    },
-    {
-      id: "returnThreshold",
-      label: i18n.t("autopilot.settings.returnThreshold.label"),
-      value: i18n.usd(returnThreshold),
-      hint: i18n.t("autopilot.settings.returnThreshold.hint"),
-    },
-    {
-      id: "slippage",
-      label: i18n.t("autopilot.settings.slippage.label"),
-      value: i18n.bps(maxSlippage),
-      hint: i18n.t("autopilot.settings.slippage.hint", { max: i18n.bps(data.slippageCeiling) }),
-    },
-    {
-      id: "order",
-      label: i18n.t("autopilot.settings.order.label"),
-      value: i18n.t(
-        deleverageOrder === "tradingFirst"
-          ? "autopilot.settings.order.hedgeFirst"
-          : "autopilot.settings.order.collateralFirst",
-      ),
-      hint: i18n.t("autopilot.settings.order.hint"),
-    },
-  ];
-  return (
-    <CollapsibleCard title={i18n.t("autopilot.settings.advanced.title")} className="card-settings">
-      <dl className="settings">
-        {items.map((item) => (
-          <div key={item.id} className="setting">
-            <dt>{item.label}</dt>
-            <dd className="setting-value">{item.value}</dd>
-            <dd className="setting-hint">{item.hint}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="note">{i18n.t("autopilot.settings.defaults.note")}</p>
-    </CollapsibleCard>
   );
 }
 

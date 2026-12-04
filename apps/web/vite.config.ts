@@ -1,5 +1,5 @@
 import react from "@vitejs/plugin-react";
-import { defineConfig, type ProxyOptions } from "vite";
+import { defineConfig, loadEnv, type Plugin, type ProxyOptions } from "vite";
 
 /**
  * Workspace packages are read from their TypeScript sources (the `source` export
@@ -25,10 +25,48 @@ const proxy: Record<string, ProxyOptions> = {
   },
 };
 
-export default defineConfig({
-  plugins: [react()],
+/** Phoenix's API, which the app asks for the markets (`PHOENIX_API_URL` of the SDK). */
+const PHOENIX_API = "https://perp-api.phoenix.trade";
+
+/**
+ * The built page's content security policy (`ballast-plan.md`, 8.6; threat T-70): scripts,
+ * styles and fonts only from the site itself, WebAssembly for the decision rule, requests
+ * only to the site (its `/rpc`), to Phoenix's API and to `rpc`, the RPC the build names, if
+ * any. A wallet's icon is a `data:` image. The development server is left without it: it
+ * styles the page with inline `<style>`.
+ *
+ * A `<meta>` cannot say who may frame the page: the host sends `frame-ancestors 'none'`.
+ */
+function contentSecurityPolicy(rpc: string | undefined): Plugin {
+  const policy = [
+    "default-src 'none'",
+    "script-src 'self' 'wasm-unsafe-eval'",
+    "style-src 'self'",
+    "img-src 'self' data:",
+    "font-src 'self'",
+    `connect-src ${["'self'", PHOENIX_API, ...(rpc === undefined ? [] : [new URL(rpc).origin])].join(" ")}`,
+    "base-uri 'none'",
+    "form-action 'none'",
+  ].join("; ");
+  return {
+    name: "ballast-content-security-policy",
+    apply: "build",
+    transformIndexHtml: () => [
+      {
+        tag: "meta",
+        attrs: { "http-equiv": "Content-Security-Policy", content: policy },
+        injectTo: "head-prepend",
+      },
+    ],
+  };
+}
+
+export default defineConfig(({ mode }) => ({
+  // biome-ignore lint/complexity/useLiteralKeys: noPropertyAccessFromIndexSignature needs brackets.
+  plugins: [react(), contentSecurityPolicy(loadEnv(mode, process.cwd(), "VITE_")["VITE_RPC_URL"])],
   resolve: { conditions },
-  build: { target: "es2023" },
+  // Every font is a file: one inlined as a `data:` address would need the policy to allow those.
+  build: { target: "es2023", assetsInlineLimit: 0 },
   server: { proxy },
   preview: { proxy },
-});
+}));

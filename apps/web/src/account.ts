@@ -4,11 +4,11 @@
  * model opens it, at the model's round prices: it reads nothing.
  */
 import { loadBallastMath, type Settings } from "@ballast/math";
-import { isKnownSettings, readAccount } from "@ballast/sdk";
+import { type AccountReading, isKnownSettings, readAccount } from "@ballast/sdk";
 import {
   type Account,
   DEFAULT_SETTINGS,
-  hasPositions,
+  holdsNothing,
   type Jlp,
   jlpBasket,
   OPENING,
@@ -19,12 +19,15 @@ import {
   type State,
   stateOf,
 } from "@ballast/sdk/risk";
+import type { I18n } from "@ballast/ui";
 import type { Address } from "@solana/kit";
-import { useEffect, useState } from "react";
+import { useEffect, useReducer, useState, useSyncExternalStore } from "react";
 import { EXAMPLE, rpc } from "./rpc.js";
 
 /** What the overview shows of an account. */
 export interface AccountShown {
+  /** The wallet that owns the account; `null` for the example. */
+  readonly owner: Address | null;
   /** The autopilot's settings in force. */
   readonly settings: Settings;
   /** When settings waiting for the time lock take effect, in milliseconds; `null` if none wait. */
@@ -40,13 +43,21 @@ export type AccountState =
   | { readonly status: "error" }
   /** No Ballast account at the address. */
   | { readonly status: "none" }
-  | { readonly status: "done"; readonly account: AccountShown };
+  | {
+      readonly status: "done";
+      readonly account: AccountShown;
+      /** When the chain was read for it, in Unix milliseconds. */
+      readonly readAt: number;
+      /** The last reading failed: what is shown is older than it should be. */
+      readonly stale: boolean;
+    };
 
 /** The capital the example opens with. */
 export const EXAMPLE_CAPITAL = OPENING.capital;
 
 interface Held {
   readonly address: string;
+  readonly owner: Address | null;
   readonly model: Account;
   readonly jlp: Jlp;
   readonly prices: Prices;
@@ -58,18 +69,13 @@ interface Held {
 /** What the screen shows of what an account holds. */
 export function shown(held: Held, rule: Rule): AccountShown {
   const { model, jlp, prices, settings } = held;
-  const empty =
-    model.jlp === 0n &&
-    model.debt === 0n &&
-    model.margin === 0n &&
-    model.idle === 0n &&
-    !hasPositions(model);
   return {
+    owner: held.owner,
     settings,
     pendingAt: held.pendingAt,
     // ponytail: no history yet, so the yield counts no fees of the autopilot's past actions.
     // The events' reader (`readTransactionEvents`) gives them once the account screen has a history.
-    state: empty
+    state: holdsNothing(model)
       ? null
       : stateOf(model, jlp, prices, rule, settings, {
           address: held.address,
@@ -84,6 +90,7 @@ export function exampleAccount(): Held {
   const jlp = jlpBasket(OPENING_PRICES);
   return {
     address: EXAMPLE,
+    owner: null,
     model: open(OPENING, jlp, OPENING_PRICES),
     jlp,
     prices: OPENING_PRICES,
@@ -93,8 +100,93 @@ export function exampleAccount(): Held {
   };
 }
 
-async function read(address: Address): Promise<Held | null> {
-  const reading = await readAccount(rpc, address);
+/** How long a reading serves every part of the page that asks: the header, then the screen. */
+const READ_FOR = 10_000;
+/** How often a page that is looked at reads the chain again (`ballast-plan.md`, 8.5). */
+const READ_EVERY = 30_000;
+/** How old a reading may be before the page says it is out of date: two missed readings. */
+export const STALE_AFTER = 2 * READ_EVERY + READ_FOR;
+
+/** Whether what is shown of an account is out of date: its last reading failed, or is too old. */
+export function isStale(read: AccountState, now: number): boolean {
+  return read.status === "done" && (read.stale || now - read.readAt > STALE_AFTER);
+}
+
+const readings = new Map<
+  Address,
+  { readonly at: number; readonly reading: Promise<AccountReading | null> }
+>();
+let version = 0;
+const watchers = new Set<() => void>();
+
+/**
+ * The account at `address` as the chain has it; `null` if there is none. The header and the
+ * screen of one page share a reading, and one that failed is not kept.
+ */
+export function accountReading(address: Address): Promise<AccountReading | null> {
+  const kept = readings.get(address);
+  if (kept !== undefined && Date.now() - kept.at < READ_FOR) {
+    return kept.reading;
+  }
+  const reading = readAccount(rpc, address);
+  readings.set(address, { at: Date.now(), reading });
+  reading.catch(() => {
+    if (readings.get(address)?.reading === reading) {
+      readings.delete(address);
+    }
+  });
+  return reading;
+}
+
+/** Forgets what was read, so every part of the page reads again: after a transaction, or a retry. */
+export function forgetAccounts(): void {
+  readings.clear();
+  version += 1;
+  for (const watcher of watchers) {
+    watcher();
+  }
+}
+
+/** Has every part of the page read again, if anyone is looking: a kept reading older than `READ_FOR` is not reused. */
+function readAgain(): void {
+  if (document.visibilityState === "visible") {
+    version += 1;
+    for (const watcher of watchers) {
+      watcher();
+    }
+  }
+}
+
+let timer: number | undefined;
+
+/**
+ * Changes whenever accounts are to be read again: after {@link forgetAccounts}, every
+ * `READ_EVERY` while the page is looked at, and when it is looked at again.
+ */
+export function useReadings(): number {
+  return useSyncExternalStore(
+    (watcher) => {
+      watchers.add(watcher);
+      if (watchers.size === 1) {
+        timer = window.setInterval(readAgain, READ_EVERY);
+        document.addEventListener("visibilitychange", readAgain);
+      }
+      return () => {
+        watchers.delete(watcher);
+        if (watchers.size === 0) {
+          window.clearInterval(timer);
+          document.removeEventListener("visibilitychange", readAgain);
+        }
+      };
+    },
+    () => version,
+  );
+}
+
+async function read(address: Address): Promise<(Held & { readonly readAt: number }) | null> {
+  const asked = accountReading(address);
+  const readAt = readings.get(address)?.at ?? Date.now();
+  const reading = await asked;
   if (reading === null) {
     return null;
   }
@@ -104,40 +196,77 @@ async function read(address: Address): Promise<Held | null> {
   }
   return {
     address,
+    owner: account.owner,
     model: reading.model,
     jlp: positions.jlp,
     prices: positions.prices,
     settings: account.settings,
     pendingAt: account.pending === null ? null : Number(account.pending.effectiveAt) * 1_000,
     unsupported: reading.unsupported,
+    readAt,
   };
 }
 
-/** The account at `address`, or the example. A component keyed by the attempt reads it again. */
+/**
+ * The account at `address`, or the example. It is read again after {@link forgetAccounts},
+ * and what was read stays on the page meanwhile, marked stale if the new reading fails; a
+ * component keyed by the address starts over.
+ */
 export function useAccount(address: Address | typeof EXAMPLE): AccountState {
   const [state, setState] = useState<AccountState>({ status: "loading" });
+  const round = useReadings();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new round means "read again", but the example reads nothing
   useEffect(() => {
     let current = true;
-    setState({ status: "loading" });
-    const held = address === EXAMPLE ? exampleAccount() : read(address);
+    // A reading that failed is tried again in the reader's sight.
+    setState((was) => (was.status === "done" ? was : { status: "loading" }));
+    const held = address === EXAMPLE ? { ...exampleAccount(), readAt: Date.now() } : read(address);
     Promise.all([held, loadBallastMath()]).then(
       ([found, math]) => {
         if (current) {
           setState(
-            found === null ? { status: "none" } : { status: "done", account: shown(found, math) },
+            found === null
+              ? { status: "none" }
+              : {
+                  status: "done",
+                  account: shown(found, math),
+                  readAt: found.readAt,
+                  stale: false,
+                },
           );
         }
       },
       (error: unknown) => {
         console.error("reading the account failed", error);
         if (current) {
-          setState({ status: "error" });
+          setState((was) =>
+            was.status === "done" ? { ...was, stale: true } : { status: "error" },
+          );
         }
       },
     );
     return () => {
       current = false;
     };
-  }, [address]);
+  }, [address, address === EXAMPLE ? 0 : round]);
   return state;
+}
+
+/** The time now, in Unix milliseconds, told again every second. */
+export function useNow(): number {
+  const [, tick] = useReducer((count: number) => count + 1, 0);
+  useEffect(() => {
+    const timer = window.setInterval(tick, 1_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return Date.now();
+}
+
+/**
+ * Why the owner cannot now do what adds risk to the account at `address`, or `null`: its
+ * data is out of date, as the header says, and the preview would be of another moment
+ * (docs/ux/design-system.md). What lowers risk stays available.
+ */
+export function useStaleReason(address: Address, i18n: Pick<I18n, "t">): string | null {
+  return isStale(useAccount(address), useNow()) ? i18n.t("banner.stale.title") : null;
 }

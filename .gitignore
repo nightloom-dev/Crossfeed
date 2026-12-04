@@ -23,6 +23,9 @@ playwright-report/
 *.keypair.json
 id.json
 
+# What the notifier keeps: chats and the accounts they follow.
+/services/notifier/data/
+
 # Misc
 *.log
 .DS_Store

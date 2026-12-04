@@ -3,23 +3,26 @@ import { Button, Card, TxStatus, useI18n } from "@ballast/ui";
 import type { Address } from "@solana/kit";
 import { type ReactNode, useId, useState } from "react";
 import { amountText, DECIMALS, type Funds, parseAmount, useFunds } from "../funds.js";
+import { RouteLink } from "../shell.js";
 import { problemText, type useTransaction } from "../tx.js";
 import { useWallet } from "../wallet.js";
 import { type Go, ReadError, Reading, Title } from "./parts.js";
 
 /**
- * A screen only the account's owner acts on: its title, the way back, and `children` once
- * the owner's wallet is connected and the account is read.
+ * A screen only the account's owner acts on: its title, what `lead` puts under it, and
+ * `children` once the owner's wallet is connected and the account is read.
  */
 export function Owned({
   account,
   go,
   title,
+  lead,
   children,
 }: {
   readonly account: Address;
   readonly go: Go;
   readonly title: string;
+  readonly lead?: ReactNode;
   readonly children: (funds: Funds, wallet: Address, again: () => void) => ReactNode;
 }) {
   const i18n = useI18n();
@@ -30,11 +33,7 @@ export function Owned({
   return (
     <>
       <Title>{title}</Title>
-      <div className="actions">
-        <Button variant="quiet" onClick={() => go({ screen: "account", account })}>
-          {i18n.t("nav.overview")}
-        </Button>
-      </div>
+      {lead}
       {wallet === null ? (
         <Card title={i18n.t("wallet.connect.title")}>
           <p>{i18n.t("funds.connect.body")}</p>
@@ -50,6 +49,33 @@ export function Owned({
         </Read>
       )}
     </>
+  );
+}
+
+/** Adding and withdrawing are one section of the account: this switches between the two. */
+export function FundsTabs({
+  account,
+  go,
+  current,
+}: {
+  readonly account: Address;
+  readonly go: Go;
+  readonly current: "deposit" | "withdraw";
+}) {
+  const i18n = useI18n();
+  return (
+    <nav className="subnav" aria-label={i18n.t("funds.tabs.label")}>
+      {(["deposit", "withdraw"] as const).map((page) => (
+        <RouteLink
+          key={page}
+          to={{ screen: "account", account, page }}
+          go={go}
+          current={page === current}
+        >
+          {i18n.t(`funds.${page}.title`)}
+        </RouteLink>
+      ))}
+    </nav>
   );
 }
 
@@ -152,15 +178,32 @@ export function AmountField({
   );
 }
 
+/** While the wallet asks: what the transaction costs, and where to cancel it. */
+export function SigningNote({
+  state,
+}: {
+  readonly state: ReturnType<typeof useTransaction>["state"];
+}) {
+  const i18n = useI18n();
+  return state.phase === "awaitingSignature" ? (
+    <p className="note">
+      {state.fee === undefined
+        ? null
+        : `${i18n.t("tx.fee.note", {
+            fee: i18n.token(state.fee, 9, { symbol: "SOL", maxFractionDigits: 9 }),
+          })} `}
+      {i18n.t("tx.awaitingSignature.note")}
+    </p>
+  ) : null;
+}
+
 /** How the owner's transaction is going, and what went wrong with it. */
 export function Sending({ state }: { readonly state: ReturnType<typeof useTransaction>["state"] }) {
   const i18n = useI18n();
   return (
     <>
       <TxStatus phase={state.phase} />
-      {state.phase === "awaitingSignature" ? (
-        <p className="note">{i18n.t("tx.awaitingSignature.note")}</p>
-      ) : null}
+      <SigningNote state={state} />
       {state.problem === undefined ? null : (
         <Card title={i18n.t("error.title")}>
           <p>

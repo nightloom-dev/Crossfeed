@@ -1,8 +1,53 @@
-# Ballast
+# Crossfeed
 
 One Solana account across Kamino and Phoenix that keeps each venue solvent while the portfolio as a whole is healthy. No shared pool, no admin key over funds, withdrawals only to the owner.
 
-Status: early development. The risk math and the decision rule (phase 1) are in place, with a backtest on price history that chose their default settings. The mainnet fork for tests is in place (phase 0.2). The on-chain program has begun (phase 2): accounts, settings with a time lock and events, tested on the host. Building it for Solana (SBF), and every instruction that calls a venue, wait on the SBF toolchain. The UX groundwork (phase 7) is in place: users, principles, screens, copy, risk visualization, design tokens, accessibility requirements, and a clickable prototype checked for accessibility in a browser. Usability tests and the global update of the interface come after the implementation.
+The code, the packages and the documents call the project by its working name, Ballast.
+
+![The home page: what Crossfeed is, the wallet check, and an example portfolio's headroom with Crossfeed and without it](docs/screenshots/home.png)
+
+Built for the Solana hackathon "Perps and Prediction Markets" (December 2026). Everything in this repository was written during it: the first commit is of 3 December 2026.
+
+## The problem
+
+A hedged position lives on two venues. JLP is collateral on Kamino with a USDC loan against it; shorts on Phoenix cancel JLP's exposure to crypto. The portfolio as a whole is neutral, but each venue sees only its half:
+
+- crypto rises, the shorts lose, and Phoenix liquidates the hedge, although the collateral on Kamino has just gained as much;
+- crypto falls, the collateral loses, and Kamino liquidates the loan, although the shorts are in profit.
+
+Whoever runs this by hand watches two venues and moves USDC between them in time, at any hour.
+
+## What Crossfeed does
+
+Both positions belong to one program account. When a venue runs short while the other has room, the autopilot moves USDC between them: spare margin from Phoenix repays part of the Kamino loan, or a loan against the collateral tops up the margin on Phoenix. Anyone may send the autopilot's instructions, and the program itself checks that the move is due and how large it may be, so protection does not depend on a server of ours. The decision rule is one piece of Rust: the program runs it on chain and the site runs the same code as WebAssembly, so what the screen forecasts is what the program does.
+
+![How money moves: each venue alone and with Crossfeed, when prices fall](docs/screenshots/flow.png)
+
+## Why Solana
+
+One transaction touches Kamino and Phoenix from one program account, so a move between the venues is atomic: money never waits in between. Instructions that anyone can send are cheap enough to try on every price update.
+
+## What to look at
+
+| What | Where | State |
+|---|---|---|
+| The wallet check: any mainnet wallet's Kamino and Phoenix positions, at what price move each venue liquidates them, and what Crossfeed would change | `apps/web`, `/` | Reads mainnet, needs no wallet connection |
+| The crash test: two identical accounts on one price history, with the autopilot and without it | `apps/web`, `/crash-test` | A model with the real decision rule; no chain |
+| An account: headroom, where the money is, the venues' health, the autopilot's mode and settings, history, what closing everything returns | `apps/web`, `/account/example` | The example needs no chain; a real account is read from mainnet |
+| The owner's actions: create an account, add and withdraw funds, the loan, the autopilot's mode behind a time lock | `apps/web` | Built on the SDK's instruction builders, which are checked against the program's test vectors; not exercised on chain, since the program is not deployed |
+| Notifications in Telegram: a bot tells an account's followers what the autopilot did, in the words of the history screen | `services/notifier` | Not hosted yet: it runs where it is started (`services/notifier/README.md`). It answers commands and plays the February 2026 example; it watches the chain once the program is deployed |
+| Every flow end to end, with scenarios of a crash and of things going wrong | `apps/prototype` | A clickable prototype on the real decision rule; sends nothing |
+| The program, the fork of mainnet, the backtest | `programs/ballast`, `fork/`, `crates/` | See "Status" and the sections below |
+
+![The crash test: an invented 25% rise in 12 hours. The plain account's hedge is liquidated; the account with Crossfeed gets four moves from the autopilot](docs/screenshots/crash-test.png)
+
+![An account's overview](docs/screenshots/account.png)
+
+![What closing everything would return, step by step](docs/screenshots/close.png)
+
+## Status
+
+Early development. The risk math and the decision rule (phase 1) are in place, with a backtest on price history that chose their default settings. The mainnet fork for tests is in place (phase 0.2). The on-chain program has begun (phase 2): accounts, settings with a time lock and events, tested on the host. Building it for Solana (SBF), and every instruction that calls a venue, wait on the SBF toolchain. The UX groundwork (phase 7) is in place: users, principles, screens, copy, risk visualization, design tokens, accessibility requirements, and a clickable prototype checked for accessibility in a browser. Usability tests and the global update of the interface come after the implementation.
 
 ## Documents
 
@@ -36,6 +81,17 @@ make check
 
 The on-chain program (`programs/ballast/`) is written with Pinocchio (ADR 0004). Until it builds for Solana here, its tests run on the host: a harness hands each instruction the loader's input, and the runtime is modeled behind a trait, `Env`: time, rent, addresses, the System program and events. Instructions that call Kamino or Phoenix are tested on the fork once the program builds for SBF. `make rust-check` runs the tests. The program's interface is written down from its source: vectors of every instruction, account, event and error for the SDK (`programs/ballast/vectors/`, ADR 0004 and 0005) and references for people (`docs/reference/`). `make vectors` rewrites them after an intended change, and the tests fail while one is stale.
 
+## Web app
+
+The app (`apps/web/`) reads the chain through `/rpc` on its own origin. The development server passes that to the public mainnet RPC, which is slow and limits requests; `BALLAST_DEV_RPC` names another one. An RPC's key stays on the server: it never goes into a `VITE_*` variable, which would put it into the bundle.
+
+```bash
+pnpm install
+pnpm --filter @ballast/web dev
+```
+
+The site is in English. Without a wallet it shows the wallet check, the crash test and the example account. With a wallet (any that speaks the Wallet Standard and signs Solana transactions) it adds the owner's screens; they simulate each transaction before the wallet is asked to sign.
+
 ## Prototype
 
 A clickable prototype of the app for usability tests (`apps/prototype/`). Its numbers come from the real decision rule on a model of the strategy, and no transaction is sent anywhere. A bar at the top lets the facilitator pick a scenario, the language and the theme, and make things go wrong: data out of date, a venue with problems, a wallet that refuses to sign.
@@ -48,7 +104,7 @@ pnpm --filter @ballast/prototype dev
 make ux-check
 ```
 
-`make ux-check` builds the prototype and checks it in Chromium on every screen of every scenario: axe against WCAG 2.2 A and AA, layout at 320, 768 and 1280 px, the keyboard and focus, target sizes, reduced motion and contrast themes (`docs/ux/accessibility.md`, «Как проверяем»). CI runs it on every pull request. The first run downloads Chromium for Playwright. On Linux without the libraries Chromium needs, `pnpm --filter @ballast/prototype exec playwright install --with-deps chromium` installs them too.
+`make ux-check` builds the prototype and checks it in Chromium on every screen of every scenario: axe against WCAG 2.2 A and AA, layout at 320, 768 and 1280 px, the keyboard and focus, target sizes, reduced motion and contrast themes (`docs/ux/accessibility.md`, «Как проверяем»). It then builds the web app and checks its screens the same way: axe in both themes, layout at the three widths, what a visitor without a wallet does, the content security policy and the first screen's budget of code, all with the network closed. CI runs it on every pull request. The first run downloads Chromium for Playwright. On Linux without the libraries Chromium needs, `pnpm --filter @ballast/prototype exec playwright install --with-deps chromium` installs them too.
 
 For a usability session (phase 7) the prototype is one HTML file that opens from disk or any static host, offline. `make ux-check` opens it from disk with the network off and goes through a session in it.
 
@@ -90,7 +146,10 @@ packages/math/             @ballast/math: the WebAssembly rule with a typed API,
 packages/copy/             @ballast/copy: every word the user reads, in Russian and English, with the glossary and number formats
 packages/tokens/           @ballast/tokens: colors for both themes, type, spacing and motion, as TypeScript and CSS variables, with contrast checks
 packages/sdk/              TypeScript SDK shared by every client
+packages/ui/               @ballast/ui: the components and styles the prototype and the web app share
+apps/web/                  the web app: the wallet check, the account's screens, the crash test
 apps/prototype/            the clickable prototype for usability tests, and its checks in a browser
+services/notifier/         the Telegram bot: what the autopilot did, told to an account's followers
 programs/ballast/          the on-chain program (Pinocchio, ADR 0004), tested on the host
 fork/                      the mainnet fork for tests: snapshot script and LiteSVM harness (ADR 0003)
 docs/adr/                  architecture decision records
@@ -100,4 +159,4 @@ docs/security/             the threat model
 docs/reference/            the program's instructions, accounts, events and errors, generated from its source
 ```
 
-The keeper and web app are added in later phases (see `ballast-plan.md`).
+The keeper is added in a later phase (see `ballast-plan.md`).
