@@ -17,6 +17,7 @@ export {
   EVENT_AUTHORITY_ADDRESS,
   SYSTEM_PROGRAM_ADDRESS,
 } from "./core.js";
+export * from "./decision.js";
 export {
   BallastDecodeError,
   type DecodeErrorReason,

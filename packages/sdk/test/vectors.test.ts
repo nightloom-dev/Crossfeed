@@ -35,6 +35,7 @@ import {
   placeOrderInstruction,
   programErrorFromCode,
   reducePositionInstruction,
+  reduceTradingInstruction,
   repayInstruction,
   repayLendingInstruction,
   returnExcessInstruction,
@@ -319,6 +320,7 @@ function buildOwner(vector: InstructionCase, account: (name: string) => Address)
     case "topUpTrading":
     case "repayLending":
     case "returnExcess":
+    case "reduceTrading":
     case "finishWithdrawal": {
       // The autopilot's lists name the debt token and its account as Phoenix's groups do.
       const { debt, ...rest } = kamino();
@@ -342,6 +344,16 @@ function buildOwner(vector: InstructionCase, account: (name: string) => Address)
           return repayLendingInstruction(remedy);
         case "returnExcess":
           return returnExcessInstruction(remedy);
+        case "reduceTrading":
+          return reduceTradingInstruction({
+            ...remedy,
+            markets: [0, 1, 2]
+              .map((i) => ({
+                orderbook: account(`orderbook${i}`),
+                splines: account(`splines${i}`),
+              }))
+              .filter((m) => m.orderbook !== BALLAST_PROGRAM_ADDRESS),
+          });
         default:
           return finishWithdrawalInstruction({ ...remedy, payoutAccount: listed("payoutAccount") });
       }

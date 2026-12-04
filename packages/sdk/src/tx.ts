@@ -16,10 +16,12 @@ import {
   compressTransactionMessageUsingAddressLookupTables,
   createTransactionMessage,
   type GetBlockHeightApi,
+  type GetRecentPrioritizationFeesApi,
   type GetSignatureStatusesApi,
   getBase64Decoder,
   getTransactionEncoder,
   type Instruction,
+  isWritableRole,
   pipe,
   type Rpc,
   type SendTransactionApi,
@@ -54,6 +56,49 @@ export function computeUnitPriceInstruction(microLamports: bigint): Instruction 
     accounts: [],
     data: new ByteWriter(9).u8(3, "tag").u64(microLamports, "microLamports").finish(),
   };
+}
+
+/**
+ * The most {@link priorityPrice} offers, in micro-lamports per compute unit: on a transaction
+ * of 400,000 units, 20,000 lamports, which keeps the whole fee under a cent.
+ */
+export const MAX_PRIORITY_PRICE = 50_000n;
+
+/**
+ * The priority fee to offer for `instructions`, in micro-lamports per compute unit: what
+ * was enough to land in three of four recent blocks for a transaction that writes to the
+ * same accounts, and never more than `max`. Zero while nobody competes for them.
+ */
+export async function priorityPrice(
+  rpc: Rpc<GetRecentPrioritizationFeesApi>,
+  instructions: readonly Instruction[],
+  max: bigint = MAX_PRIORITY_PRICE,
+): Promise<bigint> {
+  const written = new Set(
+    instructions.flatMap((instruction) =>
+      (instruction.accounts ?? [])
+        .filter((account) => isWritableRole(account.role))
+        .map((account) => account.address),
+    ),
+  );
+  // The node takes 128 addresses at most.
+  const recent = await rpc.getRecentPrioritizationFees([...written].slice(0, 128)).send();
+  const paid = recent
+    .map((block) => BigInt(block.prioritizationFee))
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  const enough = paid[Math.ceil((paid.length * 3) / 4) - 1] ?? 0n;
+  return enough < max ? enough : max;
+}
+
+/** What the chain charges for a transaction's signature, in lamports. */
+export const SIGNATURE_FEE = 5_000n;
+
+/**
+ * The fee of a transaction one wallet signs, in lamports: the signature's, and the priority
+ * fee of `price` micro-lamports for every compute unit of its limit, used or not.
+ */
+export function transactionFee(units: number, price: bigint): bigint {
+  return SIGNATURE_FEE + (BigInt(units) * price + 999_999n) / 1_000_000n;
 }
 
 /** Until when a transaction may land: `getLatestBlockhash`'s value. */

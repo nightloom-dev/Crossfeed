@@ -20,8 +20,11 @@ import {
   confirmTransaction,
   EVENT_AUTHORITY_ADDRESS,
   MAX_COMPUTE_UNITS,
+  MAX_PRIORITY_PRICE,
+  priorityPrice,
   simulate,
   type TransactionPlan,
+  transactionFee,
   unitLimit,
 } from "../src/index.js";
 
@@ -59,6 +62,45 @@ describe("the compute budget", () => {
   it("leaves room over what a simulation used, within the most a transaction may ask", () => {
     expect(unitLimit(100_000)).toBe(111_000);
     expect(unitLimit(MAX_COMPUTE_UNITS)).toBe(MAX_COMPUTE_UNITS);
+  });
+});
+
+describe("priorityPrice", () => {
+  const asked: unknown[] = [];
+  const recent = (fees: readonly number[]) =>
+    ({
+      getRecentPrioritizationFees: (addresses: unknown) => ({
+        send: async () => {
+          asked.push(addresses);
+          return fees.map((fee, slot) => ({ slot: BigInt(slot), prioritizationFee: BigInt(fee) }));
+        },
+      }),
+    }) as unknown as Parameters<typeof priorityPrice>[0];
+
+  it("offers what was enough in three of four recent blocks", async () => {
+    expect(await priorityPrice(recent([40, 0, 10, 20]), plan.instructions)).toBe(20n);
+    expect(await priorityPrice(recent([7]), plan.instructions)).toBe(7n);
+    expect(await priorityPrice(recent([0, 0, 0, 900]), plan.instructions)).toBe(0n);
+  });
+
+  it("offers nothing when the node knows no recent block, and never more than the most", async () => {
+    expect(await priorityPrice(recent([]), plan.instructions)).toBe(0n);
+    expect(await priorityPrice(recent([9_000_000]), plan.instructions)).toBe(MAX_PRIORITY_PRICE);
+    expect(await priorityPrice(recent([9_000_000]), plan.instructions, 5n)).toBe(5n);
+  });
+
+  it("asks about the accounts the instructions write to, each once", async () => {
+    asked.length = 0;
+    await priorityPrice(recent([]), [...plan.instructions, ...plan.instructions]);
+    expect(asked).toEqual([[ACCOUNT]]);
+  });
+});
+
+describe("transactionFee", () => {
+  it("is the signature's fee, and the priority fee for the whole limit, rounded up", () => {
+    expect(transactionFee(200_000, 0n)).toBe(5_000n);
+    expect(transactionFee(400_000, MAX_PRIORITY_PRICE)).toBe(25_000n);
+    expect(transactionFee(1, 1n)).toBe(5_001n);
   });
 });
 

@@ -37,6 +37,7 @@ export const INSTRUCTION_TAG = {
   topUpTrading: 0x41,
   repayLending: 0x42,
   returnExcess: 0x43,
+  reduceTrading: 0x44,
   finishWithdrawal: 0x45,
 } as const;
 

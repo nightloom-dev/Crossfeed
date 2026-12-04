@@ -22,6 +22,7 @@ import {
   phoenixDepositGroup,
   phoenixEmberGroup,
   phoenixMarketGroup,
+  phoenixTradingGroup,
   phoenixViewsGroup,
   phoenixWithdrawGroup,
   USDC_MINT,
@@ -389,6 +390,42 @@ export function repayLendingInstruction(input: Remedy) {
  */
 export function returnExcessInstruction(input: Remedy) {
   return remedy(INSTRUCTION_TAG.returnExcess, input, repayment(input.phoenix));
+}
+
+/**
+ * `reduce_trading`, the autopilot's last remedy (ADR 0009): close the share of every
+ * position its rule gives, with reduce-only orders. `markets` are all the markets the venue
+ * pinned, in its configuration's order, so that a caller cannot choose which hedge to cut.
+ * It moves no USDC: of Kamino it takes only what the decision reads.
+ */
+export function reduceTradingInstruction(
+  input: Remedy & { readonly markets: readonly PhoenixMarketAccounts[] },
+) {
+  if (input.markets.length < 1 || input.markets.length > 3) {
+    throw new RangeError(
+      `reduce_trading takes the 1 to 3 markets the venue pinned, got ${input.markets.length}`,
+    );
+  }
+  // The program's address, read-only, in both places of a market the venue did not pin.
+  const markets = [0, 1, 2].flatMap((i): AccountMeta[] => {
+    const market = input.markets[i];
+    return [market?.orderbook, market?.splines].map((address) =>
+      address === undefined
+        ? { address: BALLAST_PROGRAM_ADDRESS, role: AccountRole.READONLY }
+        : { address, role: AccountRole.WRITABLE },
+    );
+  });
+  return instruction(
+    INSTRUCTION_TAG.reduceTrading,
+    { owner: input.caller, account: input.account },
+    [
+      ...once(
+        [...phoenixDecisionGroup(input.phoenix), ...phoenixTradingGroup(input.phoenix)],
+        kamino(() => [], input.kamino),
+      ),
+      ...markets,
+    ],
+  );
 }
 
 /**
