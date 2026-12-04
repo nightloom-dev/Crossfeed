@@ -1,0 +1,24 @@
+{
+  "name": "@ballast/tokens",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Ballast design tokens: the palette, light and dark color roles with their contrast checks, type, spacing, motion, and the CSS that carries them.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./tokens.css": "./tokens.css"
+  },
+  "files": [
+    "dist",
+    "tokens.css"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.build.json --noEmit",
+    "test": "vitest run"
+  }
+}

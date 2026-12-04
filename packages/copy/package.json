@@ -1,0 +1,29 @@
+{
+  "name": "@ballast/copy",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Every word a Ballast user reads: the glossary, messages in Russian and English, and number formats.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.build.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "intl-messageformat": "12.2.0"
+  },
+  "devDependencies": {
+    "@ballast/math": "workspace:*",
+    "@formatjs/icu-messageformat-parser": "3.5.23"
+  }
+}
