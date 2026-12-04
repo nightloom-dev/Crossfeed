@@ -59,6 +59,9 @@ pub const EMBER_VAULT: Pubkey = pubkey!("FKcEb4TdPDTRuMnQDpSEPQBcrm15S73xiUD6Qf8
 /// First seed of a trader account's address. The full seeds are `[TRADER_SEED, authority,
 /// [TRADER_PDA_INDEX, TRADER_SUBACCOUNT]]`, under [`ETERNAL`].
 pub const TRADER_SEED: &[u8] = b"trader";
+/// First seed of a market's splines address. The full seeds are `[SPLINE_SEED, order book]`,
+/// under [`ETERNAL`].
+pub const SPLINE_SEED: &[u8] = b"spline";
 /// Phoenix activates only a wallet's first cross-margin account: PDA index 0...
 pub const TRADER_PDA_INDEX: u8 = 0;
 /// ...and subaccount 0.

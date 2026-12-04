@@ -114,6 +114,30 @@ impl Fork {
         Ok(address)
     }
 
+    /// Creates an empty token account of `owner` for `mint` at `address`: one that is not the
+    /// owner's associated token account, as anyone can create for any owner.
+    ///
+    /// # Errors
+    ///
+    /// [`ForkError::Unsupported`] if `mint` is not a mint the fork can set accounts of, and
+    /// [`ForkError::Layout`] if an account already exists at `address`.
+    pub fn create_token_account_at(
+        &mut self,
+        address: Address,
+        owner: &Address,
+        mint: &Address,
+    ) -> Result<(), ForkError> {
+        let (program, _) = self.mint(mint)?;
+        if self.account(&address).is_some() {
+            return Err(ForkError::Layout {
+                account: address.to_string(),
+                reason: "already exists".into(),
+            });
+        }
+        let account = self.new_token_account(&program, mint, owner);
+        self.set_account(address, account)
+    }
+
     /// A mint the fork can set accounts of, and the token program that owns it.
     fn mint(&self, mint: &Address) -> Result<(Address, Account), ForkError> {
         let unsupported =

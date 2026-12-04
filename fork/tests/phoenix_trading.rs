@@ -282,6 +282,41 @@ fn a_withdrawal_beyond_the_budget_waits_until_the_crank_pays_it() -> Result<(), 
     Ok(())
 }
 
+/// The crank pays a queued request into whichever token account of the wallet its caller
+/// names: anyone can create one for any wallet, so the payout of the autopilot's request can
+/// land outside the PDA's associated token account (ADR 0009, F2 of its review).
+#[test]
+#[ignore = "needs the mainnet snapshot: make fork-test"]
+fn the_crank_pays_any_token_account_of_the_wallet() -> Result<(), ForkError> {
+    let mut fork = fork();
+    let (_, collateral) = mints(&fork);
+    let (authority, trader) = funded_trader(&mut fork, "decoy trader", DEPOSIT);
+    fork.phoenix().set_withdraw_budget(0)?;
+    let amount = 10 * DOLLAR;
+    let queued = fork.phoenix().withdraw(&trader, &authority, amount)?;
+    assert!(matches!(queued, Withdrawal::Queued(_)), "{queued:?}");
+    let limits = fork.phoenix().withdrawal_limits()?;
+    let slots = (amount + limits.enqueueing_fee).div_ceil(limits.replenish_per_slot) + 1;
+    fork.warp(Duration::from_millis(slots * 400))?;
+    fork.phoenix().restamp()?;
+
+    // An account of the wallet's at an address of the cranker's choosing, not the
+    // associated one.
+    let decoy = keypair("decoy token account").pubkey();
+    fork.create_token_account_at(decoy, &authority.pubkey(), &collateral)?;
+    fork.phoenix().consume_withdraw_queue_into(&trader, decoy)?;
+    assert_eq!(fork.phoenix().queued_withdrawal(&trader)?, None);
+    assert_eq!(fork.token_balance(&authority.pubkey(), &collateral)?, 0);
+    let paid = fork.account(&decoy).expect("the decoy exists");
+    let paid = u64::from_le_bytes(paid.data[64..72].try_into().unwrap());
+    assert_eq!(paid, amount);
+    assert_eq!(
+        fork.phoenix().collateral(&trader)?,
+        i64::try_from(DEPOSIT - amount - limits.enqueueing_fee).unwrap()
+    );
+    Ok(())
+}
+
 #[test]
 #[ignore = "needs the mainnet snapshot: make fork-test"]
 fn a_short_needs_more_margin_as_the_price_rises() -> Result<(), ForkError> {

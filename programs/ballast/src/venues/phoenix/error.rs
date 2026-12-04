@@ -59,6 +59,21 @@ pub enum PhoenixError {
     /// The trader account has a position or resting orders in a market the configuration
     /// does not pin, so its health would leave them out.
     UnpinnedPosition = 0xBA11_050E,
+
+    // Opening.
+    /// The trader account has room for fewer positions than the markets the opening pins.
+    TooFewPositions = 0xBA11_050F,
+    /// An account given as a market's order book is not a Phoenix order book, or its splines
+    /// are not Phoenix's address of the order book's splines.
+    NotAMarket = 0xBA11_0510,
+
+    // The withdraw queue.
+    /// The withdraw queue does not read as Phoenix's: another size or discriminant, more
+    /// requests than it holds, or a link to no node.
+    UnreadableWithdrawQueue = 0xBA11_0511,
+    /// A withdrawal Phoenix did not pay is not in its queue as the trader's one request for
+    /// the amount asked.
+    WithdrawalNotQueued = 0xBA11_0512,
 }
 
 impl PhoenixError {
@@ -79,6 +94,10 @@ impl PhoenixError {
         Self::ZeroAmount,
         Self::UnexpectedWithdrawal,
         Self::UnpinnedPosition,
+        Self::TooFewPositions,
+        Self::NotAMarket,
+        Self::UnreadableWithdrawQueue,
+        Self::WithdrawalNotQueued,
     ];
 
     /// The code the program returns for this error.
@@ -147,6 +166,10 @@ mod tests {
             (PhoenixError::ZeroAmount, 0xBA11_050C),
             (PhoenixError::UnexpectedWithdrawal, 0xBA11_050D),
             (PhoenixError::UnpinnedPosition, 0xBA11_050E),
+            (PhoenixError::TooFewPositions, 0xBA11_050F),
+            (PhoenixError::NotAMarket, 0xBA11_0510),
+            (PhoenixError::UnreadableWithdrawQueue, 0xBA11_0511),
+            (PhoenixError::WithdrawalNotQueued, 0xBA11_0512),
         ];
         assert_eq!(
             expected.map(|(error, _)| error).as_slice(),

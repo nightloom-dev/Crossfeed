@@ -74,6 +74,8 @@ struct Layout {
     borrowed_assets_market_value_sf: [u8; 16],
     allowed_borrow_value_sf: [u8; 16],
     unhealthy_borrow_value_sf: [u8; 16],
+    padding_deprecated_asset_tiers: [u8; 13],
+    elevation_group: u8,
 }
 
 /// The obligation's deposit in one reserve.
@@ -232,6 +234,13 @@ impl<'a> Obligation<'a> {
         self.last_update().check_fresh(slot, required)?;
         Ok(lending_health(&self.values())?)
     }
+
+    /// Whether the obligation is in an elevation group: klend then weighs its debt with a
+    /// borrow factor of one (`elevation_group`, zero for none).
+    #[must_use]
+    pub const fn in_elevation_group(&self) -> bool {
+        self.layout.elevation_group != 0
+    }
 }
 
 /// The only item of `items`, if any.
@@ -349,6 +358,10 @@ pub(super) mod tests {
                 klend(offset_of!(Klend, unhealthy_borrow_value_sf)),
             ),
             (
+                offset_of!(Layout, elevation_group),
+                klend(offset_of!(Klend, elevation_group)),
+            ),
+            (
                 offset_of!(CollateralLayout, deposited_amount),
                 offset_of!(ObligationCollateral, deposited_amount),
             ),
@@ -437,6 +450,7 @@ pub(super) mod tests {
             obligation.unhealthy_borrow_value_sf = PodU128::from_primitive(9 * DOLLAR);
         });
         let obligation = Obligation::new(&data).unwrap();
+        assert!(!obligation.in_elevation_group());
         assert_eq!(obligation.owner(), &[2; 32]);
         assert_eq!(obligation.lending_market(), &[1; 32]);
         assert_eq!(obligation.last_update().slot(), 9);
@@ -470,6 +484,12 @@ pub(super) mod tests {
             health,
             LendingHealth::new(dollars(10), dollars(4), dollars(8), dollars(9)).unwrap()
         );
+    }
+
+    #[test]
+    fn an_elevation_group_is_read() {
+        let data = obligation_data(|obligation| obligation.elevation_group = 3);
+        assert!(Obligation::new(&data).unwrap().in_elevation_group());
     }
 
     #[test]

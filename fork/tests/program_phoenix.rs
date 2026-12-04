@@ -33,6 +33,7 @@ use ballast_fork::{
     AccountMeta, Address, Fork, ForkError, Instruction, Keypair, PhoenixMarket, PhoenixTrader,
     Receipt, Signer as _, keypair, phoenix::Side,
 };
+use ballast_program::env::Syscalls;
 use ballast_program::venues::phoenix::accounts::{
     Crank, Deposit, Ember, Market, Register, TRADER_DISCRIMINANT, TRADER_HEADER_LEN, Views,
     Withdraw, check_trader_account,
@@ -608,7 +609,9 @@ impl Ballast {
     fn view_margin(&self) -> (Vec<u8>, u64) {
         let sent = parsed(&self.account(), &self.view_accounts(), |ballast, venue| {
             let accounts = Views::new(ballast, venue).unwrap();
-            let (result, sent) = capture(ballast, |buffers| cpi::view_margin(&accounts, buffers));
+            let (result, sent) = capture(ballast, |buffers| {
+                cpi::view_margin(&accounts, buffers, &Syscalls)
+            });
             // Off-chain no view returns anything.
             assert_eq!(result, Err(PhoenixError::MissingReturnData.into()));
             sent
@@ -621,7 +624,7 @@ impl Ballast {
         let sent = parsed(&self.account(), &self.view_accounts(), |ballast, venue| {
             let accounts = Views::new(ballast, venue).unwrap();
             let (result, sent) = capture(ballast, |buffers| {
-                cpi::view_asset(&accounts, asset_id, buffers)
+                cpi::view_asset(&accounts, asset_id, buffers, &Syscalls)
             });
             assert_eq!(result, Err(PhoenixError::MissingReturnData.into()));
             sent

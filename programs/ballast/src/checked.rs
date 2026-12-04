@@ -12,7 +12,7 @@ use crate::env::Env;
 use crate::error::BallastError;
 use crate::events::{self, Event};
 use crate::state::{BallastAccount, DISCRIMINATOR, VERSION};
-use crate::system;
+use crate::{system, token};
 
 /// Splits an instruction's accounts into exactly `N`.
 ///
@@ -25,6 +25,24 @@ pub fn exactly<const N: usize>(
     accounts
         .try_into()
         .map_err(|_| BallastError::WrongAccountCount)
+}
+
+/// Copies the accounts at `places` out of `accounts`, in that order: a venue group's accounts
+/// out of an instruction's merged list ([`crate::instruction::places`]). An `AccountInfo` is a
+/// handle on the runtime's account, so a copy is the same account.
+///
+/// # Errors
+/// [`BallastError::WrongAccountCount`] if a place is past the end of `accounts`.
+pub fn gather<const M: usize>(
+    accounts: &[AccountInfo],
+    places: &[usize; M],
+) -> Result<[AccountInfo; M], BallastError> {
+    let first = *accounts.first().ok_or(BallastError::WrongAccountCount)?;
+    let mut group = [first; M];
+    for (account, &place) in group.iter_mut().zip(places) {
+        *account = *accounts.get(place).ok_or(BallastError::WrongAccountCount)?;
+    }
+    Ok(group)
 }
 
 /// Checks that `info` is the program at `id`, which the instruction calls.
@@ -207,6 +225,13 @@ impl<'a> Ballast<'a> {
         self.info.key()
     }
 
+    /// The account as the runtime passed it: for a venue adapter, which checks it as the
+    /// owner of the venue's accounts and passes it on in its calls.
+    #[must_use]
+    pub fn info(&self) -> &'a AccountInfo {
+        self.info
+    }
+
     /// Borrows the account's state.
     ///
     /// # Errors
@@ -230,6 +255,83 @@ impl<'a> Ballast<'a> {
             bytemuck::try_from_bytes_mut,
         )
         .map_err(|_| BallastError::WrongAccountType.into())
+    }
+}
+
+/// An SPL Token account of a given owner, passed writable: an instruction moves tokens or
+/// lamports out of it or into it. Its mint and balance are read when it is checked.
+#[derive(Clone, Copy)]
+pub struct TokenAccount<'a> {
+    info: &'a AccountInfo,
+    mint: Pubkey,
+    amount: u64,
+}
+
+impl<'a> TokenAccount<'a> {
+    /// Where an SPL Token account keeps its mint, its owner and its state; its balance is at
+    /// [`token::AMOUNT`].
+    const MINT: core::ops::Range<usize> = 0..32;
+    const OWNER: core::ops::Range<usize> = 32..64;
+    const STATE: usize = 108;
+    /// The state of an initialized account that is not frozen.
+    const INITIALIZED: u8 = 1;
+
+    /// Checks that `info` is an initialized SPL Token account that `owner` owns, not frozen,
+    /// and passed writable.
+    ///
+    /// # Errors
+    /// [`BallastError::WrongTokenAccount`] or [`BallastError::NotWritable`]; a borrow error if
+    /// the data is borrowed mutably.
+    pub fn of(info: &'a AccountInfo, owner: &Pubkey) -> Result<Self, ProgramError> {
+        if !info.is_owned_by(&token::ID) {
+            return Err(BallastError::WrongTokenAccount.into());
+        }
+        let (mint, amount) = {
+            let data = info.try_borrow_data()?;
+            if data.len() != token::ACCOUNT_LEN
+                || data.get(Self::OWNER) != Some(owner.as_slice())
+                || data.get(Self::STATE) != Some(&Self::INITIALIZED)
+            {
+                return Err(BallastError::WrongTokenAccount.into());
+            }
+            let mint: Option<Pubkey> = data.get(Self::MINT).and_then(|mint| mint.try_into().ok());
+            let amount = data
+                .get(token::AMOUNT)
+                .and_then(|amount| amount.try_into().ok())
+                .map(u64::from_le_bytes);
+            mint.zip(amount).ok_or(BallastError::WrongTokenAccount)?
+        };
+        if !info.is_writable() {
+            return Err(BallastError::NotWritable.into());
+        }
+        Ok(Self { info, mint, amount })
+    }
+
+    /// The account, to pass on in a CPI.
+    #[must_use]
+    pub fn info(&self) -> &'a AccountInfo {
+        self.info
+    }
+
+    /// The account's mint.
+    #[must_use]
+    pub fn mint(&self) -> &Pubkey {
+        &self.mint
+    }
+
+    /// The account's balance when it was checked.
+    #[must_use]
+    pub fn amount(&self) -> u64 {
+        self.amount
+    }
+
+    /// The account's balance now, read again: after a call that moved tokens.
+    ///
+    /// # Errors
+    /// [`BallastError::WrongTokenAccount`] if the account no longer reads as one; a borrow
+    /// error if its data is borrowed mutably.
+    pub fn balance(&self) -> Result<u64, ProgramError> {
+        token::balance(self.info)
     }
 }
 

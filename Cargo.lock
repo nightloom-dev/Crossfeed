@@ -446,6 +446,8 @@ dependencies = [
  "ballast-math",
  "bytemuck",
  "klend-interface",
+ "num-bigint",
+ "phoenix-rise-accounts",
  "phoenix-rise-ix",
  "pinocchio",
  "pinocchio-pubkey",
@@ -454,6 +456,8 @@ dependencies = [
  "sha2 0.10.9",
  "solana-address 2.8.0",
  "solana-instruction 3.5.1",
+ "solana-instructions-sysvar",
+ "solana-sdk-ids",
  "solana-system-interface",
  "syn 2.0.119",
 ]

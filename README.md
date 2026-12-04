@@ -16,7 +16,7 @@ Status: early development. The risk math and the decision rule (phase 1) are in 
 | [`docs/adr/`](docs/adr) | Architecture decision records | English |
 | [`docs/research/`](docs/research) | Verified facts about external protocols; the backtest of the decision rule | English |
 | [`docs/security/threat-model.md`](docs/security/threat-model.md) | Threat model: assets, trust boundaries, threats with their mitigations and tests, open decisions, the attack-test matrix | English |
-| [`docs/reference/`](docs/reference) | The program's interface, generated from its source: [instructions](docs/reference/instructions.md), [accounts](docs/reference/accounts.md), [events](docs/reference/events.md), [errors](docs/reference/errors.md) | English |
+| [`docs/reference/`](docs/reference) | The program's interface, generated from its source: [instructions](docs/reference/instructions.md), [accounts](docs/reference/accounts.md), [events](docs/reference/events.md), [errors](docs/reference/errors.md), and the venues' data it reads in place, [venues](docs/reference/venues.md) | English |
 
 ## Quick start
 

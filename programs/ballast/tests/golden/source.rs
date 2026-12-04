@@ -1,11 +1,11 @@
 //! The program's source, read for what the references show: doc comments, the layouts of
-//! structs and the values of enumerations.
+//! structs, the values of enumerations and of constants.
 //!
 //! Every file the program compiles is parsed once: `lib.rs` and the files of the modules it
 //! declares, but not the modules it declares for tests only. Items are found by name, and a
-//! name defined in two files is an error where it is looked up. A layout is checked against the
-//! size of the Rust type it describes, so a reference cannot show bytes the program does not
-//! have.
+//! name defined in two files is an error where it is looked up, unless the file is named too
+//! ([`Source::doc_in`]). A layout is checked against the size of the Rust type it describes,
+//! so a reference cannot show bytes the program does not have.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -15,7 +15,9 @@ use std::sync::LazyLock;
 
 use ballast_program::state::pod::{PodI64, PodU16, PodU32, PodU64};
 use pinocchio::pubkey::Pubkey;
-use syn::{Attribute, Expr, ExprLit, Fields, Item, ItemMod, Lit, Meta, Type};
+use syn::{
+    Attribute, Expr, ExprLit, ExprRange, Fields, Item, ItemMod, Lit, Meta, RangeLimits, Type,
+};
 
 /// The program's source, parsed.
 pub(crate) static SOURCE: LazyLock<Source> = LazyLock::new(Source::read);
@@ -31,7 +33,7 @@ const SCALARS: [(&str, &str, usize); 6] = [
     ("Pubkey", "pubkey", size_of::<Pubkey>()),
 ];
 
-/// The structs, enumerations and constants of the program, with their docs.
+/// The structs, enumerations, constants and functions of the program, with their docs.
 pub(crate) struct Source {
     /// The doc of each module, by its file's path from `src/`.
     modules: BTreeMap<String, String>,
@@ -39,7 +41,7 @@ pub(crate) struct Source {
     items: BTreeMap<String, Vec<Definition>>,
 }
 
-/// A struct, an enumeration or a constant.
+/// A struct, an enumeration, a constant or a function.
 struct Definition {
     /// The file, from `src/`.
     file: String,
@@ -50,8 +52,19 @@ struct Definition {
 enum Kind {
     Struct(Vec<FieldDefinition>),
     Enum(Vec<Variant>),
-    /// A constant, with its value if it is an integer literal.
-    Constant(Option<u64>),
+    /// A constant, with its value if the reference can read it.
+    Constant(Option<Value>),
+    /// A function, of which only the doc is read.
+    Function,
+}
+
+/// The value of a constant, where its expression is literal.
+#[derive(Clone, Copy)]
+enum Value {
+    /// An integer literal, in any base.
+    Integer(u64),
+    /// `start..end` of integer literals: from `start`, up to but not including `end`.
+    Range(u64, u64),
 }
 
 /// A field as its struct declares it.
@@ -155,9 +168,39 @@ impl Source {
             .unwrap_or_else(|| panic!("src/{file} is not a file of the program"))
     }
 
-    /// The doc of the struct, enumeration or constant `name`.
+    /// The doc of the struct, enumeration, constant or function `name`.
     pub(crate) fn doc(&self, name: &str) -> &str {
         &self.definition(name).doc
+    }
+
+    /// The doc of `name` as the file `file`, a path from `src/`, defines it: for a name more
+    /// than one file defines, such as a function of the same name in two modules.
+    pub(crate) fn doc_in(&self, file: &str, name: &str) -> &str {
+        self.items
+            .get(name)
+            .and_then(|definitions| {
+                definitions
+                    .iter()
+                    .find(|definition| definition.file == file)
+            })
+            .map_or_else(
+                || panic!("src/{file} defines no {name}"),
+                |definition| definition.doc.as_str(),
+            )
+    }
+
+    /// The doc of the field `field` of the struct `name`.
+    pub(crate) fn field_doc(&self, name: &str, field: &str) -> &str {
+        let Kind::Struct(fields) = &self.definition(name).kind else {
+            panic!("{name} is not a struct with named fields");
+        };
+        fields
+            .iter()
+            .find(|definition| definition.name == field)
+            .map_or_else(
+                || panic!("{name} has no field {field}"),
+                |definition| definition.doc.as_str(),
+            )
     }
 
     /// Every enumeration of the program: its name, the file that declares it and its variants.
@@ -185,8 +228,16 @@ impl Source {
     /// The value of the constant `name`, an integer literal.
     pub(crate) fn constant(&self, name: &str) -> u64 {
         match self.definition(name).kind {
-            Kind::Constant(Some(value)) => value,
+            Kind::Constant(Some(Value::Integer(value))) => value,
             _ => panic!("{name} is not a constant with an integer literal"),
+        }
+    }
+
+    /// The bounds of the constant `name`, a range `start..end` of integer literals.
+    pub(crate) fn range(&self, name: &str) -> (u64, u64) {
+        match self.definition(name).kind {
+            Kind::Constant(Some(Value::Range(start, end))) => (start, end),
+            _ => panic!("{name} is not a constant with a range of integer literals"),
         }
     }
 
@@ -297,7 +348,9 @@ impl Source {
                 let files: Vec<&str> = definitions.iter().map(|d| d.file.as_str()).collect();
                 panic!("{name} is defined in more than one file: {files:?}")
             }
-            None => panic!("{name} is not a struct, an enumeration or a constant of the program"),
+            None => panic!(
+                "{name} is not a struct, an enumeration, a constant or a function of the program"
+            ),
         }
     }
 }
@@ -334,8 +387,8 @@ fn module_file(src: &Path, parent: &Path, module: &ItemMod) -> Option<PathBuf> {
     })
 }
 
-/// The name and definition of `item`, if it is a struct, an enumeration or a constant at the
-/// top of its file. Items in inline modules, which are tests, are left out.
+/// The name and definition of `item`, if it is a struct, an enumeration, a constant or a
+/// function at the top of its file. Items in inline modules, which are tests, are left out.
 fn definition(file: &str, item: Item) -> Option<(String, Definition)> {
     let (ident, attrs, kind) = match item {
         Item::Struct(item) => {
@@ -376,7 +429,8 @@ fn definition(file: &str, item: Item) -> Option<(String, Definition)> {
                 .collect();
             (item.ident, item.attrs, Kind::Enum(variants))
         }
-        Item::Const(item) => (item.ident, item.attrs, Kind::Constant(integer(&item.expr))),
+        Item::Const(item) => (item.ident, item.attrs, Kind::Constant(value(&item.expr))),
+        Item::Fn(item) => (item.sig.ident, item.attrs, Kind::Function),
         _ => return None,
     };
     let definition = Definition {
@@ -415,6 +469,20 @@ fn type_name(ty: &Type) -> TypeName {
             }
         }
         _ => TypeName::Other,
+    }
+}
+
+/// The value of a constant's expression, if it is an integer literal or a half-open range of
+/// them.
+fn value(expr: &Expr) -> Option<Value> {
+    match expr {
+        Expr::Range(ExprRange {
+            start: Some(start),
+            limits: RangeLimits::HalfOpen(_),
+            end: Some(end),
+            ..
+        }) => Some(Value::Range(integer(start)?, integer(end)?)),
+        expr => integer(expr).map(Value::Integer),
     }
 }
 

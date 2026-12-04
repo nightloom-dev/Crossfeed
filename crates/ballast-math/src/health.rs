@@ -71,6 +71,14 @@ impl LendingHealth {
         self.debt.times(Bps::ONE) > self.liquidation_debt.times(ratio)
     }
 
+    /// True if the debt is strictly above `cap_ltv` × collateral: beyond the owner's borrow
+    /// cap. The limit is the one [`Self::borrow_capacity`] borrows up to, so a borrow of all
+    /// the capacity is never above it.
+    #[must_use]
+    pub fn is_above_cap(&self, cap_ltv: Bps) -> bool {
+        self.debt.times(Bps::ONE) > self.collateral.times(cap_ltv)
+    }
+
     /// The largest debt that keeps `debt / liquidation_debt` at or below `ratio`: between
     /// zero and 2^82.
     fn debt_limit_at(&self, ratio: Bps) -> i128 {
@@ -167,6 +175,25 @@ impl TradingHealth {
     #[must_use]
     pub const fn withdrawable(&self) -> Usd {
         self.withdrawable
+    }
+
+    /// The health once `amount` has left the account: equity and what can be withdrawn
+    /// fall by it, the requirements stay. A venue that queues a withdrawal keeps the
+    /// collateral until it pays, so a queued withdrawal is counted with this before it is
+    /// paid.
+    ///
+    /// # Errors
+    /// [`MathError::NegativeValue`] if `amount` is negative; [`MathError::Overflow`] if the
+    /// equity left is too low for a [`Usd`].
+    pub fn after_withdrawal(&self, amount: Usd) -> Result<Self, MathError> {
+        let amount = amount.ensure_non_negative()?;
+        // Both are between zero and 2^63, so the difference fits, and it is floored at zero.
+        let withdrawable = self.withdrawable.wide().strict_sub(amount.wide());
+        Ok(Self {
+            equity: self.equity.checked_sub(amount)?,
+            withdrawable: Usd::saturating_from_wide(withdrawable).positive_part(),
+            ..*self
+        })
     }
 
     /// Equity needed to hold `ratio` × maintenance, rounded up: between zero and 2^82.
@@ -405,6 +432,26 @@ mod tests {
     fn debt_without_collateral_is_always_above() {
         let l = LendingHealth::new(Usd::ZERO, usd(1), Usd::ZERO, Usd::ZERO).unwrap();
         assert!(l.is_above(Bps::new(9_999)));
+        assert!(l.is_above_cap(Bps::new(9_999)));
+    }
+
+    #[test]
+    fn the_cap_is_a_share_of_the_collateral() {
+        // $10k collateral, cap 50%: up to $5k of debt is within it.
+        let at = |debt: Usd| LendingHealth::new(usd(10_000), debt, usd(6_700), usd(8_000)).unwrap();
+        assert!(!at(Usd::ZERO).is_above_cap(Bps::new(5_000)));
+        assert!(!at(usd(5_000)).is_above_cap(Bps::new(5_000)));
+        assert!(at(Usd::from_micros(5_000_000_001)).is_above_cap(Bps::new(5_000)));
+        // A borrow of all the capacity the cap leaves stays within it.
+        let l = at(usd(3_000));
+        let full = l.borrow_capacity(Bps::new(5_000), Bps::new(9_999));
+        assert!(!at(usd(3_000).checked_add(full).unwrap()).is_above_cap(Bps::new(5_000)));
+        // Nothing borrowed is within any cap, even none.
+        assert!(
+            !LendingHealth::new(Usd::ZERO, Usd::ZERO, Usd::ZERO, Usd::ZERO)
+                .unwrap()
+                .is_above_cap(Bps::ZERO)
+        );
     }
 
     #[test]
@@ -416,6 +463,48 @@ mod tests {
         assert_eq!(t.shortfall_to(Bps::new(15_000)).unwrap(), usd(200));
         // Nothing withdrawable -> nothing free even above the ratio.
         assert_eq!(t.free_above(Bps::new(10_000)), Usd::ZERO);
+    }
+
+    #[test]
+    fn a_withdrawal_takes_equity_and_what_can_be_withdrawn() {
+        let t = TradingHealth::new(usd(1_000), usd(100), usd(200), usd(2_000), usd(800)).unwrap();
+        let after = t.after_withdrawal(usd(300)).unwrap();
+        assert_eq!(
+            after,
+            TradingHealth::new(usd(700), usd(100), usd(200), usd(2_000), usd(500)).unwrap()
+        );
+        // More than the venue lets withdraw leaves nothing to withdraw, not less than nothing.
+        let after = t.after_withdrawal(usd(900)).unwrap();
+        assert_eq!(
+            (after.equity(), after.withdrawable()),
+            (usd(100), Usd::ZERO)
+        );
+        assert_eq!(t.after_withdrawal(Usd::ZERO).unwrap(), t);
+        // Ten times the maintenance is 1000%; after the withdrawal, 700%.
+        assert!(!t.is_below(Bps::new(100_000)));
+        assert!(
+            t.after_withdrawal(usd(300))
+                .unwrap()
+                .is_below(Bps::new(70_001))
+        );
+    }
+
+    #[test]
+    fn a_withdrawal_is_never_negative_nor_beyond_the_range() {
+        let t = TradingHealth::new(usd(1), usd(1), usd(1), usd(1), usd(1)).unwrap();
+        assert_eq!(t.after_withdrawal(usd(-1)), Err(MathError::NegativeValue));
+        let deep = TradingHealth::new(
+            Usd::from_micros(i64::MIN + 1),
+            Usd::ZERO,
+            Usd::ZERO,
+            Usd::ZERO,
+            Usd::ZERO,
+        )
+        .unwrap();
+        assert_eq!(
+            deep.after_withdrawal(Usd::from_micros(2)),
+            Err(MathError::Overflow)
+        );
     }
 
     #[test]

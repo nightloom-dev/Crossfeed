@@ -12,6 +12,10 @@
 //!   health in the scale of `ballast-math`;
 //! - [`accounts`]: the checks of the accounts each operation is given;
 //! - [`cpi`]: the calls into klend, signed by the PDA;
+//! - [`decision`]: the lending health an autopilot decision reads, in base units of USDC;
+//! - [`ops`]: the lending role's operations, each in the three steps below;
+//! - [`protect`]: the lending venue as an autopilot instruction holds it, from its decision's
+//!   read to its action;
 //! - [`error`]: the adapter's error codes.
 //!
 //! An operation goes in three steps: refresh the reserves and the obligation in the current
@@ -24,10 +28,13 @@ use pinocchio_pubkey::pubkey;
 pub mod accounts;
 pub mod config;
 pub mod cpi;
+pub mod decision;
 pub mod encode;
 pub mod error;
 mod last_update;
 pub mod obligation;
+pub mod ops;
+pub mod protect;
 pub mod reserve;
 #[cfg(test)]
 mod test_accounts;

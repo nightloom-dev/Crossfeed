@@ -413,12 +413,27 @@ impl Phoenix<'_> {
     /// [`ForkError::Transaction`] if Phoenix refuses.
     pub fn consume_withdraw_queue(&mut self, trader: &PhoenixTrader) -> Result<Receipt, ForkError> {
         let mint = self.fork.address(COLLATERAL_MINT)?;
+        let destination = self.fork.token_account(&trader.authority, &mint)?;
+        self.consume_withdraw_queue_into(trader, destination)
+    }
+
+    /// Runs Phoenix's withdraw queue crank for the trader's queued request, naming
+    /// `destination` as the token account to pay: what a cranker chooses.
+    ///
+    /// # Errors
+    ///
+    /// [`ForkError::Transaction`] if Phoenix refuses.
+    pub fn consume_withdraw_queue_into(
+        &mut self,
+        trader: &PhoenixTrader,
+        destination: Address,
+    ) -> Result<Receipt, ForkError> {
         let crank = Crank {
             global_vault: self.fork.address("phoenix.global_vault")?,
             withdraw_queue: self.fork.address("phoenix.withdraw_queue")?,
             token_program: self.fork.address("spl_token")?,
             wallet: trader.authority,
-            destination: self.fork.token_account(&trader.authority, &mint)?,
+            destination,
             trader: trader.address,
         };
         let crank = instructions::consume_withdraw_queue(&self.exchange()?, &crank);

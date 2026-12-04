@@ -24,6 +24,9 @@ pub mod discriminator {
     pub const REFRESH_RESERVE: [u8; 8] = [0x02, 0xda, 0x8a, 0xeb, 0x4f, 0xc9, 0x19, 0x66];
     /// `refresh_obligation`.
     pub const REFRESH_OBLIGATION: [u8; 8] = [0x21, 0x84, 0x93, 0xe4, 0x97, 0xc0, 0x48, 0x59];
+    /// `refresh_reserves_batch`: Ballast never sends it, and lets a keeper send it beside a
+    /// remedy (`crate::guard`).
+    pub const REFRESH_RESERVES_BATCH: [u8; 8] = [0x90, 0x6e, 0x1a, 0x67, 0xa2, 0xcc, 0xfc, 0x93];
     /// `init_user_metadata`.
     pub const INIT_USER_METADATA: [u8; 8] = [0x75, 0xa9, 0xb0, 0x45, 0xc5, 0x17, 0x0f, 0xa2];
     /// `init_obligation`.
@@ -699,6 +702,10 @@ pub(super) mod tests {
             (
                 discriminator::REFRESH_OBLIGATION,
                 theirs::REFRESH_OBLIGATION,
+            ),
+            (
+                discriminator::REFRESH_RESERVES_BATCH,
+                theirs::REFRESH_RESERVES_BATCH,
             ),
             (
                 discriminator::INIT_USER_METADATA,

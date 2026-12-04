@@ -2,9 +2,10 @@
 //!
 //! Hawkeye's `ViewMargin` returns the trader's whole margin, and `ViewMarginForAsset` its
 //! position in one asset, as return data: a little-endian `#[repr(C)]` record that opens
-//! with a magic number naming the view and a version. This module reads version 1, the
+//! with a magic number naming the view and a version. The program reads version 1, the
 //! layout of `phoenix-rise-ix` 0.15.0, at offsets of its own, and refuses anything else:
-//! another program's data, another view, another version, another length.
+//! return data another program set, another view's, another version's, another length, a flag
+//! other than 0 or 1, and the view of another asset than the one asked for.
 //!
 //! Units: Hawkeye reports money in quote lots. A quote lot is the smallest unit of
 //! Phoenix's collateral token, which Ember mints one for one for the smallest unit of
@@ -20,15 +21,20 @@ use pinocchio::program_error::ProgramError;
 
 use super::address::HAWKEYE;
 use super::error::PhoenixError;
+use crate::env::Env;
 use crate::error::BallastError;
 use crate::state::pod::{PodI64, PodU16, PodU32, PodU64};
 
-/// The version of Hawkeye's return data this module reads.
+/// The version of Hawkeye's return data the program reads.
 pub const RETURN_VERSION: u16 = 1;
-/// The magic number of `ViewMargin`'s return data.
-const MARGIN_MAGIC: u64 = sha2_const(b"return:phoenix_hawkeye_margin");
-/// The magic number of `ViewMarginForAsset`'s return data.
-const ASSET_MAGIC: u64 = sha2_const(b"return:phoenix_hawkeye_asset");
+/// The magic number of `ViewMargin`'s return data, its first eight bytes.
+pub const MARGIN_MAGIC: u64 = sha2_const(b"return:phoenix_hawkeye_margin");
+/// The magic number of `ViewMarginForAsset`'s return data, its first eight bytes.
+pub const ASSET_MAGIC: u64 = sha2_const(b"return:phoenix_hawkeye_asset");
+/// The length of `ViewMargin`'s return data, version 1.
+pub const MARGIN_RETURN_LEN: usize = size_of::<MarginLayout>();
+/// The length of `ViewMarginForAsset`'s return data, version 1.
+pub const ASSET_RETURN_LEN: usize = size_of::<AssetLayout>();
 
 /// A quote lot in micro-dollars, as the fraction `numerator / denominator`.
 const QUOTE_LOT_IN_MICROS: (i128, i128) = (1, 1);
@@ -128,16 +134,22 @@ impl AssetMargin {
     }
 }
 
-/// `ViewMarginReturn`, version 1: 112 bytes.
+/// `ViewMargin`'s return data, version 1: Phoenix's `ViewMarginReturn`, 112 bytes.
+///
+/// A field without a doc here means what [`Margin`]'s field of its name does.
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 #[repr(C)]
 struct MarginLayout {
+    /// [`MARGIN_MAGIC`]: the data is `ViewMargin`'s.
     magic: PodU64,
+    /// The layout's version: [`RETURN_VERSION`].
     version: PodU16,
     position_count: PodU16,
     risk_state: u8,
     risk_tier: u8,
+    /// 1 below maintenance margin, where anyone may liquidate; 0 otherwise.
     is_liquidatable: u8,
+    /// Unused.
     padding: u8,
     collateral: PodI64,
     effective_collateral: PodI64,
@@ -153,17 +165,24 @@ struct MarginLayout {
     unsettled_funding: PodI64,
 }
 
-/// `ViewAssetReturn`, version 1: 128 bytes.
+/// `ViewMarginForAsset`'s return data, version 1: Phoenix's `ViewAssetReturn`, 128 bytes.
+///
+/// A field without a doc here means what [`AssetMargin`]'s field of its name does.
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 #[repr(C)]
 struct AssetLayout {
+    /// [`ASSET_MAGIC`]: the data is `ViewMarginForAsset`'s.
     magic: PodU64,
     asset_id: PodU32,
+    /// The layout's version: [`RETURN_VERSION`].
     version: PodU16,
+    /// 1 if the trader has a position or resting orders in the asset; 0 otherwise.
     has_position_or_orders: u8,
+    /// Unused.
     padding: u8,
     risk_state: u8,
     risk_tier: u8,
+    /// Unused.
     padding1: [u8; 6],
     base_lots: PodI64,
     virtual_quote_lots: PodI64,
@@ -280,26 +299,32 @@ fn flag(byte: u8) -> Result<bool, PhoenixError> {
 /// # Errors
 /// [`PhoenixError::MissingReturnData`] if there is none or Hawkeye did not set it, or an
 /// error of [`decode_margin`].
-pub fn read_margin() -> Result<Margin, PhoenixError> {
-    decode_margin(hawkeye_return_data()?.as_slice())
+pub fn read_margin(env: &impl Env) -> Result<Margin, PhoenixError> {
+    hawkeye_return_data(env, decode_margin)
 }
 
 /// The trader's position in `asset_id`, from the return data `ViewMarginForAsset` just set.
 ///
 /// # Errors
 /// As [`read_margin`], and an error of [`decode_asset`].
-pub fn read_asset(asset_id: u32) -> Result<AssetMargin, PhoenixError> {
-    decode_asset(hawkeye_return_data()?.as_slice(), asset_id)
+pub fn read_asset(env: &impl Env, asset_id: u32) -> Result<AssetMargin, PhoenixError> {
+    hawkeye_return_data(env, |data| decode_asset(data, asset_id))
 }
 
-/// The transaction's return data, checked to be Hawkeye's. It is the latest return data of
-/// the transaction, so it is read right after the view, before any other call.
-fn hawkeye_return_data() -> Result<pinocchio::cpi::ReturnData, PhoenixError> {
-    let data = pinocchio::cpi::get_return_data().ok_or(PhoenixError::MissingReturnData)?;
-    if data.program_id() != &HAWKEYE {
-        return Err(PhoenixError::MissingReturnData);
-    }
-    Ok(data)
+/// `decode` of the transaction's return data, checked to be Hawkeye's. It is the latest
+/// return data of the transaction, so it is read right after the view, before any other
+/// call.
+fn hawkeye_return_data<T>(
+    env: &impl Env,
+    decode: impl FnOnce(&[u8]) -> Result<T, PhoenixError>,
+) -> Result<T, PhoenixError> {
+    env.with_return_data(|program, data| {
+        if program != &HAWKEYE {
+            return Err(PhoenixError::MissingReturnData);
+        }
+        decode(data)
+    })
+    .unwrap_or(Err(PhoenixError::MissingReturnData))
 }
 
 /// The trader's health in the form the decision rule takes, from its margin and its
@@ -756,8 +781,9 @@ pub(crate) mod tests {
     #[test]
     fn off_chain_there_is_no_return_data() {
         // Pinocchio's host build has no return data: the readers refuse to guess.
-        assert_eq!(read_margin(), Err(PhoenixError::MissingReturnData));
-        assert_eq!(read_asset(2), Err(PhoenixError::MissingReturnData));
+        let env = crate::env::Syscalls;
+        assert_eq!(read_margin(&env), Err(PhoenixError::MissingReturnData));
+        assert_eq!(read_asset(&env, 2), Err(PhoenixError::MissingReturnData));
     }
 
     fn sol_long() -> AssetMargin {

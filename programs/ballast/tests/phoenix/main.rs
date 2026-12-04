@@ -18,7 +18,9 @@ mod host;
 
 use std::iter;
 
+use ballast_program::env::Syscalls;
 use ballast_program::error::BallastError;
+use ballast_program::instruction::AccountSpec;
 use ballast_program::state::SEED;
 use ballast_program::venues::phoenix::accounts::{
     Crank, Deposit, Ember, Market, Register, TRADER_DISCRIMINANT, Views, Wallet, Withdraw,
@@ -175,6 +177,7 @@ enum Op {
     Deposit,
     Withdraw,
     Crank,
+    Place,
     Reduce,
     CancelAll,
     ViewMargin,
@@ -183,13 +186,14 @@ enum Op {
 }
 
 impl Op {
-    const ALL: [Self; 11] = [
+    const ALL: [Self; 12] = [
         Self::Register,
         Self::Wrap,
         Self::Unwrap,
         Self::Deposit,
         Self::Withdraw,
         Self::Crank,
+        Self::Place,
         Self::Reduce,
         Self::CancelAll,
         Self::ViewMargin,
@@ -291,7 +295,7 @@ impl Op {
                 collateral,
                 trader,
             ],
-            Self::Reduce | Self::CancelAll => vec![
+            Self::Place | Self::Reduce | Self::CancelAll => vec![
                 eternal,
                 log,
                 config,
@@ -360,6 +364,11 @@ impl Op {
                     cpi::consume_withdraw_queue(&accounts, buffers).map(drop)
                 })
             }),
+            Self::Place => checked(Market::new(ballast, venue), |accounts| {
+                capture(ballast, |buffers| {
+                    cpi::place(&accounts, Side::Bid, LOTS, LIMIT, buffers)
+                })
+            }),
             Self::Reduce => checked(Market::new(ballast, venue), |accounts| {
                 capture(ballast, |buffers| {
                     cpi::reduce(&accounts, Side::Ask, LOTS, LIMIT, buffers)
@@ -370,17 +379,17 @@ impl Op {
             }),
             Self::ViewMargin => checked(Views::new(ballast, venue), |accounts| {
                 capture(ballast, |buffers| {
-                    cpi::view_margin(&accounts, buffers).map(drop)
+                    cpi::view_margin(&accounts, buffers, &Syscalls).map(drop)
                 })
             }),
             Self::ViewAsset => checked(Views::new(ballast, venue), |accounts| {
                 capture(ballast, |buffers| {
-                    cpi::view_asset(&accounts, ETH_ASSET, buffers).map(drop)
+                    cpi::view_asset(&accounts, ETH_ASSET, buffers, &Syscalls).map(drop)
                 })
             }),
             Self::Health => checked(Views::new(ballast, venue), |accounts| {
                 capture(ballast, |buffers| {
-                    cpi::trading_health(&accounts, buffers).map(drop)
+                    cpi::trading_health(&accounts, buffers, &Syscalls).map(drop)
                 })
             }),
         }
@@ -606,6 +615,32 @@ fn a_reduction_is_a_reduce_only_market_order_with_a_limit() {
 }
 
 #[test]
+fn an_order_is_a_market_order_with_a_limit_that_may_add_to_a_position() {
+    let params = MarketOrderParams::builder()
+        .trader(BALLAST.into())
+        .trader_account(TRADER.into())
+        .perp_asset_map(PERP_ASSET_MAP.into())
+        .orderbook(eth().orderbook.into())
+        .spline_collection(eth().splines.into())
+        .global_trader_index(vec![GLOBAL_TRADER_INDEX.into()])
+        .active_trader_buffer(vec![ACTIVE_TRADER_BUFFER.into()])
+        .side(Side::Bid)
+        .price_in_ticks(LIMIT)
+        .num_base_lots(LOTS)
+        .self_trade_behavior(SelfTradeBehavior::CancelProvide)
+        .order_flags(OrderFlags::None)
+        .build()
+        .unwrap();
+    let instruction = create_place_market_order_ix(params).unwrap();
+    assert_sends(Op::Place, &ETERNAL, &instruction, PLACE_MARKET_ORDER);
+    // A reduction is the same order, reduce-only.
+    let reduction = cpi::reduce_only(Side::Bid, LOTS, LIMIT);
+    let order = cpi::immediate_or_cancel(Side::Bid, LOTS, LIMIT);
+    assert_eq!(order.order_flags, OrderFlags::None);
+    assert_eq!(reduction.order_flags, OrderFlags::ReduceOnly);
+}
+
+#[test]
 fn cancelling_is_phoenixs_cancel_all() {
     let params = CancelAllParams::builder()
         .trader(BALLAST.into())
@@ -643,6 +678,57 @@ fn the_views_are_hawkeyes() {
 }
 
 #[test]
+fn each_group_lists_its_accounts_as_the_operations_take_them() {
+    let groups: [(&[AccountSpec], Op); 5] = [
+        (&Ember::ACCOUNTS, Op::Wrap),
+        (&Deposit::ACCOUNTS, Op::Deposit),
+        (&Withdraw::ACCOUNTS, Op::Withdraw),
+        (&Market::ACCOUNTS, Op::Reduce),
+        (&Views::ACCOUNTS, Op::ViewMargin),
+    ];
+    for (specs, op) in groups {
+        let accounts = op.accounts();
+        assert_eq!(specs.len(), accounts.len(), "{op:?}");
+        for (spec, (role, account)) in specs.iter().zip(accounts) {
+            assert_eq!(spec.writable, account.writable, "{op:?} {}", spec.name);
+            assert!(!spec.signer && !account.signer, "{op:?} {}", spec.name);
+            // A program or an exchange account is at a fixed address; the adapter checks
+            // every other account against the configuration or the Ballast account.
+            let fixed = matches!(role, Role::Program | Role::Exchange);
+            assert_eq!(spec.address.is_some(), fixed, "{op:?} {}", spec.name);
+            if let Some(address) = spec.address {
+                assert_eq!(address, account.key, "{op:?} {}", spec.name);
+            }
+            assert!(!spec.checked_by_venue, "{op:?} {}", spec.name);
+        }
+    }
+}
+
+#[test]
+fn a_shared_account_has_the_same_name_in_every_group() {
+    let groups: [&[AccountSpec]; 5] = [
+        &Ember::ACCOUNTS,
+        &Deposit::ACCOUNTS,
+        &Withdraw::ACCOUNTS,
+        &Market::ACCOUNTS,
+        &Views::ACCOUNTS,
+    ];
+    let specs: Vec<&AccountSpec> = groups.into_iter().flatten().collect();
+    for spec in &specs {
+        for other in &specs {
+            // The same fixed address is the same account, and so is the same name.
+            let same_address = spec.address.is_some() && spec.address == other.address;
+            if same_address || spec.name == other.name {
+                assert_eq!(
+                    (spec.name, spec.description, spec.address),
+                    (other.name, other.description, other.address)
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn the_ballast_account_signs_only_where_phoenix_asks_the_wallet_to() {
     for op in Op::ALL {
         let (_, sent) = op.sent();
@@ -653,7 +739,13 @@ fn the_ballast_account_signs_only_where_phoenix_asks_the_wallet_to() {
             .collect();
         let signs = matches!(
             op,
-            Op::Wrap | Op::Unwrap | Op::Deposit | Op::Withdraw | Op::Reduce | Op::CancelAll
+            Op::Wrap
+                | Op::Unwrap
+                | Op::Deposit
+                | Op::Withdraw
+                | Op::Place
+                | Op::Reduce
+                | Op::CancelAll
         );
         let named = !matches!(op, Op::ViewMargin | Op::ViewAsset | Op::Health);
         assert_eq!(wallet.len(), usize::from(named), "{op:?}");
@@ -821,7 +913,7 @@ fn token_accounts_must_be_the_ballast_accounts() {
 
 #[test]
 fn only_a_pinned_market_is_traded_and_whole() {
-    for op in [Op::Reduce, Op::CancelAll] {
+    for op in [Op::Place, Op::Reduce, Op::CancelAll] {
         // SOL's order book with ETH's splines.
         let mut venue = op.venue();
         venue[7].key = sol().orderbook;
@@ -941,6 +1033,16 @@ fn zero_is_refused_before_anything_is_sent() {
             )),
             refused
         );
+        assert_eq!(
+            capture(wallet, |buffers| cpi::place(
+                &market,
+                Side::Bid,
+                lots,
+                limit,
+                buffers
+            )),
+            refused
+        );
     }
 }
 
@@ -967,7 +1069,8 @@ fn the_wallet_signs_with_the_seeds_of_its_address() {
     let accounts = Accounts::new(&[ballast()]);
     let wallet = Wallet::new(&accounts.infos()[0]).unwrap();
     assert_eq!(wallet.owner(), &OWNER);
-    let [seed, owner, index, bump] = wallet.seeds();
+    let seeds = wallet.seeds();
+    let [seed, owner, index, bump] = seeds.each_ref().map(|seed| &**seed);
     assert_eq!(
         (seed, owner, index),
         (SEED, &OWNER[..], &INDEX.to_le_bytes()[..])

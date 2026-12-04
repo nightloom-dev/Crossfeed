@@ -72,3 +72,26 @@ What constrains the choice:
   - a venue's configuration does not fit 256 bytes;
   - a strategy needs two venues of one role;
   - 2.4 extracts the role traits: amend this record with them.
+
+## Amendment: the roles are enumerations, not traits
+
+- Date: 2026-12-04, with the first owner operations on Kamino (plan 2.2).
+
+The first instructions that use a role came earlier than 2.4, so the lending role was extracted with them, and not as a trait.
+
+**A role is a module of plain types and functions** (`programs/ballast/src/venues/lending.rs`):
+
+- `Operation`: what the core asks of the role, and whether it can add risk.
+- `Outcome`: what the venue did. The mint and the amount that moved, measured from the account's token account, and the health read after an operation that can add risk.
+- `Venue`: an enumeration with one variant per venue of the role, holding its configuration copied out of the slot.
+  - `Venue::of` reads the slot. It refuses an empty slot (`VenueNotOpen`), the other role's venue (`WrongVenue`) and a slot it cannot read.
+  - `Venue::operate` matches on the variant and calls the adapter's operation (`venues::kamino::ops`).
+
+**The core sees only the role.** One handler serves the four lending instructions (`programs/ballast/src/instructions/lending.rs`). It reads the venue from the slot and runs the operation. If the operation can add risk, it checks the envelope on the health it got back. Then it emits the event. It names no venue.
+
+**Why not a trait.**
+- With one venue per role, a trait has one implementation, called through the same `match` this enumeration is.
+- The venues' account lists differ, so a trait method would take an untyped slice anyway, and each adapter checks it into its own groups.
+- A trait would make the core's handler generic over the venue for no gain in a `no_std` program without a heap.
+
+A second venue of the role adds a variant, an arm in `of` and in `operate`, and an account list per instruction (ADR 0008); the core does not change. The trading role follows the same shape when the Phoenix operations land.
