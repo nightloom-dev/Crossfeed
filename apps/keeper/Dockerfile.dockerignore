@@ -1,0 +1,21 @@
+# What the keeper's image may read from the repository (apps/keeper/Dockerfile): the
+# workspace's manifests, the keeper and the two packages it bundles. Nothing else, and never a
+# configuration, a key or an environment file left in the working tree.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!.npmrc
+!tsconfig.base.json
+!apps/keeper/
+!packages/sdk/
+!packages/math/
+**/node_modules
+**/dist
+**/test
+**/.env
+**/.env.*
+**/keeper.json
+**/*keypair*
+**/secrets
+packages/math/src/generated
