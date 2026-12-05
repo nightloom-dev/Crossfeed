@@ -1,0 +1,15 @@
+{
+  "database": "data/indexer.sqlite",
+  "poll": 10,
+  "limits": {
+    "pageSize": 1000,
+    "fetchAtOnce": 4
+  },
+  "staleAfter": 300,
+  "http": {
+    "host": "127.0.0.1",
+    "port": 8080,
+    "allowOrigin": "*"
+  },
+  "rpcTimeout": 10
+}

@@ -1,0 +1,20 @@
+{
+  "name": "@ballast/indexer",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Ballast's indexer and API (ballast-plan.md, 6.1 and 6.3): the program's events from the chain, each account's history and the product's metrics. Never on the path of money.",
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "start": "vite build && node --env-file=.env --disable-warning=ExperimentalWarning dist/main.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ballast/sdk": "workspace:*",
+    "@solana/kit": "8.6.0"
+  },
+  "devDependencies": {
+    "vite": "8.3.8"
+  }
+}
