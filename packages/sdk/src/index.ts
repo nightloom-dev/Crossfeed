@@ -43,3 +43,4 @@ export * from "./tx.js";
 export * from "./venues/hawkeye.js";
 export * from "./venues/kamino.js";
 export * from "./venues/phoenix.js";
+export * from "./venues/phoenix-chain.js";

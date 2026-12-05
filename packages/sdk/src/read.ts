@@ -3,17 +3,17 @@
  * itself, what it holds on both venues and in its own USDC token account, and the same as
  * the model's account (`risk`), which the screens build their state from.
  */
-import type { Address, GetMultipleAccountsApi, GetProgramAccountsApi, Rpc } from "@solana/kit";
+import type { Address, GetMultipleAccountsApi, Rpc } from "@solana/kit";
 import { getBase64Encoder } from "@solana/kit";
 import { type BallastAccount, decodeBallastAccount, findBallastAccountAddress } from "./account.js";
-import { modelPositions, readWallet, type WalletPositions } from "./check.js";
+import { modelPositions, type PhoenixSource, readWallet, type WalletPositions } from "./check.js";
 import { BALLAST_PROGRAM_ADDRESS, ByteReader } from "./core.js";
 import { type Account, holdsNothing, type Rule, type State, stateOf } from "./risk/index.js";
 import { isKnownSettings } from "./settings.js";
 import { associatedTokenAddress } from "./venues/kamino.js";
-import { type PhoenixApi, USDC_MINT } from "./venues/phoenix.js";
+import { USDC_MINT } from "./venues/phoenix.js";
 
-type ReadApi = Rpc<GetProgramAccountsApi & GetMultipleAccountsApi>;
+type ReadApi = Parameters<typeof readWallet>[0];
 
 /** A Ballast account and what it holds. */
 export interface AccountReading {
@@ -56,11 +56,14 @@ const TOKEN_AMOUNT_OFFSET = 64;
 /**
  * Reads the Ballast account at `address`; `null` if there is none. Throws
  * `BallastDecodeError` for an account of a layout this SDK does not read.
+ *
+ * Phoenix's side comes from its API, and from the chain when the API fails; with
+ * `phoenix.chainOnly`, from the chain alone, which a fork or a local validator needs.
  */
 export async function readAccount(
   rpc: ReadApi,
   address: Address,
-  options: { readonly phoenix?: PhoenixApi; readonly programAddress?: Address } = {},
+  options: { readonly phoenix?: PhoenixSource; readonly programAddress?: Address } = {},
 ): Promise<AccountReading | null> {
   const usdc = await associatedTokenAddress(address, USDC_MINT);
   const { value } = await rpc.getMultipleAccounts([address, usdc], { encoding: "base64" }).send();
@@ -76,7 +79,8 @@ export async function readAccount(
     getBase64Encoder().encode(data[0]) as Uint8Array;
   const account = decodeBallastAccount(bytes(stored.data));
   // The venues know the account by its address: it owns the obligation and the trader.
-  const positions = await readWallet(rpc, address, options.phoenix);
+  // The owner's wallet paid for the account, so it is there for the views to be simulated as.
+  const positions = await readWallet(rpc, address, { payer: account.owner, ...options.phoenix });
   const idle =
     tokens === null || tokens === undefined
       ? 0n

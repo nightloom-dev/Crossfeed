@@ -13,7 +13,6 @@ import type { Settings } from "@ballast/math";
 import {
   decodeAssetView,
   decodeBboView,
-  fetchPhoenixMarkets,
   PHOENIX_HAWKEYE_ADDRESS,
   type PhoenixMarket,
   placeOrderInstruction,
@@ -115,7 +114,7 @@ export async function shortLeft(
   if (funds.phoenix === null || market === undefined) {
     throw new ShortError("notPinned", asset);
   }
-  const info = (await fetchPhoenixMarkets()).get(asset.toUpperCase());
+  const info = funds.reading.positions.markets.get(asset.toUpperCase());
   if (info === undefined) {
     throw new ShortError("noMarket", asset);
   }

@@ -7,7 +7,7 @@ import { checkWallet, readWallet, type WalletCheck, type WalletPositions } from 
 import { JLP_PRICE, jlpBasket, NANO, OPENING_PRICES } from "@ballast/sdk/risk";
 import { type Address, address } from "@solana/kit";
 import { useEffect, useState } from "react";
-import { EXAMPLE, rpc } from "./rpc.js";
+import { CHAIN_ONLY, EXAMPLE, rpc } from "./rpc.js";
 
 /** The example's JLP on Kamino and the loan against it, in micro-dollars. */
 export const EXAMPLE_JLP = 20_000_000_000n;
@@ -47,7 +47,10 @@ export function useWalletCheck(wallet: Address | typeof EXAMPLE): CheckState {
   useEffect(() => {
     let current = true;
     setState({ status: "loading" });
-    const positions = wallet === EXAMPLE ? examplePositions() : readWallet(rpc, wallet);
+    const positions =
+      wallet === EXAMPLE
+        ? examplePositions()
+        : readWallet(rpc, wallet, CHAIN_ONLY ? { payer: wallet, chainOnly: true } : {});
     Promise.all([positions, loadBallastMath()]).then(
       ([read, math]) => {
         if (current) {
