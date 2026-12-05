@@ -4,6 +4,11 @@
   "private": true,
   "description": "Ballast's keeper (ballast-plan.md, phase 5): it asks the program, by simulation, which remedy an account needs, and sends it.",
   "type": "module",
+  "exports": {
+    "./cli": {
+      "source": "./src/cli.ts"
+    }
+  },
   "scripts": {
     "build": "vite build",
     "start": "vite build && node --env-file=.env dist/main.js",

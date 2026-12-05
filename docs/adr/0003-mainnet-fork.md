@@ -79,3 +79,7 @@ The two give identical results because they run the same engine. They differ in 
 - **Kamino's crate is test-only.** `klend-interface` (BUSL-1.1) is a dependency of the test crate only, which is not published. The program will encode its own CPI calls into Kamino (ADR 0004).
 - **Builtins.** These come from LiteSVM, while mainnet now runs some builtins as core BPF programs. If a test touches one, load mainnet's binary from the snapshot, as is done for SPL Token.
 - **Phoenix liquidations** turned out to be permissionless (2026-12-03): any wallet can liquidate a trader below maintenance margin, and any trader with margin to spare can take over a position below backstop margin. The fork runs both as a third party would, with no Phoenix authority replaced (`fork/tests/phoenix_trading.rs`; `docs/research/phoenix.md`, section 6). This record had expected otherwise.
+
+## Refinements
+
+- **2026-12-05, RPC clients** (Decision, "RPC-level clients use surfpool"). They do not: the fork serves JSON-RPC itself (ADR 0018), so that RPC clients run against the same fork as the Rust tests, with signatures and blockhashes checked and mainnet's features. Nothing of surfpool is committed.

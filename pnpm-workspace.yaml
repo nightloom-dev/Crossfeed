@@ -3,6 +3,7 @@ packages:
   - "apps/*"
   - "services/*"
   - "scripts/close-all"
+  - "fork/e2e"
 
 # Dependencies are at least two weeks old when they are added: a compromised release is
 # usually caught and pulled within days.

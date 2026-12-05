@@ -7,6 +7,9 @@
   "exports": {
     ".": {
       "source": "./src/index.ts"
+    },
+    "./cli": {
+      "source": "./src/cli.ts"
     }
   },
   "scripts": {

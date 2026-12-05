@@ -1,14 +1,14 @@
 # Single entry point for every check. CI runs exactly these targets.
 # `make check` must pass on a clean machine before any merge.
 
-.PHONY: help check rust-check ts-check ux-check fmt install test stress fuzz mutants mutants-fork coverage wasm vectors copy tokens prototype-data prototype-html sbf kani fork fork-snapshot fork-test fork-fuzz compute-reference backtest backtest-data backtest-history backtest-crashes backtest-rates backtest-yields replay-data keeper-image keeper-rules
+.PHONY: help check rust-check ts-check ux-check fmt install test stress fuzz mutants mutants-fork coverage wasm vectors copy tokens prototype-data prototype-html sbf kani fork fork-snapshot fork-test fork-fuzz fork-rpc e2e compute-reference backtest backtest-data backtest-history backtest-crashes backtest-rates backtest-yields replay-data keeper-image keeper-rules
 
 # The decision rule as WebAssembly for the TypeScript clients (ADR 0002).
 WASM_TARGET := wasm32-unknown-unknown
 WASM := target/$(WASM_TARGET)/release/ballast_math_wasm.wasm
 
 help: ## List targets
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
+	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
 
 install: ## Install JS dependencies from the lockfile
 	pnpm install --frozen-lockfile
@@ -123,6 +123,20 @@ FORK_SEED ?= 0x11BA11A575EED5
 
 fork-fuzz: sbf ## The long run of instruction sequences on the fork: FORK_SEQUENCES of them from FORK_SEED
 	BALLAST_FORK_SEQUENCES=$(FORK_SEQUENCES) BALLAST_FORK_SEED=$(FORK_SEED) cargo test --package ballast-fork --locked --test deployed sequences -- --include-ignored --nocapture
+
+# The program's address, as the program declares it.
+PROGRAM_ID := $(shell sed -n 's/.*declare_id!("\([1-9A-HJ-NP-Za-km-z]*\)").*/\1/p' programs/ballast/src/lib.rs)
+FORK_RPC_PORT ?= 8899
+
+fork-rpc: sbf ## Serve the fork with the program's SBF build as a JSON-RPC node on 127.0.0.1:FORK_RPC_PORT (ADR 0018)
+	cargo run --package ballast-fork --locked --bin ballast-fork-rpc -- --port $(FORK_RPC_PORT) --deploy $(PROGRAM_ID)=target/deploy/ballast_program.so
+
+# The TypeScript clients end to end (plan 0.4): the SDK, the keeper and close-all against the
+# program's SBF build on the snapshot in fork/snapshot/, through the node of `make fork-rpc`,
+# which the tests start on a free port. Without the snapshot or the build they skip.
+e2e: sbf install ## Run the SDK, the keeper and close-all against the program's SBF build on the fork's JSON-RPC node
+	cargo build --package ballast-fork --locked --bin ballast-fork-rpc
+	pnpm --filter @ballast/e2e test
 
 # What each instruction costs on the fork (plan 2.6). The numbers move with the snapshot, so
 # `make check` does not compare them; the fork tests hold each instruction to its ceiling.

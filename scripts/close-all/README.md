@@ -138,6 +138,10 @@ root, `@ballast/close-all` (`src/index.ts`): `Chain`, `closeAll` with `EXIT`, `d
 changes with the CLI. A change to the root is reviewed by the site's side first
 (ADR 0013, Refinements, "the site's run").
 
+`@ballast/close-all/cli` is the command itself, `main(argv, io)`: the end-to-end test
+(`fork/e2e`) runs it in-process, as an owner would run it, against the fork's node. It is not
+part of the contract with the site, and changes with the CLI.
+
 ## Tests
 
 ```sh

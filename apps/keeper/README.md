@@ -263,6 +263,10 @@ the chain, and runs a withdrawal's second step at once.
 
 ## Tests
 
+`@ballast/keeper/cli` exports the commands, `main(argv, io)`, for the end-to-end test
+(`fork/e2e`), which runs `keeper table` and `keeper run` in-process against the fork's node
+(ADR 0018). Nothing else imports the keeper.
+
 ```sh
 pnpm --filter @ballast/keeper test
 ```

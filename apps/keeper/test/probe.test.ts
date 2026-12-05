@@ -1,4 +1,9 @@
-import { findProgramError, MAX_COMPUTE_UNITS, type Simulation } from "@ballast/sdk";
+import {
+  BALLAST_PROGRAM_ADDRESS,
+  findProgramError,
+  MAX_COMPUTE_UNITS,
+  type Simulation,
+} from "@ballast/sdk";
 import { describe, expect, it } from "vitest";
 import { answerOf, describe as describeError, failedInstruction, probe } from "../src/probe.js";
 import type { RemedyName } from "../src/remedies.js";
@@ -122,8 +127,7 @@ describe("a transaction short of compute (T-87)", () => {
   const TRUNCATED = "Log truncated";
 
   it("is read from the runtime's words as the fork shows them", () => {
-    const ballastFailed =
-      "Program Ba11ast1111111111111111111111111111111111111 failed: Program failed to complete";
+    const ballastFailed = `Program ${BALLAST_PROGRAM_ADDRESS} failed: Program failed to complete`;
     // The meter ran dry at a call.
     expect(short(failed("ComputationalBudgetExceeded"))).toBe(true);
     // Inside Phoenix, with its line kept.
@@ -144,7 +148,7 @@ describe("a transaction short of compute (T-87)", () => {
   it("is not a panic, a venue's error or a failure outside an instruction", () => {
     const panic = [
       "Program log: panicked at src/lib.rs:1:1",
-      "Program Ba11ast1111111111111111111111111111111111111 failed: Program failed to complete",
+      `Program ${BALLAST_PROGRAM_ADDRESS} failed: Program failed to complete`,
     ];
     expect(short(failed("ProgramFailedToComplete", panic))).toBe(false);
     expect(short(failed("ProgramFailedToComplete", panic, MAX_COMPUTE_UNITS - 1))).toBe(false);
