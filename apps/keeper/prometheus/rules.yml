@@ -1,0 +1,197 @@
+# Written by `make keeper-rules` from apps/keeper/src/rules.ts: change that, not this.
+# What each alert asks of a person: apps/keeper/README.md, "Monitoring".
+groups:
+  - name: ballast-keepers
+    rules:
+      - alert: NoKeeperProtecting
+        expr: |-
+          (
+            count(
+              keeper_healthy{job="ballast-keeper"} == 1
+                and on(job, instance) rate(keeper_ticks_total{job="ballast-keeper"}[2m]) > 0
+            )
+            or vector(0)
+          ) == 0
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: "No keeper is healthy and ticking: no account is protected."
+          runbook: "docs/ops/incident-response.md#our-keepers-are-down-or-behind-t-65-t-66"
+      - alert: KeeperDown
+        expr: |-
+          up{job="ballast-keeper"} == 0
+        for: 5m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "The keeper at {{ $labels.instance }} does not answer on /metrics."
+          runbook: "apps/keeper/README.md#container"
+      - alert: KeeperStuck
+        expr: |-
+          rate(keeper_ticks_total{job="ballast-keeper"}[5m]) == 0
+        for: 5m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "The keeper at {{ $labels.instance }} answers, but its loop has stopped."
+          runbook: "apps/keeper/README.md#container"
+      - alert: KeeperUnhealthy
+        expr: |-
+          keeper_healthy{job="ballast-keeper"} == 0
+        for: 5m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "The keeper at {{ $labels.instance }} fails /health: its reasons say whether the accounts are not listed, one was not checked lately, or the key is low."
+          runbook: "apps/keeper/README.md#endpoints"
+      - alert: KeeperRpcErrors
+        expr: |-
+          sum by (job, instance, provider) (rate(keeper_rpc_errors_total{job="ballast-keeper"}[5m])) > 0.1
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "The keeper at {{ $labels.instance }} sees {{ $labels.provider }} fail a request every ten seconds or more often."
+          runbook: "apps/keeper/README.md#run"
+      - alert: RemedyBroken
+        expr: |-
+          increase(keeper_alerts_total{job="ballast-keeper", kind="broken"}[10m]) > 0
+        for: 0s
+        labels:
+          severity: page
+        annotations:
+          summary: "A remedy fails in simulation otherwise than the program says it should: a venue changed, or the lookup table lacks an address."
+          runbook: "docs/ops/incident-response.md#a-venues-change-broke-a-remedy-or-an-owners-instruction-t-39-t-40"
+      - alert: AccountOutOfBand
+        expr: |-
+          increase(keeper_alerts_total{job="ballast-keeper", kind="outOfBand"}[10m]) > 0
+        for: 0s
+        labels:
+          severity: page
+        annotations:
+          summary: "An account stays out of band while the keeper sends its remedy."
+          runbook: "apps/keeper/README.md#alerts"
+      - alert: AccountUnreadable
+        expr: |-
+          increase(keeper_alerts_total{job="ballast-keeper", kind="unreadable"}[10m]) > 0
+        for: 0s
+        labels:
+          severity: page
+        annotations:
+          summary: "An account of the program does not decode: a newer program than this keeper."
+          runbook: "apps/keeper/README.md#alerts"
+      - alert: OwnerMustAct
+        expr: |-
+          increase(keeper_alerts_total{job="ballast-keeper", kind="noInstruction"}[10m]) > 0
+        for: 0s
+        labels:
+          severity: ticket
+        annotations:
+          summary: "The rule names an action no instruction runs: only the owner can act."
+          runbook: "apps/keeper/README.md#alerts"
+      - alert: RemedyWaiting
+        expr: |-
+          increase(keeper_alerts_total{job="ballast-keeper", kind="waiting"}[10m]) > 0
+        for: 0s
+        labels:
+          severity: ticket
+        annotations:
+          summary: "A remedy waits on a pending withdrawal longer than it should."
+          runbook: "apps/keeper/README.md#alerts"
+  - name: ballast-watch
+    rules:
+      - alert: BallastProgramChanged
+        expr: |-
+          keeper_program_deployed_slot{job="ballast-keeper", program="ballast"}
+            != last_over_time(keeper_program_deployed_slot{job="ballast-keeper", program="ballast"}[7d] offset 15m)
+        for: 0s
+        labels:
+          severity: page
+        annotations:
+          summary: "Ballast's program was deployed again, or its data closed: deployed slot {{ printf `%.0f` $value }}. Unless an upgrade was executed now, this is SEV-1."
+          runbook: "docs/ops/incident-response.md#the-multisig-or-the-program-changed-when-nobody-expected-it"
+      - alert: VenueProgramChanged
+        expr: |-
+          keeper_program_deployed_slot{job="ballast-keeper", program!="ballast"}
+            != last_over_time(keeper_program_deployed_slot{job="ballast-keeper", program!="ballast"}[7d] offset 15m)
+        for: 0s
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.program }} was deployed again, or its data closed: run the fork tests on a fresh snapshot."
+          runbook: "apps/keeper/README.md#watch"
+      - alert: BallastUpgradeAuthorityChanged
+        expr: |-
+          (
+            keeper_program_authority{job="ballast-keeper", program="ballast"}
+              unless on(job, instance, program, authority) last_over_time(keeper_program_authority{job="ballast-keeper", program="ballast"}[7d] offset 15m)
+          )
+            and on(job, instance, program) last_over_time(keeper_program_authority{job="ballast-keeper", program="ballast"}[7d] offset 15m)
+        for: 0s
+        labels:
+          severity: page
+        annotations:
+          summary: "Who may upgrade Ballast's program changed: now {{ $labels.authority }}. Unless the multisig executed it now, this is SEV-1."
+          runbook: "docs/ops/incident-response.md#the-multisig-or-the-program-changed-when-nobody-expected-it"
+      - alert: VenueUpgradeAuthorityChanged
+        expr: |-
+          (
+            keeper_program_authority{job="ballast-keeper", program!="ballast"}
+              unless on(job, instance, program, authority) last_over_time(keeper_program_authority{job="ballast-keeper", program!="ballast"}[7d] offset 15m)
+          )
+            and on(job, instance, program) last_over_time(keeper_program_authority{job="ballast-keeper", program!="ballast"}[7d] offset 15m)
+        for: 0s
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Who may upgrade {{ $labels.program }} changed: now {{ $labels.authority }}. Read the venue's announcement."
+          runbook: "apps/keeper/README.md#watch"
+      - alert: UpgradeMultisigActive
+        expr: |-
+          keeper_multisig_latest_slot{job="ballast-keeper"}
+            != last_over_time(keeper_multisig_latest_slot{job="ballast-keeper"}[7d] offset 15m)
+        for: 0s
+        labels:
+          severity: page
+        annotations:
+          summary: "The upgrade multisig took part in a transaction: a proposal, an approval, a cancellation or an execution. Unless it was planned, this is SEV-1."
+          runbook: "docs/ops/program-upgrade.md#watching"
+  - name: ballast-canary
+    rules:
+      - alert: CanaryExitBroken
+        expr: |-
+          keeper_canary_broken_rounds{job="ballast-keeper", operation=~"withdrawCollateral|repay|withdrawMargin|withdrawTokens"} >= 2
+        for: 0s
+        labels:
+          severity: page
+        annotations:
+          summary: "On the canary, {{ $labels.operation }} fails in simulation otherwise than the program says it may, {{ printf `%.0f` $value }} rounds in a row: a step of the owners' way out. A venue or the program changed, a venue's prices are failing, or the canary lacks SOL."
+          runbook: "docs/ops/canary.md#an-operation-fails-on-the-canary"
+      - alert: CanaryBroken
+        expr: |-
+          keeper_canary_broken_rounds{job="ballast-keeper", operation!~"withdrawCollateral|repay|withdrawMargin|withdrawTokens"} >= 2
+        for: 0s
+        labels:
+          severity: ticket
+        annotations:
+          summary: "On the canary, {{ $labels.operation }} fails in simulation otherwise than the program says it may, {{ printf `%.0f` $value }} rounds in a row: owners cannot do it now."
+          runbook: "docs/ops/canary.md#an-operation-fails-on-the-canary"
+      - alert: CanaryNotProbed
+        expr: |-
+          (sum(increase(keeper_canary_rounds_total{job="ballast-keeper"}[30m])) or vector(0)) == 0
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "No keeper finished a round of the canary's probes in thirty minutes: its keeper is down, or the canary cannot be read."
+          runbook: "docs/ops/canary.md#the-canary-is-not-probed"
+      - alert: CanaryOperationSkipped
+        expr: |-
+          keeper_canary_operation{job="ballast-keeper", state="skipped"} == 1
+        for: 1h
+        labels:
+          severity: ticket
+        annotations:
+          summary: "On the canary, {{ $labels.operation }} has not been probed for an hour: the canary lacks what it moves. Restore its shape."
+          runbook: "docs/ops/canary.md#an-operation-is-skipped"

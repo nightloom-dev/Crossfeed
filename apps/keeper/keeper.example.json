@@ -1,0 +1,42 @@
+{
+  "lookupTable": null,
+  "table": {
+    "market": "DxXdAyU3kCjnyggvHmY5nAwg5cRbbmdyX3npfDMjjMek",
+    "reserves": [
+      "DdTmCCjv7zHRD1hJv3E8bpnSEQBzdKkzB1j9ApXX5QoP",
+      "Ga4rZytCpq1unD4DbEJ5bkHeUz9g3oh9AAFEi6vSauXp"
+    ],
+    "markets": []
+  },
+  "intervals": {
+    "check": 30,
+    "due": 5,
+    "pending": 5,
+    "discover": 300,
+    "resend": 2,
+    "tick": 1
+  },
+  "limits": {
+    "maxInFlight": 8,
+    "maxProbes": 8,
+    "maxPriorityPrice": 50000,
+    "rentBudget": 2
+  },
+  "alerts": {
+    "dueAfter": 120,
+    "pendingAfter": 600,
+    "minBalance": 50000000
+  },
+  "http": { "host": "127.0.0.1", "port": 9464 },
+  "rpcTimeout": 10,
+  "watch": {
+    "every": 60,
+    "programs": {},
+    "multisig": null
+  },
+  "canary": {
+    "account": null,
+    "every": 300,
+    "amount": 1000000
+  }
+}

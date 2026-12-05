@@ -1,0 +1,48 @@
+# The keeper under Docker Compose (README.md, "Container"): the image `make keeper-image`
+# builds, with its configuration and its secrets in files beside this one.
+#
+#   keeper.json           the configuration: "lookupTable" set, and "http": { "host": "0.0.0.0" }
+#   secrets/rpc-urls      the RPC providers' addresses, one a line
+#   secrets/keypair.json  the keeper's key
+#
+# Compose mounts a secret's file as it is: give both files to uid 1000, the image's user,
+# readable by it alone (chown 1000:1000 secrets/*; chmod 0400 secrets/*). Then:
+#
+#   docker compose -f compose.example.yaml up --detach
+#   docker compose -f compose.example.yaml ps     # "healthy" once the accounts are listed
+#   curl -s http://127.0.0.1:9464/metrics
+name: ballast-keeper
+
+services:
+  keeper:
+    # A registry's image goes by its digest, without `pull_policy`.
+    image: ballast-keeper:local
+    pull_policy: never
+    command: ["run"]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      KEEPER_RPC_URLS_FILE: /run/secrets/rpc_urls
+      KEEPER_KEYPAIR: /run/secrets/keypair
+    secrets: [rpc_urls, keypair]
+    volumes:
+      - ./keeper.json:/config/keeper.json:ro
+    # The endpoints, on this machine's loopback only: they tell nothing the chain does not.
+    ports:
+      - "127.0.0.1:9464:9464"
+    # SIGTERM, then the transactions in flight land or expire: 30 seconds at most.
+    stop_grace_period: 40s
+    # One JSON line an event, on standard output: kept, but not without end.
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+
+secrets:
+  rpc_urls:
+    file: ./secrets/rpc-urls
+  keypair:
+    file: ./secrets/keypair.json
