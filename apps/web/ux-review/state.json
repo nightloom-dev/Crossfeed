@@ -1,0 +1,13 @@
+{
+  "round": 1,
+  "phase": "review",
+  "maxRounds": 20,
+  "target": 9,
+  "passesNeeded": 2,
+  "streak": 0,
+  "status": "running",
+  "excluded": [
+    "/ (landing page): not captured, not scored, not changed"
+  ],
+  "history": []
+}
