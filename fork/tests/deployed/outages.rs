@@ -513,10 +513,12 @@ fn a_halt_drops_a_queued_return_and_the_record_clears_after_the_window() {
     }
 }
 
-/// What the crowd of other borrowers holds on Kamino ([`lend_out_usdc`]): a million JLP,
-/// about $3.6 million on the snapshot, against which Kamino lends more than its USDC
-/// reserve's free liquidity, about $1.56 million.
-const CROWD_COLLATERAL: u64 = 1_000_000 * TOKEN;
+/// What the crowd of other borrowers holds on Kamino ([`lend_out_usdc`]): one JLP for every
+/// two USDC free in the reserve, which the snapshot sets. At the tests' $3.60 a JLP and
+/// Kamino's 84%, the crowd may borrow half again the free liquidity.
+fn crowd_collateral(fork: &mut Fork) -> u64 {
+    usdc_liquidity(fork) / 2
+}
 
 /// The USDC in Kamino's reserve vault, which its borrowers may take.
 fn usdc_liquidity(fork: &mut Fork) -> u64 {
@@ -532,11 +534,12 @@ fn lend_out_usdc(ballast: &mut Ballast) -> (Keypair, KaminoObligation, u64) {
     let jlp = ballast.places.get("collateral_liquidity_mint").unwrap();
     let crowd = keypair("outages: the crowd");
     let fork = &mut ballast.fork;
-    fork.set_token_balance(&crowd.pubkey(), &jlp, CROWD_COLLATERAL)
+    let collateral = crowd_collateral(fork);
+    fork.set_token_balance(&crowd.pubkey(), &jlp, collateral)
         .unwrap();
     let obligation = fork.kamino().open_obligation(&crowd).unwrap();
     fork.kamino()
-        .deposit(&obligation, &crowd, CROWD_COLLATERAL)
+        .deposit(&obligation, &crowd, collateral)
         .unwrap();
     let address = fork.address(KaminoReserve::Usdc.name()).unwrap();
     let fee = Reserve::new(&fork.account(&address).unwrap().data)

@@ -111,7 +111,7 @@ fn at_jlp_price(fork: &mut Fork) {
         .kamino()
         .price(KaminoReserve::Jlp)
         .expect("the snapshot holds JLP's reserve");
-    let now = u64::try_from(price.market_price_sf * 1_000_000 >> 60)
+    let now = u64::try_from((price.market_price_sf * 1_000_000) >> 60)
         .ok()
         .and_then(NonZeroU64::new)
         .expect("JLP's price on the snapshot is a few dollars");
