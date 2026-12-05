@@ -26,7 +26,7 @@ ts-check: install wasm ## TypeScript: lint/format, typecheck, tests
 
 # The prototype and the web app in a real browser (docs/ux/accessibility.md, "Как
 # проверяем"). Chromium is downloaded once; CI installs it with the system libraries it needs.
-ux-check: install ## Prototype and web app in Chromium: axe (WCAG A/AA), layout, keyboard and focus, targets, motion, contrast themes, one file
+ux-check: install wasm ## Prototype and web app in Chromium: axe (WCAG A/AA), layout, keyboard and focus, targets, motion, contrast themes, one file
 	pnpm --filter @ballast/prototype exec playwright install chromium
 	pnpm --filter @ballast/prototype run ux-check
 	pnpm --filter @ballast/web run ux-check

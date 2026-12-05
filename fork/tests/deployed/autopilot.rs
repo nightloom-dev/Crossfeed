@@ -33,7 +33,7 @@ use solana_transaction_error::TransactionError;
 use crate::account::{Ballast, SYMBOLS, address, compute_limit, compute_price, settings};
 use crate::client::{Places, TOKEN, amount, code, decode, events, refused, units};
 
-/// The JLP an account deposits on Kamino: 10,000 JLP, about $36,000 on the snapshot.
+/// The JLP an account deposits on Kamino: 10,000 JLP, $36,000 at the price `deployed` sets.
 pub(crate) const COLLATERAL: u64 = 10_000 * TOKEN;
 /// An order's side: sell.
 const SELL: u8 = 1;
