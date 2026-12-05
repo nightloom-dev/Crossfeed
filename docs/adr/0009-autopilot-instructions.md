@@ -168,7 +168,7 @@ The keeper sees a lending remedy the rule names but cannot run, and waits; it al
 
 **The owner's exit.** While the record is set, the owner's `withdraw_margin` refuses (`WithdrawalPending`): a request of the owner's would replace the autopilot's, and its payout could be taken for the autopilot's. The owner is not locked in:
 - the request is already bringing margin to the account;
-- anyone can crank it and then run `finish_withdrawal`, which works even after close-all has emptied and closed the obligation. A wallet that adds instructions of its own to what it signs fails the guard, so the owner finishes from a client that sends the transaction as built, or waits for a keeper (Refinements, part B's review);
+- anyone can crank it and then run `finish_withdrawal`, which works even after close-all has emptied and closed the obligation. A wallet that adds Lighthouse's assertions, as Phantom and Solflare do, passes the guard beside `finish_withdrawal` (Refinements, 2026-12-05). A wallet that adds any other instruction fails it, so the owner finishes from a client that sends the transaction as built, or waits for a keeper (Refinements, part B's review);
 - a dropped request clears after the window.
 
 The owner's own requests stay the owner's: `withdraw_margin` may replace them, as before. `claim_margin` may unwrap a payout before `finish_withdrawal` does: the owner then takes over, and the record clears after the window.
@@ -204,7 +204,7 @@ The check reads the sysvar the guard reads, and needs no unsafe call for the sta
 - the associated token program's `CreateIdempotent`;
 - the System program's `Transfer` (tips).
 
-This keeps flash loans, and every other way to move a venue without capital, out of a remedy's transaction (T-29 to T-31, T-38). Owner instructions are left out too: a keeper needs none. A keeper may batch several accounts. The guard applies to `finish_withdrawal` as to the remedies.
+This keeps flash loans, and every other way to move a venue without capital, out of a remedy's transaction (T-29 to T-31, T-38). Owner instructions are left out too: a keeper needs none. A keeper may batch several accounts. The guard applies to `finish_withdrawal` as to the remedies, with one program more beside it alone: Lighthouse, whose assertions wallets add (Refinements, 2026-12-05).
 
 The guard sees one transaction. A bundle of transactions still lets someone trade around a remedy with their own capital, as can a remedy on an account they set up to trigger. Prices then bound it (below), not the guard.
 
@@ -212,7 +212,7 @@ The guard sees one transaction. A bundle of transactions still lets someone trad
 
 ### Prices a caller can influence (OD-5, F5)
 
-- **The reduction's limit comes from Phoenix's index price:** the oracle price of the asset, which only Phoenix's oracle authority updates. `reduce_trading` sends each order with a limit of the index price worsened by the settings' maximum slippage, and the post-check confirms no position grew. Phoenix's mark price takes the median with the book, which a trade earlier in the bundle can move; the index cannot be moved by trading.
+- **The reduction's limit comes from Phoenix's index price:** the oracle price of the asset, which only Phoenix's oracle authority updates. `reduce_trading` sends each order with a limit of the index price worsened by the settings' maximum slippage, and the post-check confirms no position grew. Phoenix's mark price takes the median with the book, which a trade earlier in the bundle can move; the index cannot be moved by trading. The program forms the index from the oracles' prices in Phoenix's perp asset map (Refinements, 2026-12-05).
 - **Scope chooses among sources.** Kamino's JLP price is the most recent of several sources that agree within 500 bps. A caller who refreshes only one source can pick JLP's price within that band, even through a bundle. The same price drives klend's liquidations; the guard cannot narrow it. The band and the trigger's distance from liquidation must absorb it: a residual risk the keeper watches by comparing the sources.
 
 ### What the rule still cannot know (OD-5)
@@ -397,7 +397,7 @@ Made while implementing, with the vectors that fix them:
     - the payout is the owner's to claim (`claim_margin`, then `withdraw_tokens`);
     - any client that sends the transaction as built can finish.
 
-    What waits for the record is the owner's next `withdraw_margin`. Allowing Lighthouse's assertions beside `finish_withdrawal` alone is an open decision: it would trust Lighthouse's upgrade authority, which no one has checked yet.
+    What waits for the record is the owner's next `withdraw_margin`. Allowing Lighthouse's assertions beside `finish_withdrawal` alone is an open decision: it would trust Lighthouse's upgrade authority, which no one has checked yet. Decided on 2026-12-05, below.
   - **`Protected` last (B4).** The rule is under Events. Remedies until now emit `Protected` alone; `reduce_trading`'s tests check it after its `OrderSent` events.
   - **The venues' data (B3).** `docs/reference/venues.md` gives the offsets of Phoenix's withdraw queue and the layouts of Hawkeye's return data, generated from the program's source, with the accounts and data of the views.
   - **Reserves as mainnet has them (B6).** A vector case of `top_up_trading` passes the klend program, read-only, in place of the reserves' absent oracles and debt farm, and one Scope account for both reserves. Each vector account now carries its own flags: a placeholder program is read-only where the account would be writable.
@@ -416,20 +416,20 @@ Made while implementing, with the vectors that fix them:
     1. the rule's action must be `ReduceTrading` (`NotTriggered`, `OtherRemedy`). A trader below its minimum without a position gets `NoRemedy`, refused as `OtherRemedy`;
     2. `WithdrawalPending`, unless the trading venue is below its minimum;
     3. the markets' accounts (`UnknownMarket`, `NotWritable`);
-    4. for each market with a position, `ViewBbo` and its index price (`IndexPriceUnavailable`);
+    4. for each market with a position, `ViewBbo` and its index price (`IndexPriceUnavailable`). Replaced on 2026-12-05, below: the program reads the oracles' prices from Phoenix's perp asset map;
     5. the orders, once every limit is set;
     6. the venue read again: `PositionGrew`, then `NotHealthier`;
     7. the events.
-  - **A fresh index price** was last updated at most `INDEX_PRICE_MAX_AGE_SLOTS` (50) slots before: the threshold Phoenix's oracles keep to. An index of zero is none. Either way, `IndexPriceUnavailable` (`0xBA11_0513`).
+  - **A fresh index price** was last updated at most `INDEX_PRICE_MAX_AGE_SLOTS` (50) slots before: the threshold Phoenix's oracles keep to. An index of zero is none. Either way, `IndexPriceUnavailable` (`0xBA11_0513`). Replaced on 2026-12-05, below: each of the oracles' prices must be fresh, and enough of them for Phoenix's quorum.
   - **Rounding.** The size rounds up and never passes the position. A sell's limit rounds up and a buy's down. With the fixtures' slippage of 0.5%, a long of 1,000 lots at an index of 16,000 sells 451 lots for a fraction of 45.08%, at no less than 15,920.
   - **No position grew** (`PositionGrew`, `0xBA11_0605`): none larger than before, none on the other side, none where there was none.
   - **Events.** An `OrderSent`, reduced, for each order, in the configuration's order, then `Protected` with the fraction and no amount. Its lending health after is the decision's: the reduction does not touch the lending venue.
   - **`UnknownMarket`** now also covers an instruction that takes every pinned market: a market not at its place, or something else than this program's address where none is.
-  - **`ViewBbo`** joins the views in `docs/reference/venues.md`: its accounts as Phoenix's builder lists them, its data, its layout, and the rule of a reduction's limits.
+  - **`ViewBbo`** joins the views in `docs/reference/venues.md`: its accounts as Phoenix's builder lists them, its data, its layout, and the rule of a reduction's limits. Replaced on 2026-12-05, below: the reference gives the perp asset map instead.
   - **Not shown on the host.** These wait for the fork once the program builds for SBF:
     - what Phoenix fills, and the slippage it costs;
     - the runtime's read-only program address in a place without a market;
-    - the compute of three orders and their views (plan 2.6).
+    - the compute of three orders and their views (plan 2.6). Measured on 2026-12-05, below.
 - **2026-12-04, the decision's vectors (B2).** For part B's review: the SDK's reader of the decision must match every vector.
   - **`programs/ballast/vectors/decisions.json`:** 33 cases, each run through the program's own `Autopilot::begin` on the host.
     - In: the obligation and its debt reserve as klend's refresh leaves them in the slot (`null` for an obligation klend closed), Phoenix's withdraw queue, Hawkeye's return data in the order the program reads it, the pinned markets, the settings in force and the moment.
@@ -450,3 +450,94 @@ Made while implementing, with the vectors that fix them:
     - the order of the read, and the vectors' format.
   - **Off-chain**, as B2 said, the data comes from simulations: of klend's refresh instructions, which return the accounts as the refresh leaves them, and of Hawkeye's views.
   - **Links between the references** are now checked: each must name a page the generator writes and a heading of it.
+- **2026-12-05, Lighthouse beside `finish_withdrawal` (the owner's decision).** B1 left open whether Lighthouse's assertions may run beside `finish_withdrawal`, since that would trust Lighthouse's upgrade authority. The owner allows them there, once that authority was checked. The remedies keep refusing them.
+  - **The program** is `L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95`, read in two independent sources that agree:
+    1. the chain: transaction `hBhELSupZVkAa9xS1kJ8hwk7RLwEGJr1N3Eyq8AZVA9PoYaGhDUntW1mksJrwvJdzK74VfqJKR4667KKhgSgdc1` (slot 476,706,611), as `https://api.mainnet-beta.solana.com` returns it in base64, calls it for a clock assertion: static key 9 of its message;
+    2. Lighthouse's public source repository, `github.com/Jac0xb/lighthouse`: the program's `declare_id!` and its IDL, at the merge that released 2.0.0 (`90ac9750d362a2eabb983a6b238c5bf287640d18`, 2024-10-07).
+
+    The deployed program's security.txt names the same repository, and so does a verification record under OtterSec's verify program, which gives no commit.
+  - **Who can upgrade it: nobody.** Read on mainnet on 2026-12-05, about 06:52 UTC, finalized:
+    - the program account, at slot 477,682,569: the upgradeable loader's, executable, its program data at `CJ5WEjifs4d77pEA9DpewppByFjHcAkNv3YYSuSoDk7c`;
+    - the program data's header, at slot 477,682,570: deployed at slot 294,179,293 (2024-10-07, 05:28 UTC), upgrade authority none. The 32 bytes after the empty option still hold the last authority, which the loader no longer reads.
+
+    Every transaction that names the program data, from its creation:
+    1. slot 294,179,293: the deployment, by a plain key, `W1ckNjLqZ2UoijogQj9rMCacdFtn6KJm3Caxs1oPgdx`, its first authority;
+    2. slot 294,180,434, at 05:36 UTC the same day: the authority moved to `6KKmhi4EiCqSxcVGVcM6ag9qiceNq8qCy3w6eP4WQUjG`, vault 0 of the Squads v4 multisig `DgM4MNDhhe2aZ419YoCrfdPnvThwgRPk6r49qSvZCtNt`, an address only that program signs for;
+    3. slot 302,855,061 (2024-11-22, 03:21 UTC): the multisig set the authority to none (transaction `5RYNNNRSTecEjf7xUSevbfVC7cmV32xdH4wZsxxFsvCTnE1ryTRqJ44hWh9Tfj9hZD7NfVrRCvj73StqxhV2UbXq`);
+    4. since: only Lighthouse's own instructions, which read it. No instruction of the loader.
+
+    With no authority, the loader refuses an upgrade, a new authority and a close (`Immutable`). The code deployed at slot 294,179,293 runs for good.
+  - **What its instructions do**, read in its source at that merge (the program's crate is the same on `main` today). Eighteen instructions, each named by its first byte, 0 to 17:
+    - `MemoryWrite` copies part of an account into a memory account of Lighthouse's, at an address derived from the payer, an index and a bump. It creates or grows that account through the System program, paid by the payer, who signs, and refuses to run under another program. `MemoryClose` closes it and returns its lamports to the payer;
+    - the other sixteen only read, and fail the transaction when an account is not as asserted: an account's data or info, its change since memory (`AssertAccountDelta`), a mint, a token account, a stake account, an upgradeable program, the clock, a Merkle tree, Bubblegum's tree config;
+    - the programs it calls, each at its fixed address: the System program, for its memory; SPL Account Compression, to verify a leaf; Noop, to log. It passes the last two nothing writable or signing, so whatever their code, the runtime lets them change nothing through it.
+
+    It moves no venue and no token: what makes the guard refuse a program (T-29 to T-31, T-38) does not hold for it.
+  - **Allowed: every instruction of Lighthouse's, whatever its data, beside `finish_withdrawal` alone.**
+    - Every one, not a list: the risk was the upgrade authority, not today's code, and a wallet may write an account to memory before and assert a change against it after. The guard reads only the program's address; data Lighthouse does not know fails in Lighthouse.
+    - Beside `finish_withdrawal` alone: it is the step an owner may need to take from a wallet, since the record holds back the owner's next `withdraw_margin`. Keepers send the remedies and add nothing to them, and a remedy moves a venue on the rule's word: its list stays as it was (`ForeignInstruction`). A transaction with a finish and a remedy fails on the remedy.
+    - By its exact address: a program at an address one bit or one character away is foreign.
+    - `CalledByProgram` is unchanged: Lighthouse may not call `finish_withdrawal` or a remedy.
+    - In the code: `guard::allowed` and `guard::require_allowed` take the instruction running, and `LIGHTHOUSE_ID` is public. Wire formats, accounts, errors and vectors are unchanged.
+  - **What trusting its upgrade authority means now:** trusting that there is none. What is still trusted:
+    - the deployed code. This decision read the source, not the binary: no one here rebuilt the release and compared it, and the verification record names no commit. The deployed ELF, without its trailing zeros, is 424,233 bytes of SHA-256 `b70084e0d1de4a551c2bf9740a9b5012600edb98b56fd84065f0e8f47762529a`, for a rebuild to match;
+    - the runtime, as for every program: the loader's rule above, and that a program gets no signature and no writable account the transaction did not give it.
+
+    The keepers watch Lighthouse's program as a venue's (`apps/keeper/src/watch.ts`): a new deployment or authority, which nobody can make today, raises `programChanged`, and Prometheus `VenueProgramChanged` or `VenueUpgradeAuthorityChanged`. The keeper's README then asks for an upgrade that takes Lighthouse off the guard's list, unless the code is still the one reviewed and nobody can change it.
+  - **Tests.** In `guard.rs`: `lighthouse_is_the_program_on_mainnet`, the constant against the bytes of the transaction above; `lighthouse_passes_beside_finish_withdrawal`; `lighthouse_is_foreign_beside_a_remedy`; `a_program_like_lighthouse_is_foreign`; `a_finish_called_by_lighthouse_is_refused`. On a whole account: `a_finish_runs_beside_lighthouses_assertions`, `a_remedy_refuses_lighthouses_assertions`, `a_reduction_refuses_lighthouses_assertions`. In the sequences (ADR 0011), no remedy runs after Lighthouse's instruction. A mutant lets Lighthouse beside every remedy (`guard-lighthouse-beside-remedies`). Threat model: T-86, OD-6.
+  - **Revisit when** the keepers tell of a change to Lighthouse's program; a rebuild of its release differs from the deployed binary; wallets add another program's instructions, or move to another program of Lighthouse's.
+- **2026-12-05, the index price from Phoenix's perp asset map (plan 2.6, P-3.6).** The fork ran `reduce_trading` on the SBF build: `ViewBbo` cost 297,000 to 311,000 compute units a market, two markets took 1,180,000 of the transaction's 1,400,000, and three ran out. A reduction must cut every hedge in one transaction (the order above), so the program now reads what `ViewBbo` reads and forms the index itself.
+  - **Where the prices are.** Phoenix's perp asset map keeps, in each market's entry, the last price each of its five oracles wrote, with the slot it wrote it in; each oracle's divergence score; the oracles' stale threshold; and how many fresh prices Phoenix needs, its quorum. Only Eternal writes the account, and only its oracle authority's updates write the prices: no trade moves them. The offsets are `phoenix-rise-accounts` 0.15.0's, and `docs/reference/venues.md` gives them (`venues::phoenix::asset_map`).
+  - **Hawkeye's rule, measured on the fork.** `ViewBbo`'s index is the median of the prices that count: not zero, from an oracle whose divergence score is zero, and at most the stale threshold old, a price stamped after the clock's slot counting as fresh. Of an even number, it is the mean of the middle two, rounded down. Where fewer than the quorum count, the view takes the median of every price written, stale ones included.
+  - **The program's rule** (`reduce::index_price`) is Hawkeye's, with two differences, both stricter:
+    - a price counts only if it is at most `INDEX_PRICE_MAX_AGE_SLOTS` (50) slots old, even if Phoenix raises its threshold above it;
+    - fewer prices than the quorum, or none, is no index (`IndexPriceUnavailable`), where Hawkeye falls back to stale prices.
+  - **What the program checks before it reads:**
+    1. the map is at Phoenix's address (`Markets`, as before) and Eternal owns it (`WrongExchangeAccount`);
+    2. its size is 1,622,064 bytes, it starts with its discriminant, and it has no more entries in use than room for them (`WrongExchangeAccount`);
+    3. each market's entry is one in use, not a tombstone, a perp market's, with the order book and asset id the configuration pins. No such entry is no index (`IndexPriceUnavailable`).
+
+    The scan reads 32 bytes of each entry before it: 116 entries on the snapshot of 2026-12-03. The data is borrowed to compute every limit and let go before the first order, which writes the map.
+  - **Measured.** Three markets now take 757,192 compute units on the fork, the decision's views and the orders included. Every order's limit was Hawkeye's index worsened by the slippage.
+  - **No contract change.** The accounts, data, errors and events are as before: the reduction already took the map, writable, among Phoenix's accounts. Only two errors' descriptions changed, `WrongExchangeAccount` and `IndexPriceUnavailable`, in `docs/reference/errors.md`, `vectors/errors.json` and the SDK's generated errors. `docs/reference/venues.md` gives the map's layout in place of `ViewBbo`'s. For part B: to predict a reduction's limits, the SDK forms the index from the map as the program does. `ViewBbo` gives the same index wherever the program accepts one, but still answers where it refuses.
+  - **Residual: the map has no version** (T-40). `ViewBbo`'s return data carried a magic number and a version, and Hawkeye follows Phoenix's layout; the map carries neither. A Phoenix upgrade could move fields:
+    - fields that find the market (its order book, asset id, variant, tombstone): no entry is found, and every reduction refuses. That fails closed. It stops reductions, not the owner's exit (INV-8);
+    - only the price fields: the program reads wrong numbers, and an order's limit is wrong. The post-checks still hold: no position grows, and the venue must be healthier. A reduction loses what the book fills within the wrong limit, on the fraction the rule gives.
+
+    The nightly fork run, on a fresh snapshot, compares the program's index with `ViewBbo` on every pinned market, and the keepers report a new deployment of Phoenix's programs (`VenueProgramChanged`): a layout change is caught within a day, once the owner routes the nightly run's failure and the keepers' tickets to someone, which neither does yet. Following it takes an upgrade of this program, with the authority and delay of OD-10. Accepted: the alternative is a reduction that cannot cut three hedges at all.
+  - **Tests.**
+    - `venues/phoenix/asset_map.rs`: `the_layout_is_phoenixs`, every offset against `phoenix-rise-accounts`; `an_entry_reads_as_phoenix_reads_it`.
+    - `venues/phoenix/reduce.rs`: `the_index_is_a_median_of_the_prices_that_count`, `a_price_counts_up_to_the_threshold`, `too_few_prices_for_phoenixs_quorum_are_refused`.
+    - On a whole account, `tests/reduce_trading.rs`: `every_limit_comes_from_a_fresh_index_price`, `the_index_prices_come_from_phoenixs_map_alone`.
+    - On the fork, `fork/tests/program_index.rs`: `the_index_is_hawkeyes_on_every_pinned_market`; `the_index_counts_the_prices_hawkeye_counts`, which writes oracles into the map and asks both; `the_program_refuses_where_hawkeye_falls_back_to_stale_prices`.
+    - The SBF build, `fork/tests/deployed/autopilot.rs`: `a_rally_at_the_borrow_cap_reduces_the_hedge`.
+
+    Threat model: T-27, T-37, T-38, T-40.
+  - **Revisit when** Phoenix publishes a version of the map, or a view of the index that costs less; the nightly fork finds the program's index and `ViewBbo`'s apart.
+- **2026-12-05, the remedies on the SBF build (P-3.6, plan 2.6).** `fork/tests/deployed/autopilot.rs` runs each remedy through the program's SBF build, deployed beside the venues' mainnet binaries, as a keeper calls it: signed by the keeper alone, with the accounts the account's configuration names. An owner sets the account up through the owner's instructions: 10,000 JLP on Kamino, USDC borrowed against it, part of it as margin on Phoenix, shorts on Phoenix's markets. Then the fork moves prices: Kamino's JLP price, and Phoenix's price states, the oracles' prices among them. Each remedy's test checks the event against the rule run on the health the event records (`decide()`), and what moved on both venues. With the settings the backtest chose:
+
+  | Test | Move | Remedy | Compute units | Result |
+  |---|---|---|---|---|
+  | `a_rally_tops_up_the_hedge_with_a_borrow` | SOL up 10% | `top_up_trading` | 360,611 | Phoenix 454% → 900% of maintenance margin; Kamino lent the $980 Phoenix took, and none of the owner's own moved |
+  | `a_rally_at_the_borrow_cap_reduces_the_hedge` | every market up 15%, the debt near the borrow cap | `reduce_trading`, three markets | 757,192 | three buys, each closing at most the fraction (76.25%); 234% → 3,248% |
+  | `a_crash_repays_kamino_from_the_hedges_profit` | JLP and SOL down 30% | `repay_lending`, paid at once | 375,903 | Kamino 82.0% → 64.5% of the liquidation debt, $3,738 repaid |
+  | `excess_margin_repays_kamino` | none: margin at 2,499% | `return_excess`, paid at once | 370,371 | Phoenix back to 900%, $3,197 repaid |
+  | `a_queued_return_is_finished_once_phoenix_pays` | Phoenix's withdrawal budget spent | `return_excess`, queued; then `finish_withdrawal` | 255,008; 138,493 | the request recorded; the payout unwrapped and repaid, the record cleared |
+
+  - **Shown, of what waited for the fork:**
+    - the amounts borrowed and deposited, and the lending envelope after a real borrow (`top_up_trading`);
+    - a withdrawal Phoenix pays at once, and one it queues, and the trading envelope after each;
+    - the unwrap and the repayment, in a repayment and in `finish_withdrawal`;
+    - what Phoenix fills: no more than the fraction of each position, by orders limited at Hawkeye's index worsened by the slippage;
+    - the compute of three orders and the decision's views;
+    - the composition guard on the real instructions sysvar: a remedy beside an owner's instruction is refused (`ForeignInstruction`, `a_remedy_refuses_a_transaction_with_anything_a_keeper_does_not_need`).
+  - **The refusals on the way, on real state:** every remedy inside both bands (`NotTriggered`); the remedy the rule did not choose (`OtherRemedy`); `finish_withdrawal` before the crank paid (`WithdrawalNotPaid`) and after the record cleared (`NoPendingWithdrawal`).
+  - **A queued request counts as paid.** Right after the queued `return_excess`, the rule sees the margin in the band, and another return is `NotTriggered`, not `WithdrawalPending`. Once the owner deposits enough to lift it above the band, the next return is `WithdrawalPending`. Both hold the rule's order above: the action first, then the pending record.
+  - **Not shown yet:**
+    - `UnexpectedBalance`;
+    - `NotHealthier` after a real repayment;
+    - the slippage Phoenix's fills cost;
+    - the runtime's read-only program address in a place without a market;
+    - a late payout (T-42);
+    - a frozen trader (T-41) and Phoenix's own refusals (C8);
+    - the transactions' size with an address lookup table (plan 2.6).

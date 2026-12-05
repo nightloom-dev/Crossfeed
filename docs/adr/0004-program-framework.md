@@ -55,3 +55,20 @@ The on-chain program owns a Kamino obligation and a Phoenix trader account throu
 - **Revisit if:**
   - the SBF build of `phoenix-rise-ix`'s dependencies (Borsh 1, `solana-pubkey` with `serde`) makes the binary too large. Then encode the Phoenix calls Ballast makes by hand and drop the crate; the fork's `fork/src/phoenix/instructions.rs` shows the pattern.
   - Phoenix stops publishing the crate.
+
+## Refinements
+
+- **2026-12-05, the SBF build.** The owner allowed the tools (journal 2026-12-05, «Решения владельца по итоговому отчёту части A»).
+  - **How.** `make sbf` runs `scripts/toolchains.py`:
+    - it downloads Agave 4.4.1's release and platform tools v1.57 into `.cache/sbf/`, never committed;
+    - it checks each archive's size and SHA-256 before extracting anything. Each hash was compared between two sources when it was pinned;
+    - it runs `cargo-build-sbf --tools-version v1.57 --arch v3 -- --locked`. The versions are passed, not defaulted, so a newer `cargo-build-sbf` changes nothing by itself.
+  - **The compiler.** The platform tools' Rust is 1.95.0. As this ADR's consequences asked, the program crate and `ballast-math` now say `rust-version = "1.95"`.
+    - Clippy's `incompatible_msrv`, part of `make rust-check`, refuses any API stabilized after 1.95, in their tests too.
+    - It found one: `Option::map_or_default`, stable since 1.98, in a golden test.
+  - **SBPF v3.** Mainnet has run v3 programs since slot 428,976,000: the feature `enable_sbpf_v3_deployment_and_execution` in the fork snapshot's manifest.
+  - **The binary.** 272,032 bytes.
+    - `phoenix-rise-ix` and its dependencies build for SBF beside Pinocchio 0.9.3. The binary's size gives no reason to drop the crate yet ("Revisit if").
+    - A clean rebuild here gives the same SHA-256. The binary holds no path of this machine.
+    - CI's job shows whether another machine reproduces the hash. The hash that gets published is the verifiable build's (ADR 0014).
+  - **LTO.** The crate keeps `lib` beside `cdylib` for the host tests, and `cargo-build-sbf` warns that this rules out link-time optimization. Whether LTO is worth it is for the compute measurements (plan 2.6) to say.

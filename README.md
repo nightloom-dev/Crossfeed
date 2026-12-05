@@ -61,7 +61,7 @@ Early development. The risk math and the decision rule (phase 1) are in place, w
 | [`docs/adr/`](docs/adr) | Architecture decision records | English |
 | [`docs/research/`](docs/research) | Verified facts about external protocols; the backtest of the decision rule | English |
 | [`docs/security/threat-model.md`](docs/security/threat-model.md) | Threat model: assets, trust boundaries, threats with their mitigations and tests, open decisions, the attack-test matrix | English |
-| [`docs/reference/`](docs/reference) | The program's interface, generated from its source: [instructions](docs/reference/instructions.md), [accounts](docs/reference/accounts.md), [events](docs/reference/events.md), [errors](docs/reference/errors.md), and the venues' data it reads in place, [venues](docs/reference/venues.md) | English |
+| [`docs/reference/`](docs/reference) | The program's interface, generated from its source: [instructions](docs/reference/instructions.md), [accounts](docs/reference/accounts.md), [events](docs/reference/events.md), [errors](docs/reference/errors.md), and the venues' data it reads in place, [venues](docs/reference/venues.md); what each instruction costs on the fork, [compute](docs/reference/compute.md) | English |
 
 ## Quick start
 
@@ -79,7 +79,7 @@ make check
 
 ## Program
 
-The on-chain program (`programs/ballast/`) is written with Pinocchio (ADR 0004). Until it builds for Solana here, its tests run on the host: a harness hands each instruction the loader's input, and the runtime is modeled behind a trait, `Env`: time, rent, addresses, the System program and events. Instructions that call Kamino or Phoenix are tested on the fork once the program builds for SBF. `make rust-check` runs the tests. The program's interface is written down from its source: vectors of every instruction, account, event and error for the SDK (`programs/ballast/vectors/`, ADR 0004 and 0005) and references for people (`docs/reference/`). `make vectors` rewrites them after an intended change, and the tests fail while one is stale.
+The on-chain program (`programs/ballast/`) is written with Pinocchio (ADR 0004). `make sbf` builds it for Solana, with Solana's own tools: `scripts/toolchains.py` downloads them once and checks them against pinned hashes. Its tests run on the host: a harness hands each instruction the loader's input, and the runtime is modeled behind a trait, `Env`: time, rent, addresses, the System program and events. Instructions that call Kamino or Phoenix are tested on the fork once the fork loads the SBF build (P-3.6). `make rust-check` runs the tests. The program's interface is written down from its source: vectors of every instruction, account, event and error for the SDK (`programs/ballast/vectors/`, ADR 0004 and 0005) and references for people (`docs/reference/`). `make vectors` rewrites them after an intended change, and the tests fail while one is stale.
 
 ## Web app
 

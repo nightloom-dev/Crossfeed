@@ -2,7 +2,7 @@
 
 _Generated from the program's source by `programs/ballast/tests/golden`. Do not edit: run `make vectors`._
 
-Phoenix's data the program reads at offsets of its own: the withdraw queue, where it finds the trader's waiting withdrawal, and the return data of Hawkeye's views, which give it the trader's margin and a market's prices. A client that reads the same bytes at the same offsets sees what the program sees. The program's tests check each offset against Phoenix's own crates, `phoenix-rise-accounts` and `phoenix-rise-ix` 0.15.0.
+Phoenix's data the program reads at offsets of its own: the withdraw queue, where it finds the trader's waiting withdrawal; the perp asset map, where it finds a market's oracle prices; and the return data of Hawkeye's views, which give it the trader's margin. A client that reads the same bytes at the same offsets sees what the program sees. The program's tests check each offset against Phoenix's own crates, `phoenix-rise-accounts` and `phoenix-rise-ix` 0.15.0.
 
 Kamino's obligation and its debt reserve are read in place too, for the autopilot's decision, in klend's own layout as `klend-interface` publishes it. The last section gives the order a decision reads both venues in, and the vectors of that read.
 
@@ -65,12 +65,112 @@ From the node's first byte.
 | 72 | 8 | `NODE_AMOUNT` | Where it keeps its amount, in quote lots. |
 | 98 | 1 | `NODE_STATE` | Where it keeps its state. |
 
+## Phoenix's perp asset map
+
+Phoenix's perp asset map, read for a market's oracle prices (ADR 0009, amendment of
+2026-12-05).
+
+A reduction limits each order by the market's index price: the median of the prices
+Phoenix's oracles last wrote for its asset (`index_price`). Phoenix keeps
+them in its perp asset map. Only Eternal writes the account, and only its oracle
+authority's updates write the prices: no trade moves them. Hawkeye's `ViewBbo` reports the
+same median, for about 300,000 compute units a market, and a reduction of three markets
+ran out of a transaction's 1.4 million on the fork. Reading the map costs a few thousand.
+
+The account (`phoenix-rise-accounts` 0.15.0, `perp_asset_map`; the tests check every
+offset against its views):
+- a header of 48 bytes: the discriminant at 0, then a sequence number, the number of
+  assets, and how many of the map's entries are in use, a `u32` at 32;
+- 1,024 entries of 1,584 bytes from 48, of which the first as many as are in use count. An
+  entry is the asset's symbol, 16 bytes, then its metadata. From the entry's start:
+  - the oracles' last prices, five from 48: each the slot it was written in, then the
+    price in ticks, both `u64`; a price of zero was never written;
+  - the oracles' stale threshold, in slots, a `u64` at 136;
+  - each oracle's divergence score, a byte at 656 and every 40 bytes after;
+  - how many fresh prices Phoenix needs, a byte at 826;
+  - the market's order book at 920, and its asset id: a `u16` at 960, and its upper half
+    at 964;
+  - whether the entry is a tombstone, a byte at 1,466, not zero for one;
+  - its variant, its last byte: zero for a perp market, the only one read here.
+
+The map holds every market of Phoenix, 116 entries on the snapshot of 2026-12-03. A
+market's entry is found by its order book and asset id, which the venue's configuration
+pins: the scan reads 32 bytes of each entry before it.
+
+The map is the account `2nHGAaEw3D5dd4hVueaUNoygkQFmoeKqRQWnSPqSMFUC`, owned by Eternal, `EtrnLzgbS7nMMy5fbD42kXiUzGg8XQzJ972Xtk1cjWih`, and 1622064 bytes long. Its integers are little-endian and unsigned.
+
+### Constants
+
+| Name | Value | What it is |
+| --- | --- | --- |
+| `ASSET_MAP_DISCRIMINANT` | `8e 36 73 df 7c ef 6c 26` | Phoenix's discriminant of the perp asset map, its first eight bytes. |
+| `ASSET_MAP_CAPACITY` | 1024 | How many entries the map has room for. |
+| `ENTRY_LEN` | 1584 | The size of an entry. |
+| `ASSET_MAP_LEN` | 1622064 | The size of the account. |
+| `MAX_ORACLES` | 5 | How many oracles a market has at most. |
+| `ORACLE_PRICE_LEN` | 16 | The size of an oracle's last price: the slot it was written in, then the price in ticks. |
+| `ORACLE_DATA_LEN` | 40 | The size of an oracle's data: its address, its divergence score and padding. |
+| `PERP` | 0 | The variant of a perp market's entry. |
+| `INDEX_PRICE_MAX_AGE_SLOTS` | 50 | How old an oracle's price may be to count for the index, in slots: the stale threshold Phoenix's oracles had on the snapshot of 2026-12-03, which Hawkeye's `ViewMargin` also applies to a trader with a position (about 20 seconds; `docs/research/phoenix.md` 4.3). Phoenix's own threshold applies where it is lower. |
+
+### Offsets in the account
+
+| Offset | Size | Constant | What it is |
+| --- | --- | --- | --- |
+| 0 | 8 | `ASSET_MAP_DISCRIMINANT` | Phoenix's discriminant of the perp asset map, its first eight bytes. |
+| 32 | 4 | `ENTRIES_USED` | Where the header keeps how many entries are in use, a `u32`. |
+| 48 | 1622016 | `ENTRIES_AT` | Where the entries begin, after the header: `ASSET_MAP_CAPACITY` of `ENTRY_LEN` bytes, the first of them in use, as many as the header counts (`ENTRIES_USED`). |
+
+### Offsets in an entry
+
+From the entry's first byte.
+
+| Offset | Size | Constant | What it is |
+| --- | --- | --- | --- |
+| 48 | 80 | `ORACLE_PRICES_AT` | Where an entry keeps its oracles' last prices: `MAX_ORACLES` of `ORACLE_PRICE_LEN` bytes, in Phoenix's order of its oracles. |
+| 136 | 8 | `STALE_THRESHOLD` | Where an entry keeps its oracles' stale threshold, in slots. |
+| 656 | 1 | `DIVERGENCE_SCORES_AT` | Where an entry keeps the first oracle's divergence score; the others' follow every `ORACLE_DATA_LEN` bytes. |
+| 826 | 1 | `QUORUM_AT` | Where an entry keeps how many fresh prices Phoenix needs. |
+| 920 | 32 | `ORDERBOOK` | Where an entry keeps its market's order book. |
+| 960 | 2 | `ASSET_ID_LOWER` | Where an entry keeps the lower half of its asset id. |
+| 964 | 2 | `ASSET_ID_UPPER` | Where an entry keeps the upper half of its asset id. |
+| 1466 | 1 | `TOMBSTONE_AT` | Where an entry keeps whether it is a tombstone: not zero for one. |
+| 1583 | 1 | `VARIANT_AT` | Where an entry keeps its variant: `PERP` for a perp market's. |
+
+### A reduction's limits
+
+The orders of a reduction (ADR 0009): `reduce_trading` closes the fraction the rule gives of
+every position, with one reduce-only order on each pinned market that holds one.
+
+An order's limit is Phoenix's index price worsened by the settings' maximum slippage. The
+index is the median of the prices Phoenix's oracles last wrote for the asset, which only
+Phoenix's oracle authority updates: no trade earlier in a bundle moves it, while the mark
+price takes the median with the book. The program reads the oracles' prices from Phoenix's
+perp asset map (`asset_map`) and forms the median as Hawkeye's `ViewBbo` does
+(`index_price`), except that it refuses where too few prices are fresh.
+
+The arithmetic rounds the way the rule needs. The size rounds up, so that at least the
+fraction closes, and never past the position. A sell's limit rounds up and a buy's down, so
+that no fill is further from the index than the slippage allows.
+
+A market's index price in `slot`, in ticks, from its oracles' last prices: the median of
+those that count, as Hawkeye's `ViewBbo` forms it (checked against the view on the fork,
+`fork/tests/program_index.rs`). A price counts if it is not zero, its oracle is not scored
+divergent, and it is at most [`INDEX_PRICE_MAX_AGE_SLOTS`](#constants-1) old in `slot`, and no older than
+Phoenix's stale threshold. Of an even number of prices, the median is the mean of the
+middle two, rounded down. Hawkeye reads the slot from the same clock as the program, so a
+price written after `slot` does not occur; it would count.
+
+Phoenix forms the index of at least its quorum of fresh prices. Where fewer are fresh,
+Hawkeye's view takes the median of every price written, stale ones included; this program
+refuses.
+
 ## Hawkeye's views
 
-A trader account's health, and a market's prices, read from Hawkeye's views.
+A trader account's health, read from Hawkeye's views.
 
-Hawkeye's `ViewMargin` returns the trader's whole margin, `ViewMarginForAsset` its
-position in one asset, and `ViewBbo` a market's prices, as return data: a little-endian
+Hawkeye's `ViewMargin` returns the trader's whole margin, and `ViewMarginForAsset` its
+position in one asset, as return data: a little-endian
 `#[repr(C)]` record that opens with a magic number naming the view and a version. The
 program reads version 1, the layout of `phoenix-rise-ix` 0.15.0, at offsets of its own, and
 refuses anything else: return data another program set, another view's, another version's,
@@ -94,23 +194,10 @@ Hawkeye is `RiSeVw3ZjNfsaXPRb4mgaqYaEEt41pNNJoDvVh7pgQj`. The program calls the 
 | 4 | `perp_asset_map` | `2nHGAaEw3D5dd4hVueaUNoygkQFmoeKqRQWnSPqSMFUC` | Phoenix's map of its perp assets |
 | 5 | `trader_account` |  | the account's Phoenix trader account, the one the venue pinned |
 
-It calls `ViewBbo` with these accounts of the market, all read-only, in the order Phoenix's builder lists them: those of an order on the market, less the log authority and the trader account.
-
-| # | Account | Address | What it is |
-| --- | --- | --- | --- |
-| 0 | `eternal` | `EtrnLzgbS7nMMy5fbD42kXiUzGg8XQzJ972Xtk1cjWih` | Phoenix's exchange program, Eternal |
-| 1 | `global_config` | `2zskx2iyCvb6Stg7RBZkt1f6MrF4dpYtMG3yMvKwqtUZ` | Phoenix's global configuration |
-| 2 | `global_trader_index` | `HCrPXLByGqRh2szQi3gj7oRdRVBNi1gccAyn4CQCT3HK` | Phoenix's index of trader accounts |
-| 3 | `active_trader_buffer` | `2U32rSzzrQS3eVmGHsnbw5kcqKF3wQXpHGd3hMq5YJok` | Phoenix's buffer of active traders |
-| 4 | `perp_asset_map` | `2nHGAaEw3D5dd4hVueaUNoygkQFmoeKqRQWnSPqSMFUC` | Phoenix's map of its perp assets |
-| 5 | `orderbook` |  | the order book of a market the venue pinned |
-| 6 | `splines` |  | that market's splines |
-
 | View | Data |
 | --- | --- |
 | `ViewMargin` | `b2 0a 7c ad ec d2 75 06`: the discriminant, 8 bytes |
 | `ViewMarginForAsset` | `20 12 af fe a1 ed 4d 9b`: the discriminant, then the asset id as a `u32`, then 4 zero bytes; 16 bytes |
-| `ViewBbo` | `37 5f 23 2d 53 af 12 52`: the discriminant, 8 bytes |
 
 ### Constants
 
@@ -121,9 +208,6 @@ It calls `ViewBbo` with these accounts of the market, all read-only, in the orde
 | `MARGIN_RETURN_LEN` | 112 | The length of `ViewMargin`'s return data, version 1. |
 | `ASSET_MAGIC` | `b9 1d 5e 28 f8 ff 58 db` | The magic number of `ViewMarginForAsset`'s return data, its first eight bytes. |
 | `ASSET_RETURN_LEN` | 128 | The length of `ViewMarginForAsset`'s return data, version 1. |
-| `BBO_MAGIC` | `71 41 a7 1f a3 1f ca ef` | The magic number of `ViewBbo`'s return data, its first eight bytes. |
-| `BBO_RETURN_LEN` | 64 | The length of `ViewBbo`'s return data, version 1. |
-| `INDEX_PRICE_MAX_AGE_SLOTS` | 50 | How old an index price may be, in slots: the threshold Phoenix's oracles keep to, which Hawkeye's `ViewMargin` applies to a trader with a position (about 20 seconds; `docs/research/phoenix.md` 4.3). |
 
 ### `ViewMargin`
 
@@ -179,23 +263,6 @@ It calls `ViewBbo` with these accounts of the market, all read-only, in the orde
 | 112 | 8 | `backstop` | u64 | As [`Margin::backstop`](#viewmargin), for the asset. |
 | 120 | 8 | `high_risk` | u64 | As [`Margin::high_risk`](#viewmargin), for the asset. |
 
-### `ViewBbo`
-
-`ViewBbo`'s return data, version 1: Phoenix's `ViewBboReturn`, 64 bytes.
-
-| Offset | Size | Field | Type | What it is |
-| --- | --- | --- | --- | --- |
-| 0 | 8 | `magic` | u64 | `BBO_MAGIC`: the data is `ViewBbo`'s. |
-| 8 | 2 | `version` | u16 | The layout's version: `RETURN_VERSION`. |
-| 10 | 1 | `flags` | u8 | Bit 0 set if the book has a bid, bit 1 if it has an ask; the other bits clear. |
-| 11 | 5 | `padding` | bytes | Unused. |
-| 16 | 8 | `best_bid` | u64 | The book's best bid in ticks, if bit 0 of the flags is set. |
-| 24 | 8 | `best_ask` | u64 | The book's best ask in ticks, if bit 1 of the flags is set. |
-| 32 | 8 | `mark_price` | u64 | The mark price: the median of the oracle's price, the book's and an external perpetual's, which trades can move. |
-| 40 | 8 | `index_price` | u64 | The index price: the asset's oracle price, which only Phoenix's oracle authority updates; zero if it has none. |
-| 48 | 8 | `mark_price_slot` | u64 | The slot the mark price was last updated in. |
-| 56 | 8 | `index_price_slot` | u64 | The slot the index price was last updated in. |
-
 ### The trading health
 
 The trader's health in the form the decision rule takes, from its margin and its
@@ -215,21 +282,6 @@ one as the margin's [`Margin::position_count`](#viewmargin). Only the Ballast ac
 account's orders, and it orders only in pinned markets, so this holds unless Phoenix put
 a position elsewhere; the health then refuses to leave it out. With no position and no
 order, no view is needed.
-
-### A reduction's limits
-
-The orders of a reduction (ADR 0009): `reduce_trading` closes the fraction the rule gives of
-every position, with one reduce-only order on each pinned market that holds one.
-
-An order's limit is Phoenix's index price worsened by the settings' maximum slippage. The
-index is the asset's oracle price, which only Phoenix's oracle authority updates: no trade
-earlier in a bundle moves it, while the mark price takes the median with the book. Hawkeye's
-`ViewBbo` reports it with the slot it was last updated in ([`Prices`](#viewbbo)). An
-index older than [`INDEX_PRICE_MAX_AGE_SLOTS`](#constants-1) is refused, as is none.
-
-The arithmetic rounds the way the rule needs. The size rounds up, so that at least the
-fraction closes, and never past the position. A sell's limit rounds up and a buy's down, so
-that no fill is further from the index than the slippage allows.
 
 ## Kamino's obligation and reserve
 

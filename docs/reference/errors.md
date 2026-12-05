@@ -110,7 +110,7 @@ Variants of `PhoenixError`.
 | Code | Decimal | Name | What failed |
 | --- | --- | --- | --- |
 | `0xba110500` | 3121677568 | `WrongProgram` | A program account is not the program the call goes to: Phoenix Eternal, Hawkeye, Ember, SPL Token or the System program. |
-| `0xba110501` | 3121677569 | `WrongExchangeAccount` | An account of the exchange is not Phoenix's: its global configuration, log authority, perp asset map, trader index, active trader buffer, global vault, withdraw queue, Ember's state or vault, or a mint. |
+| `0xba110501` | 3121677569 | `WrongExchangeAccount` | An account of the exchange is not Phoenix's: its global configuration, log authority, perp asset map, trader index, active trader buffer, global vault, withdraw queue, Ember's state or vault, or a mint. Also a perp asset map a reduction reads that does not read as Phoenix's: another owner than Eternal, another size or discriminant. |
 | `0xba110502` | 3121677570 | `WrongTraderAccount` | The trader account is not the one pinned in the venue's configuration. |
 | `0xba110503` | 3121677571 | `NotTheTrader` | The account is not a Phoenix trader account whose authority is the Ballast account. |
 | `0xba110504` | 3121677572 | `UnknownMarket` | The order book and splines are not a market pinned in the venue's configuration; for an instruction that takes every pinned market, not the market pinned at their place, or not this program's address where none is. |
@@ -128,7 +128,7 @@ Variants of `PhoenixError`.
 | `0xba110510` | 3121677584 | `NotAMarket` | An account given as a market's order book is not a Phoenix order book, or its splines are not Phoenix's address of the order book's splines. |
 | `0xba110511` | 3121677585 | `UnreadableWithdrawQueue` | The withdraw queue does not read as Phoenix's: another size or discriminant, more requests than it holds, or a link to no node. |
 | `0xba110512` | 3121677586 | `WithdrawalNotQueued` | A withdrawal Phoenix did not pay is not in its queue as the trader's one request for the amount asked. |
-| `0xba110513` | 3121677587 | `IndexPriceUnavailable` | Hawkeye reports no index price for a market a reduction trades, or one older than [`INDEX_PRICE_MAX_AGE_SLOTS`](venues.md#constants-1): the order's limit would rest on a price Phoenix's oracle no longer vouches for. |
+| `0xba110513` | 3121677587 | `IndexPriceUnavailable` | A market a reduction trades has no index price: no entry in Phoenix's perp asset map, or fewer of its oracles' prices count than Phoenix's quorum, a price counting if it is not zero, its oracle is not scored divergent, and it is at most [`INDEX_PRICE_MAX_AGE_SLOTS`](venues.md#constants-1) old and within Phoenix's own stale threshold. The order's limit would rest on prices Phoenix's oracles no longer vouch for. |
 
 ## Postconditions (`0xba1106xx`)
 
