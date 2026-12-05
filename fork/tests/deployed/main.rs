@@ -62,10 +62,16 @@ mod sequences;
 mod trading;
 mod withdrawals;
 
+use std::num::NonZeroU64;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
-use ballast_fork::Fork;
+use ballast_fork::{Fork, KaminoReserve, Scale};
+
+/// JLP's price, in millionths of a dollar, that the amounts of these tests are written for:
+/// 10,000 JLP of collateral is worth $36,000, so an account at half of it borrows $17,500. A
+/// fresh snapshot carries the day's price, so every fork here starts from this one instead.
+const JLP_PRICE: u64 = 3_600_000;
 
 /// Names the file of the program's build, if not the default.
 const PROGRAM_VAR: &str = "BALLAST_PROGRAM_SO";
@@ -93,7 +99,23 @@ pub(crate) fn deployed() -> Fork {
         let mut fork = common::fork();
         fork.deploy(client::program(), &elf)
             .expect("the runtime loads the build");
+        at_jlp_price(&mut fork);
         fork
     })
     .clone()
+}
+
+/// Moves JLP's oracle price, and its TWAP, to [`JLP_PRICE`] from wherever the snapshot has it.
+fn at_jlp_price(fork: &mut Fork) {
+    let price = fork
+        .kamino()
+        .price(KaminoReserve::Jlp)
+        .expect("the snapshot holds JLP's reserve");
+    let now = u64::try_from(price.market_price_sf * 1_000_000 >> 60)
+        .ok()
+        .and_then(NonZeroU64::new)
+        .expect("JLP's price on the snapshot is a few dollars");
+    fork.kamino()
+        .scale_price(KaminoReserve::Jlp, Scale::ratio(JLP_PRICE, now))
+        .expect("JLP's price moves to the tests' own");
 }
