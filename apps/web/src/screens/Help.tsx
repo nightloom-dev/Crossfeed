@@ -1,0 +1,126 @@
+/**
+ * Help (docs/ux/information-architecture.md, «Справка»): how the autopilot works, the risks,
+ * the fees, the glossary, what is real, the way out without this site, and the program.
+ * Every line states what the repository's code and documents state; none promises.
+ */
+import { type MessageKey, TERM_IDS } from "@ballast/copy";
+import { useI18n } from "@ballast/ui";
+import { REPOSITORY } from "../shell.js";
+import { Title } from "./parts.js";
+
+const RISKS = [
+  "disclosure.notGuaranteed",
+  "disclosure.venueRisk",
+  "disclosure.estimates",
+  "disclosure.gap",
+  "disclosure.hedgeDrift",
+  "disclosure.upgrades",
+] as const satisfies readonly MessageKey[];
+
+/** What the owner risks, said before they create an account and in the help. */
+export function Risks() {
+  const i18n = useI18n();
+  return (
+    <ul>
+      {RISKS.map((key) => (
+        <li key={key}>{i18n.t(key)}</li>
+      ))}
+    </ul>
+  );
+}
+
+/** The sections, in the order of the page: the name in the address, the title, the lines. */
+const SECTIONS = [
+  [
+    "autopilot",
+    "help.howAutopilotWorks.title",
+    [
+      "help.howAutopilotWorks.watch.body",
+      "help.howAutopilotWorks.topUp.body",
+      "help.howAutopilotWorks.repay.body",
+      "help.howAutopilotWorks.reduce.body",
+      "help.howAutopilotWorks.program.body",
+      "help.howAutopilotWorks.modes.body",
+    ],
+  ],
+  ["risks", "help.risks.title", RISKS],
+  [
+    "fees",
+    "help.fees.title",
+    [
+      "help.fees.own.body",
+      "help.fees.network.body",
+      "help.fees.autopilot.body",
+      "help.fees.venues.body",
+      "help.fees.rent.body",
+    ],
+  ],
+  [
+    "real",
+    "help.whatIsReal.title",
+    [
+      "help.whatIsReal.program.body",
+      "help.whatIsReal.check.body",
+      "help.whatIsReal.model.body",
+      "help.whatIsReal.audit.body",
+    ],
+  ],
+  [
+    "exit",
+    "help.closeWithoutUs.title",
+    ["help.closeWithoutUs.tool.body", "help.closeWithoutUs.needs.body"],
+  ],
+  ["program", "help.program.title", ["help.program.pending.body"]],
+] as const satisfies readonly (readonly [string, MessageKey, readonly MessageKey[]])[];
+
+const GLOSSARY = "glossary";
+
+export function Help() {
+  const i18n = useI18n();
+  return (
+    <div className="help">
+      <Title>{i18n.t("help.title")}</Title>
+      <p>{i18n.t("help.lead.body")}</p>
+      <nav aria-label={i18n.t("help.contents.label")}>
+        <ul className="help-contents">
+          {SECTIONS.map(([id, title]) => (
+            <li key={id}>
+              <a href={`#${id}`}>{i18n.t(title)}</a>
+            </li>
+          ))}
+          <li>
+            <a href={`#${GLOSSARY}`}>{i18n.t("help.glossary.title")}</a>
+          </li>
+        </ul>
+      </nav>
+      {SECTIONS.map(([id, title, lines]) => (
+        <section key={id} id={id} className="help-section">
+          <h2>{i18n.t(title)}</h2>
+          <ul className="help-lines">
+            {lines.map((line) => (
+              <li key={line}>{i18n.t(line)}</li>
+            ))}
+          </ul>
+          {id === "exit" ? (
+            <p>
+              <a href={REPOSITORY} rel="noreferrer">
+                {i18n.t("footer.code")}
+              </a>
+            </p>
+          ) : null}
+        </section>
+      ))}
+      <section id={GLOSSARY} className="help-section">
+        <h2>{i18n.t("help.glossary.title")}</h2>
+        <dl className="help-glossary">
+          {TERM_IDS.map((term) => (
+            <div key={term}>
+              <dt>{i18n.t(`glossary.${term}.term`)}</dt>
+              <dd>{i18n.t(`glossary.${term}.definition`)}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    </div>
+  );
+}

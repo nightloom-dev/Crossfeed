@@ -90,36 +90,68 @@ export function suggestionChange(before: State, after: State, i18n: I18n): Chang
 }
 
 /**
+ * A venue's level before and after: in whole percents, or in tenths when whole percents
+ * would show a change as none.
+ */
+function levels(
+  before: number | null,
+  after: number | null,
+  i18n: I18n,
+): readonly [string, string] {
+  const text = (value: number | null, options: { fractionDigits?: number }) =>
+    value === null ? "—" : i18n.bps(value, options);
+  const whole = [text(before, {}), text(after, {})] as const;
+  return before !== after && whole[0] === whole[1]
+    ? [text(before, { fractionDigits: 1 }), text(after, { fractionDigits: 1 })]
+    : whole;
+}
+
+/**
  * An account before and after an operation, under the autopilot's `mode`: the venues'
- * levels, headroom and net value. Risk goes up when headroom narrows on either side, down
- * when it only widens, and stays when it doesn't move.
+ * levels, headroom and net value. Risk goes up when headroom narrows on either side and
+ * down when it only widens. Headroom that doesn't move, as when it is beyond the search on
+ * both sides, leaves the verdict to the venues' levels: up if one gets worse and none
+ * better, down if one gets better and none worse, the same otherwise. So a row marked
+ * worse never stands under "risk stays the same" alone.
  */
 export function stateChange(before: State, after: State, mode: Mode, i18n: I18n): Change {
-  const level = (state: State) => {
-    const value = state.account.phoenix.marginLevel;
-    return value === null ? "—" : i18n.bps(value);
-  };
   const levelBefore = before.account.phoenix.marginLevel;
   const levelAfter = after.account.phoenix.marginLevel;
+  const loadBefore = before.account.kamino.debtLoad;
+  const loadAfter = after.account.kamino.debtLoad;
+  const [marginWas, marginIs] = levels(levelBefore, levelAfter, i18n);
+  const [loadWas, loadIs] = levels(loadBefore, loadAfter, i18n);
+  const both = levelBefore !== null && levelAfter !== null;
+  const worse = { margin: both && levelAfter < levelBefore, load: loadAfter > loadBefore };
+  const better = (both && levelAfter > levelBefore) || loadAfter < loadBefore;
   const headroomBefore = viewOf(before, mode).risk.headroom;
   const headroomAfter = viewOf(after, mode).risk.headroom;
   const headroomLine = headroomRow(headroomBefore, headroomAfter, i18n);
+  const venues = worse.margin || worse.load;
   return {
-    risk: headroomLine.worse ? "up" : headroomLine.before === headroomLine.after ? "same" : "down",
+    risk: headroomLine.worse
+      ? "up"
+      : headroomLine.before !== headroomLine.after
+        ? "down"
+        : venues === better
+          ? "same"
+          : venues
+            ? "up"
+            : "down",
     rows: [
       {
         id: "marginLevel",
         label: i18n.t("preview.row.marginLevel"),
-        before: level(before),
-        after: level(after),
-        worse: levelBefore !== null && levelAfter !== null && levelAfter < levelBefore,
+        before: marginWas,
+        after: marginIs,
+        worse: worse.margin,
       },
       {
         id: "debtLoad",
         label: i18n.t("preview.row.debtLoad"),
-        before: i18n.bps(before.account.kamino.debtLoad),
-        after: i18n.bps(after.account.kamino.debtLoad),
-        worse: after.account.kamino.debtLoad > before.account.kamino.debtLoad,
+        before: loadWas,
+        after: loadIs,
+        worse: worse.load,
       },
       headroomLine,
       {

@@ -131,6 +131,10 @@ export const common = {
   "tx.sign.button": { ru: "Подписать в кошельке", en: "Sign in wallet" },
 
   "preview.title": { ru: "Что изменится", en: "What changes" },
+  "preview.empty.body": {
+    ru: "Введите сумму, чтобы увидеть, что изменится.",
+    en: "Enter an amount to see what changes.",
+  },
   "preview.before": { ru: "Было", en: "Before" },
   "preview.after": { ru: "Станет", en: "After" },
   "preview.row.netValue": { ru: "Капитал", en: "Net value" },

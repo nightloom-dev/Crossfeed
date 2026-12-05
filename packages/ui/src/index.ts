@@ -24,6 +24,7 @@ export * from "./components/Stepper.js";
 export * from "./components/TxStatus.js";
 export * from "./i18n.js";
 export * from "./view/account.js";
+export * from "./view/autopilot.js";
 export * from "./view/headroom.js";
 export * from "./view/history.js";
 export * from "./view/preview.js";

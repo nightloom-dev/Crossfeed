@@ -17,9 +17,11 @@ describe("the sections the bars show", () => {
       "nav.check",
       "nav.crashTest",
       "nav.example",
+      "nav.help",
     ]);
     expect(current({ screen: "check", wallet: ACCOUNT })).toEqual(["nav.check"]);
     expect(current({ screen: "crash-test" })).toEqual(["nav.crashTest"]);
+    expect(current({ screen: "help" })).toEqual(["nav.help"]);
     expect(current({ screen: "connect" })).toEqual([]);
   });
 

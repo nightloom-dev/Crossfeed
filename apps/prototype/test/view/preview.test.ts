@@ -1,4 +1,4 @@
-import { headroomText, modeChange, narrows, suggestionChange } from "@ballast/ui";
+import { headroomText, modeChange, narrows, stateChange, suggestionChange } from "@ballast/ui";
 import { describe, expect, it } from "vitest";
 import { createI18n } from "../../src/app/i18n.js";
 import { DATA } from "../../src/data/scenarios.generated.js";
@@ -81,6 +81,41 @@ describe("the warn-only suggestion, done by hand", () => {
       before: before.notActing.risk.headroom,
       after: after.notActing.risk.headroom,
     });
+  });
+});
+
+describe("an operation of the owner's on an account whose headroom doesn't move", () => {
+  const calm = now("calm");
+  const withLoad = (by: number): State => ({
+    ...calm,
+    account: {
+      ...calm.account,
+      kamino: { ...calm.account.kamino, debtLoad: calm.account.kamino.debtLoad + by },
+    },
+  });
+  const row = (change: ReturnType<typeof stateChange>, id: string) =>
+    change.rows.find((candidate) => candidate.id === id);
+
+  it('leaves the verdict to the venues\' levels, so a row marked worse is never under "the same"', () => {
+    const more = stateChange(calm, withLoad(40), "protect", en);
+    expect(more.risk).toBe("up");
+    expect(row(more, "debtLoad")?.worse).toBe(true);
+    expect(stateChange(calm, withLoad(-40), "protect", en).risk).toBe("down");
+    expect(stateChange(calm, calm, "protect", en).risk).toBe("same");
+  });
+
+  it("shows tenths of a percent when whole percents would show a change as none", () => {
+    // Whichever way the load rounds, 0.1% either side of it rounds to the same whole percent
+    // on one of the two sides.
+    const hidden = [10, -10]
+      .map((by) => row(stateChange(calm, withLoad(by), "protect", en), "debtLoad"))
+      .find((found) => found !== undefined && /\.\d%$/u.test(found.before));
+    expect(hidden).toBeDefined();
+    expect(hidden?.before).not.toBe(hidden?.after);
+    // A change whole percents show stays in whole percents.
+    expect(row(stateChange(calm, withLoad(900), "protect", en), "debtLoad")?.after).toMatch(
+      /^\d+%$/u,
+    );
   });
 });
 

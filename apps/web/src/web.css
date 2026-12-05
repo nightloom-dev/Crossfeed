@@ -39,22 +39,37 @@ main {
   stroke: var(--color-accent-fg);
 }
 
+/* On a phone the address and the way out of the wallet take a line each, not the page's width. */
 .web-wallet {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  justify-content: flex-end;
+  gap: 0 var(--space-2);
+  min-width: 0;
   margin-inline-start: auto;
 }
 
-/* The top bar is as tall as its button on a phone, where a 44 px target is the least. */
+/*
+ * The top bar is as tall as what it holds: a 44 px button on a phone, two lines with a
+ * wallet connected. `--topbar-height` is measured from it (`shell.tsx`), so the least
+ * height is a number of its own.
+ */
 .topbar {
   height: auto;
-  min-height: var(--topbar-height);
+  min-height: 3.5rem;
 }
 
 .topbar-inner {
-  min-height: var(--topbar-height);
+  min-height: 3.5rem;
   padding-block: var(--space-1);
+  gap: var(--space-3);
+}
+
+@media (min-width: 60em) {
+  .topbar-inner {
+    gap: var(--space-8);
+  }
 }
 
 .wallet-icon {
@@ -572,6 +587,109 @@ main {
 .screen-form {
   width: 100%;
   max-width: 44rem;
+}
+
+/* ---- Help: sections of short lines, in a column no wider than a line of text */
+
+.help,
+.help-section,
+.help-lines,
+.help-glossary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.help-lines {
+  gap: var(--space-2);
+}
+
+.help {
+  max-width: 44rem;
+}
+
+.help-section {
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.help-contents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  list-style: none;
+}
+
+/* A link of the contents is a target of its own on a phone: 44 px. */
+.help-contents a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.help-glossary dt {
+  font-weight: var(--weight-semibold);
+}
+
+/* ---- The owner's forms: what is asked, and beside it what signing changes */
+
+.owner-form,
+.owner-form-asks,
+.owner-form-send {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.owner-form {
+  margin-top: var(--space-4);
+}
+
+.owner-form-outcome {
+  padding: var(--space-4);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-surface);
+}
+
+.amount-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* An amount of money, not a threshold of a few digits: as wide as its line lets it be. */
+.amount-field {
+  flex: 1 1 6rem;
+  width: auto;
+  min-width: 0;
+  max-width: 16rem;
+  text-align: start;
+}
+
+@media (min-width: 60em) {
+  .screen-form:has(.owner-form) {
+    max-width: none;
+  }
+
+  /* The second row takes what the outcome is taller by, so the button stays under the form. */
+  .owner-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: var(--space-4) var(--space-8);
+    align-items: start;
+  }
+
+  .owner-form-outcome {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  .owner-form-send {
+    grid-column: 1;
+  }
 }
 
 /* ---- The example's autopilot: the three modes, the one in force marked */

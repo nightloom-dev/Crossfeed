@@ -23,6 +23,24 @@ beside it but `.env`.
 
 Neither the token nor the RPC's address is written to the log.
 
+## Run on a server
+
+The image builds (checked on 5 December 2026: 240 MB, one file and Node, run as `node`,
+with no `.env` in any stage) and, started without a token, stops and says so. It has not
+run with a token in a container yet.
+
+```sh
+docker build -f services/notifier/Dockerfile -t crossfeed-notifier .
+docker run -d --name crossfeed-notifier --restart unless-stopped \
+  --env-file services/notifier/.env -v crossfeed-notifier:/app/data crossfeed-notifier
+docker logs -f crossfeed-notifier
+```
+
+The build needs nothing installed but Docker: it compiles the decision rule and bundles the
+service itself. Docker takes the values of `.env` as they are written, so no quotes around
+them. One process reads a bot's messages at a time: stop the service wherever else it runs
+with the same token before starting it here.
+
 ## What it does
 
 - `/watch <address>` follows an account, and so does the site's link `t.me/<bot>?start=<address>`.

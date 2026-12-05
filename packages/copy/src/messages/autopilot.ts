@@ -32,6 +32,10 @@ export const autopilot = {
   "autopilot.lastCheck": { ru: "Последняя проверка: {ago}", en: "Last check: {ago}" },
   "autopilot.lastAction": { ru: "Последнее действие: {ago}", en: "Last action: {ago}" },
   "autopilot.noActions": { ru: "Пока ничего не делал", en: "No actions yet" },
+  "autopilot.idle.body": {
+    ru: "Автопилоту сейчас делать нечего.",
+    en: "The autopilot has nothing to do now.",
+  },
   "autopilot.manage.button": { ru: "Режим и настройки", en: "Mode and settings" },
   "autopilot.botDown.body": {
     ru: "Бот Crossfeed сейчас не отвечает. Запустить защиту может любой бот, но если других нет, автопилот не сработает, пока наш бот не вернётся.",

@@ -4,16 +4,22 @@
  * account as the chain has it. View only: an account's data is public, and acting on it
  * needs its owner's wallet.
  */
+import type { Settings } from "@ballast/math";
+import type { State } from "@ballast/sdk/risk";
 import {
   AutopilotActing,
+  actingLine,
   Button,
   Card,
   FigureCards,
   HeadroomCard,
   MoneyCard,
+  resultLine,
   StatusLine,
+  suggestionLine,
   useI18n,
   VenuesCard,
+  whyLine,
 } from "@ballast/ui";
 import type { Address as SolanaAddress } from "@solana/kit";
 import {
@@ -93,6 +99,45 @@ function Read({
   }
 }
 
+/**
+ * What the rule makes of the account as it is read now: the action the autopilot takes, or
+ * the one it suggests in the warn-only mode, with the reason and what it changes. Off, it
+ * says nothing: that mode warns of nothing.
+ */
+function AutopilotNow({ state, settings }: { readonly state: State; readonly settings: Settings }) {
+  const i18n = useI18n();
+  if (settings.mode === "off") {
+    return null;
+  }
+  if (state.decision.kind === "noRemedy") {
+    return <StatusLine tone="critical">{i18n.t("autopilot.action.noRemedy.title")}</StatusLine>;
+  }
+  // What the protect mode would do is what the warn-only mode suggests.
+  const records = state.protect.acting;
+  if (records.length === 0) {
+    return <p className="secondary">{i18n.t("autopilot.idle.body")}</p>;
+  }
+  const protecting = settings.mode === "protect";
+  return (
+    <div className="acting-box">
+      {protecting ? (
+        <AutopilotActing />
+      ) : (
+        <p className="pair-label">{i18n.t("autopilot.warn.title")}</p>
+      )}
+      <ul>
+        {records.map((record) => (
+          <li key={record.action.kind}>
+            {(protecting ? actingLine : suggestionLine)(record.action, i18n)}
+            <p className="secondary">{whyLine(record, settings, i18n)}</p>
+            <p className="secondary">{resultLine(record.result, i18n)}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function Overview({ shown }: { readonly shown: AccountShown }) {
   const i18n = useI18n();
   const { state, settings } = shown;
@@ -127,7 +172,7 @@ function Overview({ shown }: { readonly shown: AccountShown }) {
               <span className="pair-label">{i18n.t("autopilot.mode.label")}</span>
               <span className="pair-value">{i18n.t(`autopilot.mode.${settings.mode}`)}</span>
             </p>
-            {view.acting.length > 0 ? <AutopilotActing /> : null}
+            <AutopilotNow state={state} settings={settings} />
           </Card>
           <MoneyCard state={state} />
           <VenuesCard state={state} settings={settings} />

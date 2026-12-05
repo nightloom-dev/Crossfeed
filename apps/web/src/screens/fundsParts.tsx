@@ -1,5 +1,6 @@
 /** What adding and withdrawing funds share: the owner's account read, the amount, the transaction. */
-import { Button, Card, TxStatus, useI18n } from "@ballast/ui";
+import { NETWORK_FEE } from "@ballast/sdk/risk";
+import { Button, Card, type Change, Preview, TxStatus, useI18n } from "@ballast/ui";
 import type { Address } from "@solana/kit";
 import { type ReactNode, useId, useState } from "react";
 import { amountText, DECIMALS, type Funds, parseAmount, useFunds } from "../funds.js";
@@ -144,17 +145,20 @@ export function AmountField({
       <label htmlFor={fieldId}>
         {i18n.t("funds.amount.label")}, {symbol}
       </label>
-      <input
-        id={fieldId}
-        type="text"
-        inputMode="decimal"
-        className={`field${problem === null ? "" : " is-invalid"}`}
-        autoComplete="off"
-        value={text}
-        aria-invalid={problem !== null || undefined}
-        aria-describedby={problem === null ? hintId : `${errorId} ${hintId}`}
-        onChange={(event) => onChange(event.target.value)}
-      />
+      <div className="amount-row">
+        <input
+          id={fieldId}
+          type="text"
+          inputMode="decimal"
+          className={`field amount-field${problem === null ? "" : " is-invalid"}`}
+          autoComplete="off"
+          value={text}
+          aria-invalid={problem !== null || undefined}
+          aria-describedby={problem === null ? hintId : `${errorId} ${hintId}`}
+          onChange={(event) => onChange(event.target.value)}
+        />
+        <Button onClick={() => onChange(amountText(max))}>{i18n.t("funds.max.button")}</Button>
+      </div>
       <p id={hintId} className="note">
         {i18n.t("funds.available", { amount: tokens(max) })}
       </p>
@@ -171,9 +175,40 @@ export function AmountField({
                   })}
         </p>
       )}
-      <div className="actions">
-        <Button onClick={() => onChange(amountText(max))}>{i18n.t("funds.max.button")}</Button>
+    </div>
+  );
+}
+
+/**
+ * A form of the owner's: what it asks, what signing changes, and the way to sign. On a wide
+ * screen what changes stands beside the rest; the order to read and to tab through is the
+ * same on any.
+ */
+export function OwnerForm({
+  change,
+  send,
+  children,
+}: {
+  /** `null` until an amount is entered. */
+  readonly change: Change | null;
+  readonly send: ReactNode;
+  readonly children: ReactNode;
+}) {
+  const i18n = useI18n();
+  return (
+    <div className="owner-form">
+      <div className="owner-form-asks">{children}</div>
+      <div className="owner-form-outcome">
+        {change === null ? (
+          <section className="preview">
+            <h3 className="preview-title">{i18n.t("preview.title")}</h3>
+            <p className="note">{i18n.t("preview.empty.body")}</p>
+          </section>
+        ) : (
+          <Preview change={change} fees={i18n.usd(NETWORK_FEE, { rounding: "awayFromZero" })} />
+        )}
       </div>
+      <div className="owner-form-send">{send}</div>
     </div>
   );
 }

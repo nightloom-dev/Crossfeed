@@ -3,8 +3,7 @@
  * token, the amount and where it goes, what that does to the account's risk, then one
  * transaction the owner signs. Margin also comes from the account's own free USDC.
  */
-import { NETWORK_FEE } from "@ballast/sdk/risk";
-import { Button, Card, Choice, Preview, stateChange, useI18n } from "@ballast/ui";
+import { Button, Card, Choice, stateChange, useI18n } from "@ballast/ui";
 import type { Address } from "@solana/kit";
 import { useState } from "react";
 import {
@@ -18,7 +17,7 @@ import {
   TOKENS,
 } from "../funds.js";
 import { useTransaction } from "../tx.js";
-import { AmountField, FundsTabs, Owned, Sending } from "./fundsParts.js";
+import { AmountField, FundsTabs, Owned, OwnerForm, Sending } from "./fundsParts.js";
 import type { Go } from "./parts.js";
 
 export function Deposit({ account, go }: { readonly account: Address; readonly go: Go }) {
@@ -96,7 +95,33 @@ function Form({
   const after =
     amount === null ? null : stateFor(funds, deposited(funds.reading.model, to, amount, free));
   return (
-    <div className="check-found">
+    <OwnerForm
+      change={
+        before === null || after === null
+          ? null
+          : stateChange(before, after, funds.settings.mode, i18n)
+      }
+      send={
+        <>
+          <div className="actions">
+            <Button
+              variant="primary"
+              busy={state.busy}
+              onClick={() => {
+                if (amount !== null) {
+                  void depositInstructions(funds, wallet, to, amount, free).then((instructions) =>
+                    send(wallet, instructions),
+                  );
+                }
+              }}
+            >
+              {i18n.t("funds.deposit.button")}
+            </Button>
+          </div>
+          <Sending state={state} />
+        </>
+      }
+    >
       <p>{i18n.t("funds.deposit.lead")}</p>
       {open.length > 1 ? (
         <Choice
@@ -128,28 +153,6 @@ function Form({
         />
       ) : null}
       <AmountField text={text} onChange={setText} max={max} symbol={symbol} />
-      {before === null || after === null ? null : (
-        <Preview
-          change={stateChange(before, after, funds.settings.mode, i18n)}
-          fees={i18n.usd(NETWORK_FEE, { rounding: "awayFromZero" })}
-        />
-      )}
-      <div className="actions">
-        <Button
-          variant="primary"
-          busy={state.busy}
-          onClick={() => {
-            if (amount !== null) {
-              void depositInstructions(funds, wallet, to, amount, free).then((instructions) =>
-                send(wallet, instructions),
-              );
-            }
-          }}
-        >
-          {i18n.t("funds.deposit.button")}
-        </Button>
-      </div>
-      <Sending state={state} />
-    </div>
+    </OwnerForm>
   );
 }

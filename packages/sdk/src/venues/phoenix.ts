@@ -10,6 +10,7 @@ import {
   address,
   getAddressEncoder,
   getProgramDerivedAddress,
+  type Instruction,
 } from "@solana/kit";
 import { associatedTokenAddress, TOKEN_PROGRAM_ADDRESS } from "./kamino.js";
 
@@ -179,10 +180,11 @@ export function phoenixDecisionGroup(p: PhoenixAccounts): AccountMeta[] {
 }
 
 /**
- * `ConsumeWithdrawQueue`'s accounts for the Ballast account's request. The crank is
- * permissionless and goes to Eternal directly, not through Ballast (ADR 0008).
+ * `ConsumeWithdrawQueue`'s accounts for the request of the Ballast account at `account`,
+ * as the fork sends them (`fork/src/phoenix/instructions.rs`): the trader's authority, which
+ * is the Ballast account itself, comes read-only before where Phoenix pays.
  */
-export function phoenixCrankAccounts(p: PhoenixAccounts): AccountMeta[] {
+export function phoenixCrankAccounts(account: Address, p: PhoenixAccounts): AccountMeta[] {
   return [
     ro(PHOENIX_ETERNAL_ADDRESS),
     ro(PHOENIX_LOG_AUTHORITY),
@@ -193,9 +195,29 @@ export function phoenixCrankAccounts(p: PhoenixAccounts): AccountMeta[] {
     rw(PHOENIX_ACTIVE_TRADER_BUFFER),
     rw(PHOENIX_WITHDRAW_QUEUE),
     ro(TOKEN_PROGRAM_ADDRESS),
+    ro(account),
     rw(p.phoenixUsdcTokenAccount),
     rw(p.traderAccount),
   ];
+}
+
+/** `ConsumeWithdrawQueue`'s discriminator, from Phoenix Eternal's IDL. */
+const CONSUME_WITHDRAW_QUEUE = new Uint8Array([228, 40, 211, 139, 39, 212, 116, 113]);
+
+/**
+ * Phoenix's crank for the queued withdrawal of the Ballast account at `account`: it pays
+ * the request into the account's token account of Phoenix's collateral token. The crank is
+ * permissionless and goes to Eternal directly, not through Ballast (ADR 0008).
+ */
+export function consumeWithdrawQueueInstruction(
+  account: Address,
+  phoenix: PhoenixAccounts,
+): Instruction {
+  return {
+    programAddress: PHOENIX_ETERNAL_ADDRESS,
+    accounts: phoenixCrankAccounts(account, phoenix),
+    data: CONSUME_WITHDRAW_QUEUE,
+  };
 }
 
 /** Phoenix's public API: positions and margin as Phoenix computes them, and mark prices. */

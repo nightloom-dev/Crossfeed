@@ -9,6 +9,7 @@ import { type Creation, useCreation } from "../create.js";
 import { problemOf, problemText, useTransaction } from "../tx.js";
 import { useWallet } from "../wallet.js";
 import { SigningNote } from "./fundsParts.js";
+import { Risks } from "./Help.js";
 import { type Go, ReadError, Reading, Title } from "./parts.js";
 
 const SOL_DECIMALS = 9;
@@ -82,6 +83,9 @@ function Plan({
           <li>{i18n.t("create.item.account")}</li>
           <li>{i18n.t("create.item.kamino")}</li>
         </ul>
+      </Card>
+      <Card title={i18n.t("help.risks.title")}>
+        <Risks />
       </Card>
       {cost === null ? null : (
         <Card title={i18n.t("create.cost.title")}>

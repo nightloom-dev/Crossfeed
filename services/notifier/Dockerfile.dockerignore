@@ -1,0 +1,14 @@
+# Never in the build: secrets, what the service keeps, and what is built or fetched.
+**/.env
+**/.env.*
+**/*.keypair.json
+**/id.json
+services/notifier/data
+.git
+.cache
+target
+**/node_modules
+**/dist
+**/test-results
+fork/snapshot*
+crates/ballast-backtest/data*

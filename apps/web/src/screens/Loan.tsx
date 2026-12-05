@@ -4,8 +4,7 @@
  * from the wallet or from that free USDC. Each is one transaction: a borrow and a deposit of
  * margin together name more accounts than a transaction holds by address.
  */
-import { NETWORK_FEE } from "@ballast/sdk/risk";
-import { Button, Card, Choice, Preview, stateChange, useI18n } from "@ballast/ui";
+import { Button, Card, Choice, stateChange, useI18n } from "@ballast/ui";
 import type { Address } from "@solana/kit";
 import { useState } from "react";
 import { useStaleReason } from "../account.js";
@@ -20,7 +19,7 @@ import {
   stateFor,
 } from "../funds.js";
 import { useTransaction } from "../tx.js";
-import { AmountField, Owned, Sending } from "./fundsParts.js";
+import { AmountField, Owned, OwnerForm, Sending } from "./fundsParts.js";
 import type { Go } from "./parts.js";
 
 const MOVES = ["borrow", "repayFromWallet", "repayFromFree"] as const satisfies readonly LoanMove[];
@@ -116,7 +115,35 @@ function Form({
   const before = stateFor(funds, funds.reading.model);
   const after = amount === null ? null : stateFor(funds, loaned(funds.reading.model, move, amount));
   return (
-    <div className="check-found">
+    <OwnerForm
+      change={
+        before === null || after === null
+          ? null
+          : stateChange(before, after, funds.settings.mode, i18n)
+      }
+      send={
+        <>
+          <div className="actions">
+            <Button
+              variant="primary"
+              busy={state.busy}
+              // Repaying lowers risk, so it stays available on data that is out of date.
+              unavailable={borrowing ? stale : null}
+              onClick={() => {
+                if (amount !== null) {
+                  void loanInstructions(funds, wallet, move, amount).then((instructions) =>
+                    send(wallet, instructions),
+                  );
+                }
+              }}
+            >
+              {i18n.t(borrowing ? "loan.borrow.button" : "loan.repay.button")}
+            </Button>
+          </div>
+          <Sending state={state} />
+        </>
+      }
+    >
       <p>{i18n.t("loan.debt.note", { debt: i18n.usd(funds.reading.model.debt) })}</p>
       <Choice
         legend={i18n.t("loan.move.label")}
@@ -139,30 +166,6 @@ function Form({
         symbol="USDC"
         {...(borrowing ? { tooMuch: i18n.t("loan.borrow.limited", { max: usdc(max) }) } : {})}
       />
-      {before === null || after === null ? null : (
-        <Preview
-          change={stateChange(before, after, funds.settings.mode, i18n)}
-          fees={i18n.usd(NETWORK_FEE, { rounding: "awayFromZero" })}
-        />
-      )}
-      <div className="actions">
-        <Button
-          variant="primary"
-          busy={state.busy}
-          // Repaying lowers risk, so it stays available on data that is out of date.
-          unavailable={borrowing ? stale : null}
-          onClick={() => {
-            if (amount !== null) {
-              void loanInstructions(funds, wallet, move, amount).then((instructions) =>
-                send(wallet, instructions),
-              );
-            }
-          }}
-        >
-          {i18n.t(borrowing ? "loan.borrow.button" : "loan.repay.button")}
-        </Button>
-      </div>
-      <Sending state={state} />
-    </div>
+    </OwnerForm>
   );
 }

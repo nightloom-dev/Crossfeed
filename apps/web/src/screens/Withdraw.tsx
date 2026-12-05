@@ -4,8 +4,7 @@
  * owner signs. The owner's wallet is the only place the account pays to.
  */
 import { shortAddress } from "@ballast/copy";
-import { NETWORK_FEE } from "@ballast/sdk/risk";
-import { Button, Card, Choice, Preview, stateChange, useI18n } from "@ballast/ui";
+import { Button, Card, Choice, stateChange, useI18n } from "@ballast/ui";
 import type { Address } from "@solana/kit";
 import { useState } from "react";
 import { useStaleReason } from "../account.js";
@@ -21,7 +20,7 @@ import {
   withdrawn,
 } from "../funds.js";
 import { type Problem, useTransaction } from "../tx.js";
-import { AmountField, FundsTabs, Owned, Sending } from "./fundsParts.js";
+import { AmountField, FundsTabs, Owned, OwnerForm, Sending } from "./fundsParts.js";
 import type { Go } from "./parts.js";
 
 const SOURCES = ["free", "kamino", "phoenix"] as const satisfies readonly Source[];
@@ -144,7 +143,39 @@ function Form({
           venue: i18n.t(`venue.${from}`),
         });
   return (
-    <div className="check-found">
+    <OwnerForm
+      change={
+        before === null || after === null
+          ? null
+          : stateChange(before, after, funds.settings.mode, i18n)
+      }
+      send={
+        queueing ? (
+          <Card title={i18n.t("funds.withdraw.queued.done.title")}>
+            <p>{i18n.t("funds.withdraw.queue.body")}</p>
+            <div className="actions">
+              <Button variant="primary" unavailable={unavailable} onClick={() => submit(true)}>
+                {i18n.t("funds.withdraw.queue.button")}
+              </Button>
+            </div>
+          </Card>
+        ) : (
+          <>
+            <div className="actions">
+              <Button
+                variant="primary"
+                busy={state.busy}
+                unavailable={unavailable}
+                onClick={() => submit(false)}
+              >
+                {i18n.t("funds.withdraw.button")}
+              </Button>
+            </div>
+            <Sending state={state} />
+          </>
+        )
+      }
+    >
       <p>{i18n.t("funds.withdraw.lead")}</p>
       {held.length > 1 ? (
         <Choice
@@ -181,36 +212,6 @@ function Form({
       <p className="note">
         {i18n.t("funds.withdraw.destination", { address: shortAddress(wallet) })}
       </p>
-      {before === null || after === null ? null : (
-        <Preview
-          change={stateChange(before, after, funds.settings.mode, i18n)}
-          fees={i18n.usd(NETWORK_FEE, { rounding: "awayFromZero" })}
-        />
-      )}
-      {queueing ? (
-        <Card title={i18n.t("funds.withdraw.queued.done.title")}>
-          <p>{i18n.t("funds.withdraw.queue.body")}</p>
-          <div className="actions">
-            <Button variant="primary" unavailable={unavailable} onClick={() => submit(true)}>
-              {i18n.t("funds.withdraw.queue.button")}
-            </Button>
-          </div>
-        </Card>
-      ) : (
-        <>
-          <div className="actions">
-            <Button
-              variant="primary"
-              busy={state.busy}
-              unavailable={unavailable}
-              onClick={() => submit(false)}
-            >
-              {i18n.t("funds.withdraw.button")}
-            </Button>
-          </div>
-          <Sending state={state} />
-        </>
-      )}
-    </div>
+    </OwnerForm>
   );
 }
