@@ -4,6 +4,8 @@ How Ballast's program is deployed once and upgraded after, under [ADR 0014](../a
 
 **Status: not yet rehearsed.** The program builds for SBF (`make sbf`) and runs on a mainnet fork, but no cluster has it yet. A rehearsal waits for the verifiable build it deploys from (plan 2.7, ADR 0014) and for the keys, which are the human's (plan §7, OD-10). Rehearse every step on devnet, with a devnet multisig and a short time lock, before the first mainnet deployment. Rehearse every upgrade there before its mainnet proposal.
 
+**For the hackathon** the program goes to mainnet first under one key the team holds, without the multisig ([mainnet-launch.md](mainnet-launch.md)); its authority moves to the vault by "Once: the first deployment", steps 4–7, after the hackathon.
+
 ## Roles
 
 | Role | Who | Holds |
@@ -25,7 +27,7 @@ No one person can upgrade: the threshold takes two members or more, and the time
 ## Once: the first deployment
 
 1. Build from a tag, as in "An upgrade", step 2.
-2. The human deploys from the hardware wallet: `solana program deploy target/deploy/ballast.so --program-id <the program's keypair> -k usb://ledger -u $URL`. The program's keypair is the human's and never in the repository. The program checks its own ID at run time (threat model T-61), so the ID is set in its code before this build.
+2. The human deploys from the hardware wallet: `solana program deploy target/deploy/ballast_program.so --program-id <the program's keypair> -k usb://ledger -u $URL`. The program's keypair is the human's and never in the repository. The program checks its own ID at run time (threat model T-61), so the ID is set in its code before this build.
 3. Check what landed: `solana program show $PROGRAM_ID -u $URL`. The authority is the hardware wallet. The hash equals the build's (step 2 of "An upgrade").
 4. Check the multisig before it receives anything. Squads' app shows its vault address, members, threshold and time lock. It must be autonomous: no config authority.
 5. Hand over the authority: `solana program set-upgrade-authority $PROGRAM_ID --new-upgrade-authority $VAULT --skip-new-upgrade-authority-signer-check -u $URL`. The flag is needed because a vault is a PDA and cannot sign. Check the address twice: a wrong one loses the program for good.
@@ -50,12 +52,12 @@ Every box must be ticked, and each links its evidence in the proposal:
 
 1. Tag the release commit: `git tag -s vX.Y.Z`.
 2. Build it in a clean clone of the tag: `solana-verify build`.
-3. Take the executable's hash with the verifier (its `get-executable-hash` on `target/deploy/ballast.so`). Write it in the release notes.
+3. Take the executable's hash with the verifier (its `get-executable-hash` on `target/deploy/ballast_program.so`). Write it in the release notes.
 4. CI builds the same tag the same way and must print the same hash. Two machines, one hash, or stop.
 
 ### 3. Staged
 
-1. The deployer writes the buffer: `solana program write-buffer target/deploy/ballast.so -u $URL`. It prints `$BUFFER`.
+1. The deployer writes the buffer: `solana program write-buffer target/deploy/ballast_program.so -u $URL`. It prints `$BUFFER`.
 2. The deployer checks it while the buffer is still theirs: the verifier's hash of the buffer (`get-buffer-hash`) equals the release's. If it does not, they close it (`solana program close $BUFFER`) and write it again. Once the vault holds it, closing it is a multisig transaction, and waits the time lock.
 3. The deployer hands the buffer to the vault: `solana program set-buffer-authority $BUFFER --new-buffer-authority $VAULT -u $URL`. From now on only the vault can write to it.
 4. Anyone checks it again: `solana program show $BUFFER` names the vault as its authority, and its hash is still the release's.

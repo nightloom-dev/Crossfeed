@@ -43,6 +43,7 @@ use solana_transaction::versioned::VersionedTransaction;
 mod error;
 pub mod kamino;
 pub mod phoenix;
+pub mod rpc;
 mod scale;
 mod snapshot;
 mod token;
@@ -85,7 +86,7 @@ const PAYER_SECRET: [u8; 32] = *b"ballast-fork fee payer for tests";
 /// Separates [`keypair`]'s seeds from other uses of SHA-256.
 const KEYPAIR_DOMAIN: &[u8] = b"ballast-fork keypair\0";
 /// The loader mainnet deploys upgradeable programs with, Ballast among them (ADR 0014).
-const UPGRADEABLE_LOADER: Address =
+pub(crate) const UPGRADEABLE_LOADER: Address =
     Address::from_str_const("BPFLoaderUpgradeab1e11111111111111111111111");
 /// The `LastRestartSlot` sysvar: the slot the cluster last restarted at, after a hard fork,
 /// as a little-endian `u64`.

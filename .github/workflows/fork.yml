@@ -60,6 +60,14 @@ jobs:
           path: .cache/sbf
           key: sbf-tools-${{ hashFiles('scripts/toolchains.py') }}
       - run: make fork-test
+      # The TypeScript clients against the same build and snapshot, through the fork's
+      # JSON-RPC node (plan 0.4).
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .nvmrc
+      - name: Enable pnpm from packageManager
+        run: corepack enable
+      - run: make e2e
       # The nightly run also runs the long run of instruction sequences on the fork
       # (ADR 0011), from a seed of the day's date, which its log prints to rerun a failure.
       - name: Instruction sequences on the fork, the long run

@@ -61,6 +61,7 @@ Early development. The risk math and the decision rule (phase 1) are in place, w
 | [`docs/adr/`](docs/adr) | Architecture decision records | English |
 | [`docs/research/`](docs/research) | Verified facts about external protocols; the backtest of the decision rule | English |
 | [`docs/security/threat-model.md`](docs/security/threat-model.md) | Threat model: assets, trust boundaries, threats with their mitigations and tests, open decisions, the attack-test matrix | English |
+| [`docs/ops/`](docs/ops) | Runbooks: [the first mainnet deployment, for the hackathon](docs/ops/mainnet-launch.md), [program upgrades](docs/ops/program-upgrade.md), [incidents](docs/ops/incident-response.md), [the canary](docs/ops/canary.md) | English |
 | [`docs/reference/`](docs/reference) | The program's interface, generated from its source: [instructions](docs/reference/instructions.md), [accounts](docs/reference/accounts.md), [events](docs/reference/events.md), [errors](docs/reference/errors.md), and the venues' data it reads in place, [venues](docs/reference/venues.md); what each instruction costs on the fork, [compute](docs/reference/compute.md) | English |
 
 ## Quick start
@@ -83,7 +84,7 @@ The on-chain program (`programs/ballast/`) is written with Pinocchio (ADR 0004).
 
 ## Web app
 
-The app (`apps/web/`) reads the chain through `/rpc` on its own origin. The development server passes that to the public mainnet RPC, which is slow and limits requests; `BALLAST_DEV_RPC` names another one. An RPC's key stays on the server: it never goes into a `VITE_*` variable, which would put it into the bundle.
+The app (`apps/web/`) reads the chain through `/rpc` on its own origin. The development server passes that to the public mainnet RPC, which is slow and limits requests; `BALLAST_DEV_RPC` names another one. An RPC's key stays on the server: it never goes into a `VITE_*` variable, which would put it into the bundle. Against the fork's node (`make fork-rpc`), set `BALLAST_DEV_RPC=http://127.0.0.1:8899` and `VITE_PHOENIX=chain`: the app then reads Phoenix from the chain alone, since Phoenix's API knows only mainnet.
 
 ```bash
 pnpm install
@@ -120,7 +121,7 @@ Tests of how Ballast meets Kamino and Phoenix run on a fork of mainnet: the venu
 make fork
 ```
 
-`make fork` fetches a snapshot into `fork/snapshot/` (`make fork-snapshot`, about 17 MB, from the public RPC unless `BALLAST_FORK_RPC` is set) and runs the fork tests on it (`make fork-test`). `make check` skips these tests. What the snapshot holds is listed in `fork/accounts.toml`; its manifest records where and when it was taken. `make fork-fuzz` runs the long run of random instruction sequences on the program's SBF build, every invariant checked after each step (ADR 0011), and `make mutants-fork` breaks each of the program's checks in turn to show the sequences catch it.
+`make fork` fetches a snapshot into `fork/snapshot/` (`make fork-snapshot`, about 17 MB, from the public RPC unless `BALLAST_FORK_RPC` is set) and runs the fork tests on it (`make fork-test`). `make check` skips these tests. What the snapshot holds is listed in `fork/accounts.toml`; its manifest records where and when it was taken. `make fork-fuzz` runs the long run of random instruction sequences on the program's SBF build, every invariant checked after each step (ADR 0011), and `make mutants-fork` breaks each of the program's checks in turn to show the sequences catch it. `make fork-rpc` serves the fork, the program's build deployed, as a JSON-RPC node on `http://127.0.0.1:8899` (ADR 0018), so that the SDK, the keeper, close-all and the site run against the program as against mainnet; its own `fork_` methods move time and prices, set token balances and onboard a Phoenix trader. `make e2e` runs the SDK, the keeper and close-all through that node, as an owner and a keeper would, from a new account to everything back in the owner's wallet.
 
 ## Backtest
 

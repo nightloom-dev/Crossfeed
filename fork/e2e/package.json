@@ -1,0 +1,17 @@
+{
+  "name": "@ballast/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "description": "End to end on the fork (plan 0.4, ADR 0018): the SDK, the keeper and close-all against the program's SBF build, through the fork's JSON-RPC.",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ballast/close-all": "workspace:*",
+    "@ballast/keeper": "workspace:*",
+    "@ballast/sdk": "workspace:*",
+    "@solana/kit": "8.6.0"
+  }
+}

@@ -56,6 +56,7 @@ mod klend_checks;
 mod lifecycle;
 mod outages;
 mod return_data;
+mod rpc;
 mod scenarios;
 mod sequences;
 mod trading;
