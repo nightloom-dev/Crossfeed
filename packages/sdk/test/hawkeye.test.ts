@@ -5,7 +5,7 @@
  * the instructions, and the queue for one trader.
  */
 import { readFileSync } from "node:fs";
-import { AccountRole, type Address } from "@solana/kit";
+import { AccountRole, type Address, getAddressEncoder } from "@solana/kit";
 import { describe, expect, it } from "vitest";
 import {
   decodeAssetView,
@@ -18,6 +18,7 @@ import {
   viewBboInstruction,
   viewMarginInstruction,
   WITHDRAW_QUEUE_LEN,
+  withdrawQueueHead,
 } from "../src/index.js";
 import { fromHex } from "./helpers.js";
 
@@ -129,6 +130,40 @@ describe("Phoenix's withdraw queue", () => {
       withRequests += reading.requests > 0 ? 1 : 0;
     }
     expect(withRequests).toBeGreaterThan(0);
+  });
+
+  it("names the request at the head: the first one still active, whoever asked", () => {
+    const queue = queueOf(file.cases[0] as Case);
+    const view = new DataView(queue.buffer);
+    const encode = getAddressEncoder();
+    const other = "Sysvar1nstructions1111111111111111111111111" as Address;
+    const wallet = "SysvarRent111111111111111111111111111111111" as Address;
+    // Three nodes from the head: another trader's paid request, another's queued one, ours.
+    const nodes = [
+      { trader: other, state: 4, amount: 7n },
+      { trader: other, state: 1, amount: 5_000_000n },
+      { trader: file.trader, state: 1, amount: 2_000_000n },
+    ];
+    view.setUint32(120, 1, true);
+    view.setBigUint64(128, BigInt(nodes.length), true);
+    for (const [i, node] of nodes.entries()) {
+      const at = 144 + 104 * i;
+      queue.fill(0, at, at + 104);
+      view.setUint32(at + 4, i + 1 < nodes.length ? i + 2 : 0, true);
+      queue.set(encode.encode(node.trader), at + 8);
+      queue.set(encode.encode(wallet), at + 40);
+      view.setBigUint64(at + 72, node.amount, true);
+      queue[at + 98] = node.state;
+    }
+    expect(withdrawQueueHead(queue)).toEqual({ trader: other, wallet, amount: 5_000_000n });
+    const reading = readWithdrawQueue(queue, file.trader);
+    expect({ requests: reading.requests, amount: reading.amount }).toEqual({
+      requests: 1,
+      amount: 2_000_000n,
+    });
+    view.setBigUint64(128, 0n, true);
+    expect(withdrawQueueHead(queue)).toBeNull();
+    expect(refusal(() => withdrawQueueHead(queue.slice(1)))).toBe("UnreadableWithdrawQueue");
   });
 
   it("refuses a queue of another size, or a link outside it", () => {

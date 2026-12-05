@@ -1,6 +1,6 @@
 import { SOLANA_ERROR__INSTRUCTION_ERROR__CUSTOM, SolanaError } from "@solana/kit";
 import { describe, expect, it } from "vitest";
-import { findProgramError } from "../src/index.js";
+import { BALLAST_PROGRAM_ADDRESS, findPhoenixError, findProgramError } from "../src/index.js";
 
 const NOT_THE_OWNER = 0xba110106;
 
@@ -32,8 +32,8 @@ describe("findProgramError", () => {
 
   it("reads log lines", () => {
     const logs = [
-      "Program Ba11ast1111111111111111111111111111111111111 invoke [1]",
-      "Program Ba11ast1111111111111111111111111111111111111 failed: custom program error: 0xba110106",
+      `Program ${BALLAST_PROGRAM_ADDRESS} invoke [1]`,
+      `Program ${BALLAST_PROGRAM_ADDRESS} failed: custom program error: 0xba110106`,
     ];
     expect(findProgramError(logs)?.name).toBe("NotTheOwner");
   });
@@ -43,5 +43,23 @@ describe("findProgramError", () => {
     expect(findProgramError({ InstructionError: [0, "InvalidAccountData"] })).toBeUndefined();
     expect(findProgramError(new Error("network down"))).toBeUndefined();
     expect(findProgramError(null)).toBeUndefined();
+  });
+});
+
+describe("findPhoenixError", () => {
+  it("names a withdrawal Phoenix refused, from the transaction's error or its logs", () => {
+    expect(findPhoenixError({ InstructionError: [2, { Custom: 37125 }] })).toEqual({
+      code: 37125,
+      name: "WithdrawQueueFull",
+    });
+    expect(findPhoenixError(["Program log: x", "custom program error: 0x9104"])?.name).toBe(
+      "WithdrawRequestTooLarge",
+    );
+  });
+
+  it("names nothing else: Ballast's own errors and codes Phoenix does not use here", () => {
+    expect(findPhoenixError({ InstructionError: [0, { Custom: NOT_THE_OWNER }] })).toBeUndefined();
+    expect(findPhoenixError({ InstructionError: [0, { Custom: 6017 }] })).toBeUndefined();
+    expect(findPhoenixError(null)).toBeUndefined();
   });
 });

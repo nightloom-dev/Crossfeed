@@ -195,6 +195,20 @@ export interface UnknownEvent {
   readonly bytes: Uint8Array;
 }
 
+/**
+ * An unknown type's account and `seq`, read where every type keeps them: ADR 0005 changes
+ * the header only under new names for every type. `null` when it is too short to hold one.
+ */
+export function readUnknownEventHeader(
+  event: UnknownEvent,
+): { readonly account: Address; readonly seq: bigint } | null {
+  if (event.bytes.length < HEADER_SIZE) {
+    return null;
+  }
+  const reader = new ByteReader(event.bytes);
+  return { account: reader.address(9), seq: reader.u64(41) };
+}
+
 export type BallastEvent =
   | SettingsChangedEvent
   | VenueOpenedEvent
@@ -439,6 +453,51 @@ export function readTransactionEvents(
   programAddress: Address = BALLAST_PROGRAM_ADDRESS,
   eventAuthority: Address = EVENT_AUTHORITY_ADDRESS,
 ): BallastEvent[] {
+  return walk(transaction, programAddress, eventAuthority).map(({ event }) => event);
+}
+
+/** The top-level instruction an event came from. */
+export interface EmittingInstruction {
+  /** Its place in the transaction's message. */
+  readonly index: number;
+  readonly programAddress: Address | undefined;
+  /** Its accounts, in order, with the lookup tables' addresses resolved. */
+  readonly accounts: readonly (Address | undefined)[];
+  readonly data: Uint8Array;
+}
+
+/**
+ * {@link readTransactionEvents}, each event with the top-level instruction that emitted it:
+ * for example, `create_account`'s owner and account ({@link decodeCreateAccountData}), or the
+ * caller of a remedy.
+ */
+export function readEmittedEvents(
+  transaction: TransactionWithMeta,
+  programAddress: Address = BALLAST_PROGRAM_ADDRESS,
+  eventAuthority: Address = EVENT_AUTHORITY_ADDRESS,
+): { readonly event: BallastEvent; readonly instruction: EmittingInstruction }[] {
+  return walk(transaction, programAddress, eventAuthority).map(({ event, index, top, key }) => ({
+    event,
+    instruction: {
+      index,
+      programAddress: key(top.programIdIndex),
+      accounts: top.accounts.map(key),
+      data: bytesOf(top.data),
+    },
+  }));
+}
+
+/** The walk both readers share. It reads nothing of the top-level instruction but its program. */
+function walk(
+  transaction: TransactionWithMeta,
+  programAddress: Address,
+  eventAuthority: Address,
+): {
+  readonly event: BallastEvent;
+  readonly index: number;
+  readonly top: TransactionInstruction;
+  readonly key: (index: number | bigint) => Address | undefined;
+}[] {
   const { meta } = transaction;
   if (meta === null || meta.err !== null) {
     return [];
@@ -450,7 +509,7 @@ export function readTransactionEvents(
     ...(meta.loadedAddresses?.readonly ?? []),
   ];
   const key = (index: number | bigint): Address | undefined => keys[Number(index)];
-  const events: BallastEvent[] = [];
+  const events: ReturnType<typeof walk> = [];
   for (const group of meta.innerInstructions ?? []) {
     const top = instructions[Number(group.index)];
     if (top === undefined || group.instructions.some((ix) => ix.stackHeight == null)) {
@@ -476,11 +535,14 @@ export function readTransactionEvents(
       ) {
         continue;
       }
-      const data = typeof ix.data === "string" ? new Uint8Array(base58.encode(ix.data)) : ix.data;
+      const data = bytesOf(ix.data);
       if (startsWith(data, EVENT_TAG)) {
-        events.push(decodeEvent(data));
+        events.push({ event: decodeEvent(data), index: Number(group.index), top, key });
       }
     }
   }
   return events;
 }
+
+const bytesOf = (data: string | Uint8Array): Uint8Array =>
+  typeof data === "string" ? new Uint8Array(base58.encode(data)) : data;

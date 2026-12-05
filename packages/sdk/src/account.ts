@@ -37,6 +37,20 @@ export async function findBallastAccountAddress(
   return { address, bump };
 }
 
+/**
+ * The event authority of `programAddress`: the address that signs its events (ADR 0005),
+ * `["__event_authority"]`. For the SDK's own program it is {@link EVENT_AUTHORITY_ADDRESS}.
+ */
+export async function findEventAuthorityAddress(
+  programAddress: Address = BALLAST_PROGRAM_ADDRESS,
+): Promise<Address> {
+  const [address] = await getProgramDerivedAddress({
+    programAddress,
+    seeds: [new TextEncoder().encode("__event_authority")],
+  });
+  return address;
+}
+
 /** What a Ballast account pins for Kamino when the owner opens it. */
 export interface KaminoConfig {
   readonly lendingMarket: Address;

@@ -75,6 +75,38 @@ function customCode(value: unknown): number | bigint | undefined {
   return undefined;
 }
 
+/**
+ * Phoenix's errors that Ballast's instructions meet, by code (`docs/research/phoenix.md`,
+ * 3.3): a withdrawal Phoenix refused whole, so nothing moved.
+ */
+export const PHOENIX_ERRORS = {
+  37122: "WithdrawPendingRequestExists",
+  37123: "WithdrawDepositCooldownActive",
+  37124: "WithdrawRequestTooLarge",
+  37125: "WithdrawQueueFull",
+  37136: "WithdrawWouldQueue",
+} as const;
+
+export type PhoenixErrorName = (typeof PHOENIX_ERRORS)[keyof typeof PHOENIX_ERRORS];
+
+/**
+ * Finds one of {@link PHOENIX_ERRORS} in `error`, read as {@link findProgramError} reads it:
+ * Phoenix's code reaches the transaction's error through Ballast's call.
+ */
+export function findPhoenixError(
+  error: unknown,
+): { readonly code: number; readonly name: PhoenixErrorName } | undefined {
+  for (let current = error, depth = 0; current !== undefined && depth < 8; depth += 1) {
+    const code = customCode(current);
+    if (code !== undefined) {
+      const name = PHOENIX_ERRORS[Number(code) as keyof typeof PHOENIX_ERRORS];
+      return name === undefined ? undefined : { code: Number(code), name };
+    }
+    current = current instanceof Error ? current.cause : undefined;
+  }
+  return undefined;
+}
+
 /** Why the SDK refused bytes it was asked to decode. */
 export type DecodeErrorReason =
   /** Not a Ballast account: wrong size or discriminator (the program's own error name). */

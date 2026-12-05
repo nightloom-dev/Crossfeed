@@ -21,7 +21,10 @@ export * from "./decision.js";
 export {
   BallastDecodeError,
   type DecodeErrorReason,
+  findPhoenixError,
   findProgramError,
+  PHOENIX_ERRORS,
+  type PhoenixErrorName,
   type ProgramError,
   type ProgramErrorName,
   programErrorFromCode,
@@ -31,6 +34,7 @@ export * from "./history.js";
 export {
   applySettingsInstruction,
   createAccountInstruction,
+  decodeCreateAccountData,
   INSTRUCTION_TAG,
   SETTINGS_DELAY_SECONDS,
   updateSettingsInstruction,

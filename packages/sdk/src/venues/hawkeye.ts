@@ -294,6 +294,15 @@ const NODE_LEN = 104;
 /** The size of the account. */
 export const WITHDRAW_QUEUE_LEN = NODES_AT + NODE_LEN * WITHDRAW_QUEUE_CAPACITY;
 
+/** A request in Phoenix's withdraw queue. Money is in quote lots: micro-dollars. */
+export interface WithdrawRequest {
+  /** The trader account that asked. */
+  readonly trader: Address;
+  /** The wallet the payout goes to: `ConsumeWithdrawQueue` needs it and its token account. */
+  readonly wallet: Address;
+  readonly amount: bigint;
+}
+
 /** What the queue says of one trader. Money is in quote lots: micro-dollars. */
 export interface WithdrawQueueReading {
   /** The fee of an immediate withdrawal. */
@@ -307,42 +316,76 @@ export interface WithdrawQueueReading {
 }
 
 /**
- * Reads Phoenix's withdraw queue for the trader account `trader`: the header's two fees,
- * then the trader's active requests, walked from the deque's head for as many nodes as the
- * allocator counts. The walk reads {@link WITHDRAW_QUEUE_CAPACITY} nodes at most and refuses
- * a link outside the account rather than loop. A request is active unless Phoenix has
+ * The queue's requests from its head, each with whether it is still active: unless Phoenix has
  * finished with it (states 4 to 7: paid, rejected, dropped, cancelled); a state this reader
- * does not know counts as active, since Phoenix may yet pay it.
+ * does not know counts as active, since Phoenix may yet pay it. The walk follows the deque
+ * for as many nodes as the allocator counts, {@link WITHDRAW_QUEUE_CAPACITY} at most, and
+ * refuses a link outside the account rather than loop.
  *
  * @throws {VenueDataError}
  */
-export function readWithdrawQueue(data: Uint8Array, trader: Address): WithdrawQueueReading {
+function* walkWithdrawQueue(
+  queue: ByteReader,
+): Generator<WithdrawRequest & { readonly active: boolean }> {
   const unreadable = (message: string) =>
     new VenueDataError(`Phoenix's withdraw queue ${message}`, "UnreadableWithdrawQueue");
   if (
-    data.length !== WITHDRAW_QUEUE_LEN ||
-    WITHDRAW_QUEUE_DISCRIMINANT.some((byte, at) => data[at] !== byte)
+    queue.length !== WITHDRAW_QUEUE_LEN ||
+    WITHDRAW_QUEUE_DISCRIMINANT.some((byte, at) => queue.u8(at) !== byte)
   ) {
     throw unreadable("is not the size or the kind that is read");
   }
-  const queue = new ByteReader(data);
   const size = queue.u64(128);
   if (size > BigInt(WITHDRAW_QUEUE_CAPACITY)) {
     throw unreadable(`counts ${size} requests, more than it holds`);
   }
-  let requests = 0;
-  let amount = 0n;
   for (let walked = 0n, index = queue.u32(120); walked < size; walked += 1n) {
     if (index < 1 || index > WITHDRAW_QUEUE_CAPACITY) {
       throw unreadable(`links to node ${index}, which it has not`);
     }
     const node = NODES_AT + NODE_LEN * (index - 1);
     const state = queue.u8(node + 98);
-    if (queue.address(node + 8) === trader && (state < 4 || state > 7)) {
-      requests += 1;
-      amount += queue.u64(node + 72);
-    }
+    yield {
+      trader: queue.address(node + 8),
+      wallet: queue.address(node + 40),
+      amount: queue.u64(node + 72),
+      active: state < 4 || state > 7,
+    };
     index = queue.u32(node + 4);
   }
+}
+
+/**
+ * Reads Phoenix's withdraw queue for the trader account `trader`: the header's two fees,
+ * then the trader's active requests.
+ *
+ * @throws {VenueDataError}
+ */
+export function readWithdrawQueue(data: Uint8Array, trader: Address): WithdrawQueueReading {
+  const queue = new ByteReader(data);
+  let requests = 0;
+  let amount = 0n;
+  for (const request of walkWithdrawQueue(queue)) {
+    if (request.active && request.trader === trader) {
+      requests += 1;
+      amount += request.amount;
+    }
+  }
   return { immediateFee: queue.u64(64), enqueueingFee: queue.u64(72), requests, amount };
+}
+
+/**
+ * The request at the queue's head: the first one still active, which `ConsumeWithdrawQueue`
+ * pays next, whoever asked. `null` when the queue has none. A request of ours behind it waits
+ * until someone cranks it (ADR 0013).
+ *
+ * @throws {VenueDataError}
+ */
+export function withdrawQueueHead(data: Uint8Array): WithdrawRequest | null {
+  for (const { active, ...request } of walkWithdrawQueue(new ByteReader(data))) {
+    if (active) {
+      return request;
+    }
+  }
+  return null;
 }

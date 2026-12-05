@@ -9,12 +9,18 @@ import {
   EVENT_AUTHORITY_ADDRESS as AUTHORITY,
   BALLAST_PROGRAM_ADDRESS as BALLAST,
   BallastDecodeError,
+  createAccountInstruction,
+  decodeCreateAccountData,
   decodeEvent,
+  findEventAuthorityAddress,
+  readEmittedEvents,
   readHistory,
   readTransactionEvents,
+  readUnknownEventHeader,
   type TransactionInstruction,
   type TransactionWithMeta,
 } from "../src/index.js";
+import { DEFAULT_SETTINGS } from "../src/risk/market.js";
 import { fromHex } from "./helpers.js";
 
 const events = JSON.parse(
@@ -148,6 +154,52 @@ describe("readTransactionEvents", () => {
     expect(() => readTransactionEvents(tx([event(CREATED.slice(0, -1))]))).toThrow(
       BallastDecodeError,
     );
+  });
+});
+
+describe("what the indexer reads besides the events", () => {
+  it("names the top-level instruction each event came from", () => {
+    const [read] = readEmittedEvents(tx([event()]));
+    expect(read?.event.name).toBe("SettingsChanged");
+    expect(read?.instruction).toEqual({
+      index: 0,
+      programAddress: BALLAST,
+      accounts: [OWNER, ACCOUNT, AUTHORITY, BALLAST],
+      data: new Uint8Array([0x10]),
+    });
+  });
+
+  it("reads an unknown type's account and seq where every type keeps them", () => {
+    const unknown = CREATED.slice();
+    unknown.fill(0xee, 8, 16);
+    const read = decodeEvent(unknown);
+    const created = decodeEvent(CREATED);
+    expect(read.name).toBe("Unknown");
+    expect(created.name).toBe("SettingsChanged");
+    if (read.name === "Unknown" && created.name === "SettingsChanged") {
+      expect(readUnknownEventHeader(read)).toEqual({ account: created.account, seq: created.seq });
+    }
+    const short = decodeEvent(unknown.slice(0, 8 + 9));
+    expect(short.name === "Unknown" && readUnknownEventHeader(short)).toBeNull();
+  });
+
+  it("decodes create_account's data as its builder wrote it", () => {
+    const { data } = createAccountInstruction({
+      owner: OWNER,
+      account: ACCOUNT,
+      index: 7,
+      settings: DEFAULT_SETTINGS,
+    });
+    expect(decodeCreateAccountData(data as Uint8Array)).toEqual({
+      index: 7,
+      settings: DEFAULT_SETTINGS,
+    });
+    expect(decodeCreateAccountData(new Uint8Array([0x10]))).toBeNull();
+  });
+
+  it("derives the event authority of a program", async () => {
+    expect(await findEventAuthorityAddress()).toBe(AUTHORITY);
+    expect(await findEventAuthorityAddress(OTHER)).not.toBe(AUTHORITY);
   });
 });
 

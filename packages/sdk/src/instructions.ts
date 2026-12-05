@@ -8,11 +8,12 @@ import type { Settings } from "@ballast/math";
 import { type AccountMeta, AccountRole, type Address, type Instruction } from "@solana/kit";
 import {
   BALLAST_PROGRAM_ADDRESS,
+  ByteReader,
   ByteWriter,
   EVENT_AUTHORITY_ADDRESS,
   SYSTEM_PROGRAM_ADDRESS,
 } from "./core.js";
-import { SETTINGS_SIZE, writeSettings } from "./settings.js";
+import { readSettings, SETTINGS_SIZE, type StoredSettings, writeSettings } from "./settings.js";
 
 /** Instruction tags. Owner instructions use `0x00..=0x3F`, permissionless ones `0x40..=0x7F`. */
 export const INSTRUCTION_TAG = {
@@ -74,6 +75,22 @@ export function createAccountInstruction(input: {
     ],
     data: data.finish(),
   };
+}
+
+/**
+ * Reads `create_account`'s data: the account's index and the settings it starts with.
+ * `null` if `data` is not that instruction's. Its owner is the instruction's first account,
+ * the account its second; the account is the owner's only if it is
+ * {@link findBallastAccountAddress} of the owner and `index`.
+ */
+export function decodeCreateAccountData(
+  data: Uint8Array,
+): { readonly index: number; readonly settings: StoredSettings } | null {
+  if (data.length !== 1 + 2 + SETTINGS_SIZE || data[0] !== INSTRUCTION_TAG.createAccount) {
+    return null;
+  }
+  const reader = new ByteReader(data);
+  return { index: reader.u16(1), settings: readSettings(reader, 3) };
 }
 
 /**
