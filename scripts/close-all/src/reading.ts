@@ -6,12 +6,17 @@
  */
 import {
   ACCOUNT_SIZE,
+  type AssetView,
   associatedTokenAddress,
   BALLAST_PROGRAM_ADDRESS,
   type BallastAccount,
+  type BboView,
+  decodeAssetView,
   decodeBallastAccount,
+  decodeBboView,
   decodeKaminoObligation,
   decodeKaminoReserve,
+  decodeMarginView,
   JLP_MINT,
   type KaminoAccounts,
   type KaminoConfig,
@@ -19,6 +24,7 @@ import {
   type KaminoReserve,
   KLEND_PROGRAM_ADDRESS,
   kaminoOwed,
+  type MarginView,
   PHOENIX_ETERNAL_ADDRESS,
   PHOENIX_HAWKEYE_ADDRESS,
   PHOENIX_USDC_MINT,
@@ -26,9 +32,14 @@ import {
   type PhoenixAccounts,
   type PhoenixConfig,
   type PhoenixMarket,
+  readWithdrawQueue,
   resolveKaminoAccounts,
   resolvePhoenixAccounts,
   USDC_MINT,
+  viewAssetInstruction,
+  viewBboInstruction,
+  viewMarginInstruction,
+  type WithdrawQueueReading,
 } from "@ballast/sdk";
 import type { Address, Instruction } from "@solana/kit";
 import {
@@ -40,19 +51,11 @@ import {
   WalletError,
 } from "./chain.js";
 import { describe } from "./format.js";
-import {
-  type AssetView,
-  type BboView,
-  decodeAssetView,
-  decodeBboView,
-  decodeMarginView,
-  type MarginView,
-  VenueDataError,
-  viewAssetInstruction,
-  viewBboInstruction,
-  viewMarginInstruction,
-} from "./hawkeye.js";
-import { type QueueReading, readQueue } from "./queue.js";
+
+/** Data a venue returned that the CLI does not read: it stops rather than guess. */
+export class VenueDataError extends Error {
+  override readonly name = "VenueDataError";
+}
 
 /** There is no Ballast account where the owner and the index say. */
 export class NoAccount extends Error {
@@ -83,7 +86,7 @@ export interface PhoenixReading {
   readonly accounts: PhoenixAccounts;
   readonly margin: MarginView;
   readonly markets: readonly MarketReading[];
-  readonly queue: QueueReading;
+  readonly queue: WithdrawQueueReading;
 }
 
 /** An account no instruction closes yet: its rent stays (ADR 0008, "Later"). */
@@ -312,23 +315,30 @@ async function readPhoenix(
     traderAccount: config.traderAccount,
   });
   const trader = accounts.traderAccount;
-  const margin = decodeMarginView((await view(chain, payer, viewMarginInstruction(trader))).data);
+  const margined = await view(chain, payer, viewMarginInstruction(trader));
+  const margin = venueData(() => decodeMarginView(margined.data, true));
   const markets: MarketReading[] = [];
   for (const market of config.markets) {
     const asset = await view(chain, payer, viewAssetInstruction(trader, market.assetId));
-    const position = decodeAssetView(asset.data, market.assetId);
+    const position = venueData(() => decodeAssetView(asset.data, market.assetId, true));
     if (position.baseLots === 0n) {
       markets.push({ market, position, prices: null });
       continue;
     }
     const bbo = await view(chain, payer, viewBboInstruction(market));
-    markets.push({ market, position, prices: { view: decodeBboView(bbo.data), slot: bbo.slot } });
+    const prices = venueData(() => decodeBboView(bbo.data, true));
+    markets.push({ market, position, prices: { view: prices, slot: bbo.slot } });
   }
   const [queue] = await chain.accounts([PHOENIX_WITHDRAW_QUEUE]);
   if (queue === null || queue === undefined || queue.owner !== PHOENIX_ETERNAL_ADDRESS) {
     throw new VenueDataError("Phoenix's withdraw queue is not where Phoenix keeps it");
   }
-  return { accounts, margin, markets, queue: readQueue(queue.data, trader) };
+  return {
+    accounts,
+    margin,
+    markets,
+    queue: venueData(() => readWithdrawQueue(queue.data, trader)),
+  };
 }
 
 /** Simulates one of Hawkeye's views, `payer` paying, and returns the bytes it answered. */
@@ -352,7 +362,10 @@ async function view(
   return { data: simulated.returnData.data, slot: simulated.slot };
 }
 
-/** Runs a decoder of the SDK's, which throws a plain error, as a venue's data. */
+/**
+ * Runs a decoder of the SDK's on a venue's data: whatever it refuses, a plain error or the
+ * SDK's own `VenueDataError`, stops the CLI as data it does not read, in the decoder's words.
+ */
 function venueData<T>(decode: () => T): T {
   try {
     return decode();

@@ -43,7 +43,7 @@ from what the chain shows.
 | 0 | Nothing is left that close-all moves. For `plan`: the account and the next step are printed. |
 | 1 | Something failed: the RPC, a venue's answer in a layout the CLI does not read, a step whose simulation failed three times in a row, or three transactions in a row that did not land. |
 | 2 | The command line or the keypair file is wrong, or the owner has no Ballast account at that index. |
-| 3 | It waited longer than `--wait`, or it needs you: a debt to top up, a reduction the book does not fill, a position in a market the account does not pin, a wallet with too little SOL for the fees or the rent, or a no to its question. The last line says what. Run again to resume. |
+| 3 | It waited longer than `--wait`, or it needs you: a debt to top up, a reduction the book does not fill, a book still crossed after 16 uncross cranks in a row, a position in a market the account does not pin, a wallet with too little SOL for the fees or the rent, or a no to its question. The last line says what. Run again to resume. |
 
 ## What it does, in order
 
@@ -54,9 +54,17 @@ from what the chain shows.
 2. **Positions**: a reduce-only order for each whole position, at the index price worsened
    by the slippage; then `cancel_orders` where only orders are left. A market whose reduction
    fills nothing three times in a row is left for you while the others close; then the run
-   stops: the book has no liquidity within the slippage. A stale index price is waited for, as
-   the autopilot waits for it. A position in a market the account does not pin stops the run
+   stops: the book has no liquidity within the slippage. An index price of zero, or older than
+   50 slots, is waited for. A position in a market the account does not pin stops the run
    at once: neither close-all nor the program can close it.
+
+   After a fast move a book can be left crossed: the market makers' quotes moved past orders
+   resting at the old prices, and the next order pays to match all of them. If a reduction
+   runs out of compute in simulation, close-all sends Phoenix's uncross crank on that market
+   first, in a transaction of its own: anyone may send it, and it moves nothing of yours. It
+   matches up to 32 crossed orders at a time; after 16 in a row on one market with the
+   reduction still too heavy, that market is left for you and the run stops. Reductions that
+   fit one by one but not together go one by one.
 3. **Margin**: wrapped USDC unwrapped, your own queued withdrawal cranked, then the rest
    withdrawn, at once if Phoenix pays it at once, otherwise queued less the queue's fee. A
    queued request the crank cannot pay, because the margin does not cover it and the queue's
@@ -122,6 +130,14 @@ instead, less the queue's fee.
 The keypair file is read once and signs locally. Nothing prints it, sends it or quotes it in
 an error.
 
+## From other packages
+
+The site runs the same run from its page. What another package may import is the package's
+root, `@ballast/close-all` (`src/index.ts`): `Chain`, `closeAll` with `EXIT`, `describe`,
+`freshIndexPrice` and `reductionLimit`, with the types of their arguments. The rest of `src/`
+changes with the CLI. A change to the root is reviewed by the site's side first
+(ADR 0013, Refinements, "the site's run").
+
 ## Tests
 
 ```sh
@@ -130,10 +146,12 @@ pnpm --filter @ballast/close-all test
 
 These tests run the CLI on a fake chain (`test/fake.ts`) that models:
 - the owner instructions;
-- Phoenix: its views, its withdraw queue and its crank;
+- Phoenix: its views, its withdraw queue and its crank, and crossed books, which cost a
+  reduction compute and the uncross crank clears;
 - klend;
 - SPL Token and the associated token program.
 
 It writes the account layouts from the literals in `docs/reference/`, not from the CLI's
-constants, so a wrong offset in the CLI fails a test. Fork tests wait for the SBF build
-(P-3.6); ADR 0013 lists what they must check, and the CLI's known limits.
+constants, so a wrong offset in the CLI fails a test. No fork test runs the CLI yet: the
+program's SBF build runs on the fork (`fork/tests/deployed/`), the CLI does not. ADR 0013
+lists what such tests must check, and the CLI's known limits.

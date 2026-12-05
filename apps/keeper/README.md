@@ -126,7 +126,7 @@ reserve needs a new table: make one and change `lookupTable`.
 |---|---|
 | `GET /health` | 200 once the accounts were listed, while every account was checked within twice `intervals.check` and the key holds at least `alerts.minBalance`; 503 with the reasons otherwise. |
 | `GET /metrics` | Prometheus' text format: `keeper_ticks_total`, `keeper_accounts{state}`, `keeper_simulations_total{answer}`, `keeper_transactions_total{what,status}`, `keeper_due_to_landed_seconds`, `keeper_oldest_check_seconds`, `keeper_healthy` (1 while `/health` passes), `keeper_balance_lamports`, `keeper_rpc_errors_total{provider}`, `keeper_token_accounts_created_total`, `keeper_alerts_total{kind}`; the watch's `keeper_program_deployed_slot{program}`, `keeper_program_authority{program,authority}`, `keeper_multisig_latest_slot` and `keeper_multisig_transactions_total`; the canary's `keeper_canary_operation{operation,state}`, `keeper_canary_broken_rounds{operation}` and `keeper_canary_rounds_total`. |
-| `GET /accounts/{address}` | The account as the keeper last found it: its outcome, what was sent or why not, since when. 404 for an account it does not follow. |
+| `GET /accounts/{address}` | The account as the keeper last found it: its outcome, what was sent or why not, since when, and since when it has been out of band (`outOfBandSince`, `null` in band). 404 for an account it does not follow. |
 
 They tell nothing the chain does not; they listen on `127.0.0.1` unless configured.
 
@@ -140,7 +140,7 @@ operation breaks. What to do:
 |---|---|---|
 | `lowBalance` | The key holds less than `alerts.minBalance`. | Send it SOL. Every remedy costs a fee, and a token account it creates costs about 0.002 SOL. The keeper reads its balance every minute: `/health` passes again within one, without a restart. |
 | `broken` | A remedy or a withdrawal's second step fails in simulation otherwise than the program says it should: a venue changed (plan 11.3), or a transaction too large for the table. | Read the log line's `reason`. A venue's error is an incident: compare with the venue's announcements. A size is a table without the addresses: make a new one. |
-| `outOfBand` | An account stays out of band past `alerts.dueAfter` while the keeper sends. | Look at `keeper_transactions_total` for failures and expiries: congestion (raise `limits.maxPriorityPrice`), or a provider dropping sends. |
+| `outOfBand` | An account stays out of band past `alerts.dueAfter` while the keeper sends. | Look at `keeper_transactions_total` for failures and expiries: congestion (raise `limits.maxPriorityPrice`), or a provider dropping sends. Many with `what="uncross"`: a reduction keeps running out of compute on Phoenix's crossed books, and the keeper keeps sending the uncross crank on each pinned market (ADR 0012, Refinements, "a crossed book"). Read the books on Phoenix: a crossing deeper than the cranks clear between probes, or a reduction that runs out for another reason, which the log's `reason` shows. |
 | `noInstruction` | The rule names an action no instruction runs (`ReduceLending`, `NoRemedy`) past `alerts.dueAfter`. | Nothing the keeper can do: the owner must act. The notifier tells them. |
 | `waiting` | A remedy waits on a pending withdrawal past `alerts.pendingAfter`. | Check the withdrawal's step in the log: Phoenix's queue may be slow to pay. |
 | `rentBudget` | An account's token accounts were closed again after the keeper created them `limits.rentBudget` times today. | Nothing: the owner keeps closing them, which turns their own autopilot off. It resumes the next UTC day. |
@@ -269,8 +269,11 @@ pnpm --filter @ballast/keeper test
 
 They run the keeper against a fake chain (`test/fake.ts`): it decodes what the keeper signs,
 checks the payer's signature and the preflight, and models the program's answers, Phoenix's
-crank, the associated token program and the lookup table program. The fork's tests wait for
-the program's SBF build (plan P-3.6, 5.5).
+crank and its uncross crank on crossed books, the associated token program and the lookup
+table program. On the fork, with the program's SBF build, a reduction that runs out of
+compute on crossed books lands after the uncross crank the keeper sends
+(`fork/tests/deployed/autopilot.rs`); the keeper itself against the forked program is still
+ahead (plan 5.5).
 
 `make keeper-image` builds the image and runs it as "Container" says, against a fake RPC
 (`test/image.test.ts`): with `docker run`, and with `compose.example.yaml`, where the first

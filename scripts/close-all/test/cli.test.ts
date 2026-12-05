@@ -389,7 +389,7 @@ describe("what the command refuses", () => {
     const answered = await command(hawkeye.chain, ["plan", ...OWNER_KEYPAIR]);
     expect(answered.code).toBe(EXIT.failed);
     expect(answered.lines).toEqual([
-      "close-all a venue answered what it does not read: ViewMargin answered in version 2; this CLI reads 1",
+      "close-all a venue answered what it does not read: ViewMargin answered in version 2; version 1 is read",
     ]);
     const lending = await scene({ lendingVersion: 2 });
     expect(await command(lending.chain, ["run", ...OWNER_KEYPAIR, "--yes"])).toMatchObject({

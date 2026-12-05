@@ -1,7 +1,9 @@
 /**
  * The instructions the keeper sends, built by the SDK from an account and its venues'
- * accounts: the four remedies, `finish_withdrawal` with Phoenix's crank, `apply_settings`,
- * and the associated token accounts a transaction needs that the owner closed.
+ * accounts: the four remedies, `finish_withdrawal` with Phoenix's crank
+ * (`consumeWithdrawQueueInstruction`), `apply_settings`, and the associated token accounts a
+ * transaction needs that the owner closed. Phoenix's uncross crank is the SDK's too
+ * (`uncrossCrankInstruction`).
  */
 import {
   ASSOCIATED_TOKEN_PROGRAM_ADDRESS,
@@ -11,15 +13,7 @@ import {
   type KaminoAccounts,
   type KaminoConfig,
   type KaminoReserve,
-  PHOENIX_ACTIVE_TRADER_BUFFER,
-  PHOENIX_ETERNAL_ADDRESS,
-  PHOENIX_GLOBAL_CONFIG,
-  PHOENIX_GLOBAL_TRADER_INDEX,
-  PHOENIX_GLOBAL_VAULT,
-  PHOENIX_LOG_AUTHORITY,
-  PHOENIX_PERP_ASSET_MAP,
   PHOENIX_USDC_MINT,
-  PHOENIX_WITHDRAW_QUEUE,
   type PhoenixAccounts,
   type PhoenixConfig,
   type PhoenixMarketAccounts,
@@ -28,11 +22,10 @@ import {
   resolveKaminoAccounts,
   resolvePhoenixAccounts,
   returnExcessInstruction,
-  TOKEN_PROGRAM_ADDRESS,
   topUpTradingInstruction,
   USDC_MINT,
 } from "@ballast/sdk";
-import { AccountRole, type Address, type Instruction } from "@solana/kit";
+import type { Address, Instruction } from "@solana/kit";
 
 /** The remedies, by the SDK's names of their instructions. */
 export type RemedyName = "topUpTrading" | "reduceTrading" | "repayLending" | "returnExcess";
@@ -140,41 +133,6 @@ export function finishInstruction(
     payoutAccount: payout,
   });
 }
-
-/**
- * Phoenix's `ConsumeWithdrawQueue` for the account's queued request, paying into its
- * associated account of Phoenix's wrapped USDC. It takes no arguments, and 12 accounts: the
- * wallet among them, the trader's authority, which is the Ballast account (the fork's
- * `consume_withdraw_queue`; the program's `venues/phoenix/cpi.rs`).
- *
- * The SDK's `phoenixCrankAccounts` names 11, without the wallet: until part B adds it, the
- * crank is built here, from the SDK's addresses (ADR 0012, "The withdrawal's second step").
- */
-export function crankInstruction(account: Address, phoenix: PhoenixAccounts): Instruction {
-  const ro = (address: Address) => ({ address, role: AccountRole.READONLY });
-  const rw = (address: Address) => ({ address, role: AccountRole.WRITABLE });
-  return {
-    programAddress: PHOENIX_ETERNAL_ADDRESS,
-    accounts: [
-      ro(PHOENIX_ETERNAL_ADDRESS),
-      ro(PHOENIX_LOG_AUTHORITY),
-      rw(PHOENIX_GLOBAL_CONFIG),
-      rw(PHOENIX_PERP_ASSET_MAP),
-      rw(PHOENIX_GLOBAL_VAULT),
-      rw(PHOENIX_GLOBAL_TRADER_INDEX),
-      rw(PHOENIX_ACTIVE_TRADER_BUFFER),
-      rw(PHOENIX_WITHDRAW_QUEUE),
-      ro(TOKEN_PROGRAM_ADDRESS),
-      ro(account),
-      rw(phoenix.phoenixUsdcTokenAccount),
-      rw(phoenix.traderAccount),
-    ],
-    data: CONSUME_WITHDRAW_QUEUE,
-  };
-}
-
-/** `ConsumeWithdrawQueue`'s discriminator, from Phoenix Eternal's IDL. */
-export const CONSUME_WITHDRAW_QUEUE = new Uint8Array([228, 40, 211, 139, 39, 212, 116, 113]);
 
 /** The account's associated token accounts a transaction may need: USDC and wrapped USDC. */
 export function associatedAccounts(

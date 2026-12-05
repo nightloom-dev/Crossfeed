@@ -1,7 +1,10 @@
+/**
+ * Phoenix's withdraw queue as close-all reads it: the SDK's `readWithdrawQueue`, on the queue
+ * the fake chain lays out from the reference's offsets. What the CLI relies on is pinned here.
+ */
+import { readWithdrawQueue as readQueue, VenueDataError } from "@ballast/sdk";
 import { getAddressEncoder } from "@solana/kit";
 import { describe, expect, it } from "vitest";
-import { VenueDataError } from "../src/hawkeye.js";
-import { readQueue } from "../src/queue.js";
 import { ACTIVE, FakeChain, KEY } from "./fake.js";
 
 const OURS = KEY(201);

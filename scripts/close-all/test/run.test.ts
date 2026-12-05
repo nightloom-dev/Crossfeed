@@ -1,9 +1,20 @@
 import { JLP_MINT, PHOENIX_USDC_MINT, USDC_MINT } from "@ballast/sdk";
 import { address } from "@solana/kit";
 import { describe, expect, it } from "vitest";
-import { EXIT, MAX_FAILURES } from "../src/run.js";
-import { ACCOUNT_RENT, ACTIVE, FROZEN, KEY, rentOf, TOKEN_RENT, TRADER } from "./fake.js";
-import { run, type Scene, scene } from "./harness.js";
+import { Chain } from "../src/chain.js";
+import { MAX_UNCROSS, plan } from "../src/plan.js";
+import { choose, EXIT, MAX_FAILURES } from "../src/run.js";
+import {
+  ACCOUNT_RENT,
+  ACTIVE,
+  type Exhaustion,
+  FROZEN,
+  KEY,
+  rentOf,
+  TOKEN_RENT,
+  TRADER,
+} from "./fake.js";
+import { reading, run, type Scene, scene } from "./harness.js";
 
 const NATIVE_MINT = address("So11111111111111111111111111111111111111112");
 
@@ -199,6 +210,45 @@ describe("Phoenix's queue", () => {
     expect(lines).toContain(
       "  - Phoenix's queue still holds your request of 0.040000 USDC: with the queue's fee of 0.050000 USDC it is more than the margin of 0.040000 USDC, so the crank cannot pay it, and Phoenix may drop it",
     );
+  });
+
+  it("waits out Phoenix's deposit cooldown, then withdraws the margin", async () => {
+    const s = await scene({ kamino: false, phoenix: { collateral: 9_000_000n } });
+    // A minute of slots, as the fork set it: the keeper topped the margin up just now.
+    s.chain.cooldownUntil = s.chain.slot + 150n;
+    const { outcome, lines } = await run(s);
+    expect(outcome.code).toBe(EXIT.done);
+    expect(lines).toContain(
+      "… Phoenix has not taken the withdrawal of the margin: its deposit cooldown holds withdrawals for a while after a deposit: looking again in 5 s",
+    );
+    expect(lines.some((line) => line.startsWith("×"))).toBe(false);
+    expect(s.chain.slot).toBeGreaterThanOrEqual(s.chain.cooldownUntil);
+    expect(s.chain.balance(s.opened.ownerUsdc)).toBe(9_000_000n);
+    expectEmptied(s);
+  });
+
+  it("stops for the owner when the cooldown outlasts the wait, with nothing counted as failed", async () => {
+    const s = await scene({ kamino: false, phoenix: { collateral: 9_000_000n } });
+    s.chain.cooldownUntil = s.chain.slot + 10_000n;
+    const { outcome } = await run(s, { wait: 12_000 });
+    expect(outcome).toEqual({
+      code: EXIT.owner,
+      reason:
+        "Phoenix has not taken the withdrawal of the margin: its deposit cooldown holds withdrawals for a while after a deposit. Waited 12 s; run again later, and close-all resumes from what the chain shows",
+    });
+    expect(s.chain.landed).toEqual([]);
+  });
+
+  it("waits out the cooldown before replacing a request the crank cannot pay", async () => {
+    const s = await scene({ kamino: false, phoenix: { collateral: 4_000_000n } });
+    s.chain.world.queue = [{ trader: TRADER, amount: 4_000_000n, state: ACTIVE }];
+    s.chain.cooldownUntil = s.chain.slot + 50n;
+    const { outcome, lines } = await run(s);
+    expect(outcome.code).toBe(EXIT.done);
+    expect(lines.some((line) => line.startsWith("×"))).toBe(false);
+    expect(landed(s).slice(0, 2)).toEqual([["withdrawMargin"], ["crank", "claimMargin"]]);
+    expect(s.chain.balance(s.opened.ownerUsdc)).toBe(3_950_000n);
+    expectEmptied(s);
   });
 
   it("goes on without dust it cannot withdraw at once, and says so once", async () => {
@@ -565,6 +615,172 @@ describe("positions", () => {
     const { outcome } = await run(s, { wait: 1_000 });
     expect(outcome.code).toBe(EXIT.owner);
     expect(outcome.reason).toContain("the index price of asset 0 is not fresh");
+  });
+});
+
+describe("a crossed book (T-87)", () => {
+  const long = (positions = [{ assetId: 0, baseLots: 300n }], markets = [0]) =>
+    scene({ kamino: false, phoenix: { collateral: 2_000_000n, markets, positions } });
+  const CRANK =
+    "    - Phoenix's uncross crank on asset 0: match up to 32 of the crossed orders on its book, which leave the reduction of the position short of compute; anyone may send it, and it moves nothing of the account's";
+  /** The simulations of positions' units: the reads' views aside. */
+  const tried = ({ chain }: Scene) =>
+    chain.simulated
+      .map((names) => names.filter((name) => name !== "computeBudget"))
+      .filter((names) => names.some((name) => name === "reducePosition" || name === "uncross"));
+
+  it.each<Exhaustion>(["budget", "meter", "truncated"])(
+    "cranks the book until the reduction fits, the reduction out of compute by %s",
+    async (exhaustion) => {
+      const s = await long();
+      s.chain.exhaustion = exhaustion;
+      // 200 crossed orders: a reduction fits once no more than 113 are left, after 3 cranks.
+      s.chain.cross(0, 200);
+      const { outcome, lines } = await run(s);
+      expect(outcome.code).toBe(EXIT.done);
+      expect(landed(s).slice(0, 5)).toEqual([
+        ["uncross"],
+        ["uncross"],
+        ["uncross"],
+        ["reducePosition"],
+        ["withdrawMargin"],
+      ]);
+      expect(tried(s).slice(0, 7)).toEqual([
+        ["reducePosition"],
+        ["uncross"],
+        ["reducePosition"],
+        ["uncross"],
+        ["reducePosition"],
+        ["uncross"],
+        ["reducePosition"],
+      ]);
+      expect(s.chain.crossed(0)).toBe(200 - 3 * 32);
+      expect(s.chain.position(0).baseLots).toBe(0n);
+      expect(lines.filter((line) => line === CRANK)).toHaveLength(3);
+      expect(s.chain.balance(s.opened.ownerUsdc)).toBe(2_000_000n);
+    },
+  );
+
+  it("sends reductions that fit alone but not together one at a time, cranking nothing", async () => {
+    const s = await long(
+      [
+        { assetId: 0, baseLots: 300n },
+        { assetId: 1, baseLots: -7n },
+      ],
+      [0, 1],
+    );
+    // 60 crossed orders on each book: 760,000 units a reduction, 1,520,000 the two.
+    s.chain.cross(0, 60);
+    s.chain.cross(1, 60);
+    expect((await run(s)).outcome.code).toBe(EXIT.done);
+    expect(landed(s).slice(0, 3)).toEqual([
+      ["reducePosition"],
+      ["reducePosition"],
+      ["withdrawMargin"],
+    ]);
+    expect(count(s, "uncross")).toBe(0);
+    expect(tried(s).slice(0, 3)).toEqual([
+      ["reducePosition", "reducePosition"],
+      ["reducePosition"],
+      ["reducePosition"],
+    ]);
+  });
+
+  it("sends the reduction that fits, then cranks the book of the one that does not", async () => {
+    const s = await long(
+      [
+        { assetId: 0, baseLots: -7n },
+        { assetId: 1, baseLots: 300n },
+      ],
+      [0, 1],
+    );
+    s.chain.cross(1, 200);
+    expect((await run(s)).outcome.code).toBe(EXIT.done);
+    expect(landed(s).slice(0, 6)).toEqual([
+      ["reducePosition"],
+      ["uncross"],
+      ["uncross"],
+      ["uncross"],
+      ["reducePosition"],
+      ["withdrawMargin"],
+    ]);
+    expect(s.chain.crossed(0)).toBe(0);
+    expect(s.chain.crossed(1)).toBe(200 - 3 * 32);
+  });
+
+  it(`stops for the owner after ${MAX_UNCROSS} cranks in a row that leave the reduction short`, async () => {
+    const s = await long();
+    s.chain.cross(0, 10_000);
+    const { outcome } = await run(s);
+    expect(outcome).toEqual({
+      code: EXIT.owner,
+      reason: `the reduction of the position in asset 0 ran out of compute before each of ${MAX_UNCROSS} uncross cranks in a row on its book, each matching up to 32 crossed orders: the book holds more of them than close-all clears in one run, or the reduction runs out for another reason. Run again later`,
+    });
+    expect(landed(s)).toEqual(Array.from({ length: MAX_UNCROSS }, () => ["uncross"]));
+    expect(s.chain.crossed(0)).toBe(10_000 - MAX_UNCROSS * 32);
+    expect(s.chain.position(0).baseLots).toBe(300n);
+  });
+
+  it("counts the cranks again from none after a reduction lands", async () => {
+    const s = await long();
+    const market = s.chain.markets.get(0);
+    if (market === undefined) {
+      throw new Error("no market");
+    }
+    // A reduction fills 100 of the 300 lots; the book crosses again after the first.
+    market.depth = 100n;
+    s.chain.cross(0, 300);
+    let again = true;
+    s.chain.beforeLanding = () => {
+      if (again && count(s, "reducePosition") === 1) {
+        again = false;
+        s.chain.cross(0, 500);
+      }
+    };
+    const { outcome, lines } = await run(s);
+    expect(outcome.code).toBe(EXIT.done);
+    // 6 cranks, then 13: more than 16 in all, and fewer in a row.
+    expect(count(s, "uncross")).toBe(6 + 13);
+    expect(count(s, "reducePosition")).toBe(3);
+    // The reduction simulated on the book of 108 ran out on the chain on the book of 500.
+    expect(lines.filter((line) => line.startsWith("× It failed on the chain: "))).toHaveLength(1);
+    expect(s.chain.position(0).baseLots).toBe(0n);
+  });
+
+  it("gives up when Eternal refuses the crank, saying the crank's failure", async () => {
+    const s = await long();
+    s.chain.cross(0, 200);
+    s.chain.refuseUncross = true;
+    const { outcome, lines } = await run(s);
+    expect(outcome).toEqual({
+      code: EXIT.failed,
+      reason: `the step's simulation failed ${MAX_FAILURES} times in a row: {"InstructionError":[1,{"Custom":6001}]}`,
+    });
+    expect(lines.filter((line) => line === CRANK)).toHaveLength(MAX_FAILURES);
+    expect(s.chain.landed).toEqual([]);
+  });
+
+  it("does not try lighter a try that must leave an account holding something", async () => {
+    const s = await long();
+    s.chain.cross(0, 200);
+    const [step] = plan(await reading(s)).steps;
+    if (step === undefined) {
+      throw new Error("no step");
+    }
+    const expecting = {
+      ...step,
+      tries: step.tries.map((attempt) => ({
+        ...attempt,
+        expect: { account: s.opened.usdc, atLeast: 0n },
+      })),
+    };
+    const before = s.chain.simulated.length;
+    const choice = await choose(new Chain(s.chain.rpc()), s.signer.address, [expecting]);
+    expect(choice.kind).toBe("failed");
+    expect(choice.kind === "failed" && choice.simulated.error).toEqual({
+      InstructionError: [1, "ComputationalBudgetExceeded"],
+    });
+    expect(s.chain.simulated.length).toBe(before + 1);
   });
 });
 

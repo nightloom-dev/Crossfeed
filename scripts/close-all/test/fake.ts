@@ -40,6 +40,7 @@ import {
   PHOENIX_GLOBAL_CONFIG,
   PHOENIX_GLOBAL_TRADER_INDEX,
   PHOENIX_HAWKEYE_ADDRESS,
+  PHOENIX_LOG_AUTHORITY,
   PHOENIX_PERP_ASSET_MAP,
   PHOENIX_USDC_MINT,
   PHOENIX_WITHDRAW_QUEUE,
@@ -96,6 +97,26 @@ const VIEW = {
 } as const;
 /** Eternal's `ConsumeWithdrawQueue`. */
 const CRANK = [228, 40, 211, 139, 39, 212, 116, 113] as const;
+/** `UncrossCrank`'s discriminator (`phoenix-rise-ix` 0.15), written out here as the fork pins it. */
+const UNCROSS = [196, 121, 94, 253, 139, 42, 252, 147] as const;
+/** The accounts before the book and its splines in an uncross crank. */
+const UNCROSS_ACCOUNTS = [
+  PHOENIX_ETERNAL_ADDRESS,
+  PHOENIX_LOG_AUTHORITY,
+  PHOENIX_GLOBAL_CONFIG,
+  PHOENIX_PERP_ASSET_MAP,
+  PHOENIX_GLOBAL_TRADER_INDEX,
+  PHOENIX_ACTIVE_TRADER_BUFFER,
+];
+/**
+ * Compute units, as the fork measured them: an instruction of the model's, a crossed order a
+ * reduction or a crank matches, and the uncross crank itself; and the most a transaction has
+ * when it asks for no limit.
+ */
+const INSTRUCTION_UNITS = 40_000;
+const MATCH_UNITS = 12_000;
+const CRANK_UNITS = 100_000;
+const DEFAULT_LIMIT = 200_000;
 /** The accounts every view of Hawkeye's takes first. */
 const VIEW_ACCOUNTS = [
   PHOENIX_ETERNAL_ADDRESS,
@@ -128,6 +149,8 @@ export const CODE = {
 } as const;
 /** A venue's own refusal, which the program passes on: not one of Ballast's. */
 export const VENUE_ERROR = 6_001;
+/** Phoenix's `WithdrawDepositCooldownActive`, written here from the fork's test, not the CLI's constant. */
+const DEPOSIT_COOLDOWN = 37_123;
 /** SPL Token's errors. */
 const TOKEN_ERROR = {
   InsufficientFunds: 1,
@@ -207,7 +230,19 @@ export interface World {
   queue: Request[];
   /** What Phoenix may pay out now, in quote lots: at once, or by the crank. */
   budget: bigint;
+  /**
+   * Crossed orders resting on each book, by its address: a reduction on it pays to match every
+   * one of them, and an uncross crank matches as many as its limit (T-87).
+   */
+  readonly crossed: Map<Address, number>;
 }
+
+/**
+ * How a transaction that runs out of compute fails, as the fork saw it: the runtime's
+ * `ComputationalBudgetExceeded`, or `ProgramFailedToComplete` with the runtime's line, or with
+ * the logs cut before it.
+ */
+export type Exhaustion = "budget" | "meter" | "truncated";
 
 interface Decoded {
   readonly payer: Address;
@@ -244,7 +279,17 @@ const custom = (code: number) => ({ Custom: code });
 export class FakeChain {
   slot = 50_000n;
   height = 40_000n;
-  world: World = { stored: new Map(), traders: new Map(), queue: [], budget: 10n ** 15n };
+  world: World = {
+    stored: new Map(),
+    traders: new Map(),
+    queue: [],
+    budget: 10n ** 15n,
+    crossed: new Map(),
+  };
+  /** How a transaction that runs out of compute fails. */
+  exhaustion: Exhaustion = "budget";
+  /** Eternal refuses the uncross crank, with {@link VENUE_ERROR}. */
+  refuseUncross = false;
   readonly markets = new Map<number, Market>();
   /** The queue's fees, in quote lots. */
   immediateFee = 0n;
@@ -254,6 +299,11 @@ export class FakeChain {
    * immediate withdrawal the withdrawable cannot cover with it; on the fork it charged none.
    */
   immediateFeeOnTop = false;
+  /**
+   * The slot before which Phoenix refuses a withdrawal of margin, at once or queued, with its
+   * `WithdrawDepositCooldownActive` (37123), which the program passes on: a deposit's cooldown.
+   */
+  cooldownUntil = 0n;
   /**
    * Interest the debt reserve accrues between its last refresh, which a reading sees, and the
    * refresh a repayment runs, in basis points.
@@ -430,6 +480,24 @@ export class FakeChain {
       data: tokenBytes(mint, owner, amount, extra),
       lamports: TOKEN_RENT + (extra.native ?? 0n),
     });
+  }
+
+  /** Rests `orders` crossed orders on the book of the market of `assetId`. */
+  cross(assetId: number, orders: number): void {
+    this.world.crossed.set(this.marketOf(assetId).orderbook, orders);
+  }
+
+  /** The crossed orders resting on the book of the market of `assetId`. */
+  crossed(assetId: number): number {
+    return this.world.crossed.get(this.marketOf(assetId).orderbook) ?? 0;
+  }
+
+  private marketOf(assetId: number): Market {
+    const market = this.markets.get(assetId);
+    if (market === undefined) {
+      throw new Error(`no market of asset ${assetId}`);
+    }
+    return market;
   }
 
   /** The trader account's model. */
@@ -661,6 +729,7 @@ export class FakeChain {
     const logs: string[] = [];
     let returnData: Uint8Array | null = null;
     let units = 0;
+    const limit = budgetOf(transaction).units;
     for (const [i, instruction] of transaction.instructions.entries()) {
       const name = names[i] as string;
       const metas = instruction.accounts ?? [];
@@ -675,7 +744,24 @@ export class FakeChain {
         names,
       };
       logs.push(`Program ${instruction.programAddress} invoke [1]`);
-      units += name === "computeBudget" ? 150 : 40_000;
+      units += unitsOf(name, context);
+      if (units > limit) {
+        return {
+          names: names.slice(0, i + 1),
+          err: {
+            InstructionError: [
+              i,
+              this.exhaustion === "budget"
+                ? "ComputationalBudgetExceeded"
+                : "ProgramFailedToComplete",
+            ],
+          },
+          logs: [...logs, ...exhaustedLogs(instruction.programAddress, limit, this.exhaustion)],
+          units: limit,
+          returnData: null,
+          world,
+        };
+      }
       let failure: unknown = null;
       if (name.startsWith("view")) {
         const answered = this.view(name, context);
@@ -714,6 +800,8 @@ export class FakeChain {
         return transferChecked(c);
       case "crank":
         return this.crank(c);
+      case "uncross":
+        return this.uncross(c);
       default:
         return name.startsWith("unknown") ? "IncorrectProgramId" : this.ballast(name, c);
     }
@@ -816,6 +904,22 @@ export class FakeChain {
     c.world.budget -= request.amount;
     writeAmount(stored, token.amount + request.amount);
     c.world.queue = c.world.queue.filter((found) => found !== request);
+    return null;
+  }
+
+  /** Eternal's uncross crank: matches up to its limit of the crossed orders on the book named. */
+  private uncross(c: Context): unknown {
+    if (
+      this.refuseUncross ||
+      c.accounts.length !== 8 ||
+      c.data.length !== 16 ||
+      UNCROSS_ACCOUNTS.some((at, i) => c.accounts[i] !== at)
+    ) {
+      return custom(VENUE_ERROR);
+    }
+    const book = c.accounts[6] as Address;
+    const matched = matchedBy(c);
+    c.world.crossed.set(book, (c.world.crossed.get(book) ?? 0) - matched);
     return null;
   }
 
@@ -965,6 +1069,9 @@ export class FakeChain {
     const amount = u64(c.data, 1);
     if (amount === 0n) {
       return custom(CODE.PhoenixZeroAmount);
+    }
+    if (this.slot < this.cooldownUntil) {
+      return custom(DEPOSIT_COOLDOWN);
     }
     const trader = c.world.traders.get(phoenix.traderAccount);
     if (trader === undefined || amount > this.withdrawable(trader)) {
@@ -1458,6 +1565,7 @@ function cloneWorld(world: World): World {
     ),
     queue: [...world.queue],
     budget: world.budget,
+    crossed: new Map(world.crossed),
   };
 }
 
@@ -1470,7 +1578,7 @@ function decode(bytes: Uint8Array): Decoded {
 
 /** The compute unit limit and the priority price a transaction asks for. */
 function budgetOf(transaction: Decoded): { units: number; price: bigint } {
-  let units = 200_000;
+  let units = DEFAULT_LIMIT;
   let price = 0n;
   for (const instruction of transaction.instructions) {
     const data = Uint8Array.from(instruction.data ?? []);
@@ -1487,6 +1595,51 @@ function budgetOf(transaction: Decoded): { units: number; price: bigint } {
   return { units, price };
 }
 
+/**
+ * The compute units an instruction takes: a reduction pays for every crossed order on its book
+ * (`reduce_position` names the book tenth), the uncross crank for those it matches.
+ */
+function unitsOf(name: string, c: Context): number {
+  switch (name) {
+    case "computeBudget":
+      return 150;
+    case "reducePosition": {
+      const book = c.accounts[9];
+      return (
+        INSTRUCTION_UNITS +
+        MATCH_UNITS * (book === undefined ? 0 : (c.world.crossed.get(book) ?? 0))
+      );
+    }
+    case "uncross":
+      return CRANK_UNITS + MATCH_UNITS * matchedBy(c);
+    default:
+      return INSTRUCTION_UNITS;
+  }
+}
+
+/** The crossed orders an uncross crank matches: as many as its limit, of those on its book. */
+function matchedBy(c: Context): number {
+  const book = c.accounts[6];
+  const resting = book === undefined ? 0 : (c.world.crossed.get(book) ?? 0);
+  const limit = c.data.length < 16 ? 0n : new DataView(c.data.buffer).getBigUint64(8, true);
+  return Number(BigInt(resting) < limit ? BigInt(resting) : limit);
+}
+
+/** The logs of a transaction that ran out of compute in `program`, as the runtime ends them. */
+function exhaustedLogs(program: Address, limit: number, exhaustion: Exhaustion): string[] {
+  switch (exhaustion) {
+    case "budget":
+      return [`Program ${program} consumed ${limit} of ${limit} compute units`];
+    case "meter":
+      return [
+        `Program ${program} consumed ${limit} of ${limit} compute units`,
+        `Program ${program} failed: exceeded CUs meter at BPF instruction`,
+      ];
+    case "truncated":
+      return ["Log truncated"];
+  }
+}
+
 /** What an instruction is, by its program and its first bytes. */
 function nameOf(program: Address, data: Uint8Array): string {
   if (program === COMPUTE_BUDGET_PROGRAM_ADDRESS) {
@@ -1500,6 +1653,9 @@ function nameOf(program: Address, data: Uint8Array): string {
   }
   if (program === PHOENIX_ETERNAL_ADDRESS && same(data, CRANK)) {
     return "crank";
+  }
+  if (program === PHOENIX_ETERNAL_ADDRESS && same(data.subarray(0, 8), UNCROSS)) {
+    return "uncross";
   }
   if (program === PHOENIX_HAWKEYE_ADDRESS) {
     if (same(data, VIEW.margin)) {

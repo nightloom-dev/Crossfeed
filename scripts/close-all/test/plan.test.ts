@@ -1,7 +1,8 @@
-import { JLP_MINT, PHOENIX_USDC_MINT, USDC_MINT } from "@ballast/sdk";
+import { JLP_MINT, PHOENIX_USDC_MINT, USDC_MINT, uncrossCrankInstruction } from "@ballast/sdk";
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_SLIPPAGE,
+  MAX_UNCROSS,
   MAX_UNFILLED,
   PAYOUT_WINDOW_SLOTS,
   type Plan,
@@ -209,6 +210,62 @@ describe("positions", () => {
         kind: "wait",
         reason: `the index price of asset 1 is not fresh: its reduction waits for one; ${stuck}`,
         ms: 5_000,
+      },
+    });
+  });
+
+  it("gives each reduction its market's uncross crank for when it runs out of compute, and a cancellation none (T-87)", async () => {
+    const s = await twoMarkets([
+      { assetId: 0, baseLots: 300n },
+      { assetId: 1, baseLots: 0n, orders: true },
+    ]);
+    const [reduce, cancel] = only(await planOf(s)).tries[0]?.units ?? [];
+    const market = s.chain.markets.get(0);
+    if (market === undefined) {
+      throw new Error("no market");
+    }
+    expect(reduce?.uncross).toEqual({
+      label:
+        "Phoenix's uncross crank on asset 0: match up to 32 of the crossed orders on its book, which leave the reduction of the position short of compute; anyone may send it, and it moves nothing of the account's",
+      instructions: [uncrossCrankInstruction(market)],
+      market: { assetId: 0, action: "uncross" },
+    });
+    expect(cancel?.market?.action).toBe("cancel");
+    expect(cancel?.uncross).toBeUndefined();
+  });
+
+  it(`stops for the owner after ${MAX_UNCROSS} uncross cranks in a row on a market, while the others close`, async () => {
+    const s = await twoMarkets([
+      { assetId: 0, baseLots: 300n },
+      { assetId: 1, baseLots: -7n },
+    ]);
+    const crossed =
+      "the reduction of the position in asset 0 ran out of compute before each of 16 uncross cranks in a row on its book, each matching up to 32 crossed orders: the book holds more of them than close-all clears in one run, or the reduction runs out for another reason";
+    const planned = await planOf(s, { uncrossed: new Map([[0, MAX_UNCROSS]]) });
+    expect(labels(planned)).toEqual([
+      [
+        [
+          "reduce_position: buy 7 base lots of asset 1, the whole position, at 151500 ticks or better",
+        ],
+      ],
+    ]);
+    expect(planned.end).toEqual({ kind: "stop", reason: `${crossed}. Run again later` });
+    // One crank fewer, and the reduction goes with its crank.
+    const before = await planOf(s, { uncrossed: new Map([[0, MAX_UNCROSS - 1]]) });
+    expect(only(before).tries[0]?.units[0]?.uncross?.market).toEqual({
+      assetId: 0,
+      action: "uncross",
+    });
+    // A slippage may help a book that fills nothing, and not one that is crossed.
+    const both = await planOf(s, {
+      uncrossed: new Map([[0, MAX_UNCROSS]]),
+      unfilled: new Map([[1, MAX_UNFILLED]]),
+    });
+    expect(both).toEqual({
+      steps: [],
+      end: {
+        kind: "stop",
+        reason: `${crossed}; 3 reductions in a row of the position in asset 1 filled nothing: the book holds no ask within 100 basis points of the index price. Run again later, or with a wider --slippage`,
       },
     });
   });

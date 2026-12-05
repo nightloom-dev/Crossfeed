@@ -13,11 +13,13 @@ import {
   applySettingsInstruction,
   type BallastAccount,
   compile,
+  consumeWithdrawQueueInstruction,
   decodeBallastAccount,
   decodeKaminoReserve,
   type KaminoReserve,
   PHOENIX_USDC_MINT,
   type Simulation,
+  uncrossCrankInstruction,
 } from "@ballast/sdk";
 import type { Address, AddressesByLookupTableAddress, Instruction, Signature } from "@solana/kit";
 import { type Chain, SIMULATION_LIFETIME } from "./chain.js";
@@ -34,7 +36,6 @@ import type { AlertKind, KeeperMetrics } from "./metrics.js";
 import { answerOf, describe, probe, type Verdict } from "./probe.js";
 import {
   associatedAccounts,
-  crankInstruction,
   finishInstruction,
   missingAccountCreates,
   type RemedyName,
@@ -112,7 +113,14 @@ export interface AccountStatus {
   readonly account: Address;
   readonly outcome: Outcome["kind"];
   readonly detail: Readonly<Record<string, string>>;
+  /** Since when the outcome has been of its kind: a new kind starts it again. */
   readonly since: string;
+  /**
+   * Since when the account has needed something done, while it does; `null` in band, off or
+   * without a venue. Rounds of uncross cranks and the reduction they prepare keep it: it is
+   * the episode a notice is given once for (part B's B13.4).
+   */
+  readonly outOfBandSince: string | null;
   readonly checkedAt: string | null;
 }
 
@@ -139,6 +147,18 @@ const DAY = 86_400_000;
 const ALERT_EVERY = 600_000;
 /** How often the key's balance is read. */
 const BALANCE_EVERY = 60_000;
+
+/**
+ * What the keeper sends to uncross a pinned market's book (T-87): it prepares a reduction, and
+ * does not end the time an account is out of band.
+ */
+const UNCROSS = "uncross";
+
+/** A transaction to send: instructions a simulation ran, and the compute units it used. */
+interface Planned {
+  readonly instructions: readonly Instruction[];
+  readonly units: number;
+}
 
 const URGENCY: Readonly<Record<RemedyName, number>> = {
   topUpTrading: 1,
@@ -241,6 +261,8 @@ export class Keeper {
       outcome: kind,
       detail: Object.fromEntries(Object.entries(detail).map(([k, v]) => [k, String(v)])),
       since: new Date(tracked.since).toISOString(),
+      outOfBandSince:
+        tracked.outOfBandSince === null ? null : new Date(tracked.outOfBandSince).toISOString(),
       checkedAt: tracked.lastChecked === 0 ? null : new Date(tracked.lastChecked).toISOString(),
     };
   }
@@ -431,7 +453,7 @@ export class Keeper {
     const answer = answerOf(await this.simulate(instructions));
     if (answer.kind === "runs") {
       tracked.applyAt = now + config.intervals.due;
-      return this.send(tracked, "applySettings", instructions, answer.units);
+      return this.send(tracked, "applySettings", [{ instructions, units: answer.units }]);
     }
     // Not due by the chain's clock yet, or applied since the account was read.
     tracked.applyAt = now + config.intervals.due;
@@ -481,7 +503,57 @@ export class Keeper {
       simulate: (instructions) => this.simulate(instructions),
       first: tracked.hint,
     });
+    if (verdict.kind === "outOfCompute" && verdict.remedy === "reduceTrading") {
+      return this.uncross(tracked, venues, verdict.reason);
+    }
     return this.act(tracked, verdict);
+  }
+
+  /**
+   * A reduction ran out of compute: the pinned markets' books are crossed deeper than a
+   * transaction pays to match (T-87; ADR 0012, "a crossed book"). Simulates Phoenix's uncross
+   * crank for each pinned market and sends each that runs in a transaction of its own; once
+   * they land, the program is asked again. A crank on a book that is not crossed matches
+   * nothing: sending one for every market costs fees, not time.
+   */
+  private async uncross(tracked: Tracked, venues: Venues, reason: string): Promise<boolean> {
+    const { config, log } = this.options;
+    const now = this.options.now();
+    tracked.checkAt = now + config.intervals.check;
+    tracked.hint = "reduceTrading";
+    tracked.outOfBandSince ??= now;
+    tracked.waitingSince = null;
+    this.alertIfLong(tracked, "outOfBand", "an account stays out of band");
+    const planned: Planned[] = [];
+    const refused: string[] = [];
+    for (const market of venues.markets) {
+      const instructions = [uncrossCrankInstruction(market)];
+      const answer = answerOf(await this.simulate(instructions));
+      if (answer.kind === "runs") {
+        planned.push({ instructions, units: answer.units });
+      } else {
+        refused.push(
+          `${market.orderbook}: ${answer.kind === "refused" ? answer.error : answer.reason}`,
+        );
+      }
+    }
+    if (planned.length === 0) {
+      tracked.checkAt = now + config.intervals.due;
+      const why = `reduceTrading ran out of compute (${reason}), and no pinned market's uncross crank runs: ${refused.join("; ")}`;
+      this.record(tracked, { kind: "broken", what: "reduceTrading", reason: why });
+      this.alert("broken", tracked.address, "a remedy fails in simulation", {
+        remedy: "reduceTrading",
+        reason: why,
+      });
+      return false;
+    }
+    log.info("a reduction ran out of compute: uncrossing the pinned markets' books", {
+      account: tracked.address,
+      reason,
+      cranks: planned.length,
+      ...(refused.length === 0 ? {} : { refused: refused.join("; ") }),
+    });
+    return this.send(tracked, UNCROSS, planned);
   }
 
   private act(tracked: Tracked, verdict: Verdict): boolean {
@@ -494,7 +566,9 @@ export class Keeper {
         tracked.outOfBandSince ??= now;
         tracked.waitingSince = null;
         this.alertIfLong(tracked, "outOfBand", "an account stays out of band");
-        return this.send(tracked, verdict.remedy, verdict.instructions, verdict.units);
+        return this.send(tracked, verdict.remedy, [
+          { instructions: verdict.instructions, units: verdict.units },
+        ]);
       case "inBand":
         tracked.hint = undefined;
         tracked.outOfBandSince = null;
@@ -524,6 +598,9 @@ export class Keeper {
           });
         }
         return false;
+      // Only a reduction sends orders, which a crossed book makes heavy: another remedy short
+      // of compute is broken.
+      case "outOfCompute":
       case "broken":
         tracked.hint = verdict.remedy;
         tracked.outOfBandSince ??= now;
@@ -571,18 +648,15 @@ export class Keeper {
         withCreates([finishInstruction(signer.address, tracked.address, venues, payout)]),
       crankAndFinish: () =>
         withCreates([
-          crankInstruction(tracked.address, venues.phoenix),
+          consumeWithdrawQueueInstruction(tracked.address, venues.phoenix),
           finishInstruction(signer.address, tracked.address, venues, associated),
         ]),
     });
     switch (verdict.kind) {
       case "send":
-        await this.send(
-          tracked,
-          verdict.crank ? "crankAndFinishWithdrawal" : "finishWithdrawal",
-          verdict.instructions,
-          verdict.units,
-        );
+        await this.send(tracked, verdict.crank ? "crankAndFinishWithdrawal" : "finishWithdrawal", [
+          { instructions: verdict.instructions, units: verdict.units },
+        ]);
         return;
       case "queued":
         this.record(tracked, { kind: "queued" });
@@ -627,18 +701,13 @@ export class Keeper {
   }
 
   /**
-   * Sends `instructions` for the account, unless too many transactions wait or its token
-   * accounts were created as often as a day allows. Returns whether it sent.
+   * Sends `transactions` for the account, side by side, unless too many transactions wait or
+   * its token accounts were created as often as a day allows. Returns whether it sent.
    */
-  private send(
-    tracked: Tracked,
-    what: string,
-    instructions: readonly Instruction[],
-    units: number,
-  ): boolean {
+  private send(tracked: Tracked, what: string, transactions: readonly Planned[]): boolean {
     const { config, executor, metrics, log } = this.options;
     const now = this.options.now();
-    if (executor.inFlight >= config.limits.maxInFlight) {
+    if (executor.inFlight + transactions.length > config.limits.maxInFlight) {
       // It stays due: the next tick asks again.
       tracked.checkAt = now;
       this.record(tracked, {
@@ -648,9 +717,11 @@ export class Keeper {
       });
       return false;
     }
-    const creates = instructions.filter(
-      (instruction) => instruction.programAddress === ASSOCIATED_TOKEN_PROGRAM_ADDRESS,
-    ).length;
+    const creates = transactions
+      .flatMap(({ instructions }) => instructions)
+      .filter(
+        (instruction) => instruction.programAddress === ASSOCIATED_TOKEN_PROGRAM_ADDRESS,
+      ).length;
     const day = Math.floor(now / DAY);
     if (tracked.rent.day !== day) {
       tracked.rent = { day, created: 0 };
@@ -667,8 +738,9 @@ export class Keeper {
     tracked.inFlight = true;
     this.record(tracked, { kind: "sent", what });
     const dueSince = tracked.outOfBandSince ?? now;
-    const sending = executor
-      .execute(instructions, units)
+    const sending = Promise.all(
+      transactions.map(({ instructions, units }) => executor.execute(instructions, units)),
+    )
       .then((sent) => this.landed(tracked, what, sent, dueSince))
       .catch((error: unknown) => {
         tracked.inFlight = false;
@@ -684,18 +756,43 @@ export class Keeper {
     return true;
   }
 
-  private landed(tracked: Tracked, what: string, sent: Sent, dueSince: number): void {
-    const { metrics, log, config } = this.options;
+  /**
+   * How the account's transactions ended. Each is counted and logged; the account's outcome is
+   * the first that did not land, or the last if all did.
+   */
+  private landed(tracked: Tracked, what: string, sents: readonly Sent[], dueSince: number): void {
+    const { metrics, config } = this.options;
     const now = this.options.now();
     tracked.inFlight = false;
-    metrics.transactions.inc({ what, status: sent.status });
+    for (const sent of sents) {
+      metrics.transactions.inc({ what, status: sent.status });
+    }
+    const sent = sents.find(({ status }) => status !== "confirmed") ?? sents.at(-1);
+    if (sent === undefined) {
+      return;
+    }
     // Whatever happened, the program is asked again at once: it decides afresh. A remedy
     // may have left a withdrawal's record, or a finish cleared one: the next check reads it.
     tracked.checkAt = sent.status === "unsent" ? now + config.intervals.due : now;
     tracked.finishAt = tracked.checkAt;
+    for (const other of sents) {
+      if (other !== sent) {
+        this.ended(tracked, what, other, dueSince);
+      }
+    }
+    this.ended(tracked, what, sent, dueSince);
+  }
+
+  /** Records and logs how one of the account's transactions ended. */
+  private ended(tracked: Tracked, what: string, sent: Sent, dueSince: number): void {
+    const { metrics, log } = this.options;
+    const now = this.options.now();
     switch (sent.status) {
       case "confirmed":
-        metrics.dueToLanded.observe((now - dueSince) / 1_000, { what });
+        // An uncross prepares the reduction: the time to it is observed when that lands.
+        if (what !== UNCROSS) {
+          metrics.dueToLanded.observe((now - dueSince) / 1_000, { what });
+        }
         this.record(tracked, { kind: "landed", what, signature: sent.signature });
         log.info("landed", { account: tracked.address, what, signature: sent.signature });
         return;

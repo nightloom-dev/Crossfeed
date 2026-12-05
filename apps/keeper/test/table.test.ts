@@ -1,6 +1,7 @@
 import {
   ACCOUNT_SIZE,
   compile,
+  consumeWithdrawQueueInstruction,
   decodeBallastAccount,
   decodeKaminoReserve,
   JLP_MARKET_ADDRESS,
@@ -10,6 +11,7 @@ import {
   phoenixSplinesAddress,
   SYSTEM_PROGRAM_ADDRESS,
   USDC_RESERVE_ADDRESS,
+  uncrossCrankInstruction,
 } from "@ballast/sdk";
 import {
   AccountRole,
@@ -22,7 +24,6 @@ import { describe, expect, it } from "vitest";
 import { SIMULATION_LIFETIME } from "../src/chain.js";
 import { MAX_TRANSACTION_SIZE } from "../src/executor.js";
 import {
-  crankInstruction,
   finishInstruction,
   missingAccountCreates,
   PROBE_ORDER,
@@ -161,9 +162,12 @@ describe("with the table, every transaction the keeper sends", () => {
       ),
       finishWithdrawal: withCreates([finishInstruction(AUTHORITY, A, venues, KEY(77))]),
       crankAndFinish: withCreates([
-        crankInstruction(A, venues.phoenix),
+        consumeWithdrawQueueInstruction(A, venues.phoenix),
         finishInstruction(AUTHORITY, A, venues, venues.phoenix.phoenixUsdcTokenAccount),
       ]),
+      ...Object.fromEntries(
+        venues.markets.map((market, i) => [`uncross ${i}`, [uncrossCrankInstruction(market)]]),
+      ),
     };
     const addresses = await testTableAddresses();
     const sizes = Object.fromEntries(

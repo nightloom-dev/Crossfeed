@@ -8,7 +8,8 @@
  * 1. the autopilot's withdrawal, while the account records one: its crank and
  *    `finish_withdrawal`. While it waits, positions may still close; nothing else goes, since
  *    the program refuses the owner's `withdraw_margin` meanwhile;
- * 2. positions and orders, per pinned market;
+ * 2. positions and orders, per pinned market, each reduction with Phoenix's uncross crank on
+ *    its market for the runner to send first if the reduction runs out of compute;
  * 3. margin: wrapped USDC the account holds, the owner's queued request, then the rest;
  * 4. the debt; 5. the collateral; 6. the account's tokens of the venues' mints, its token
  *    accounts, and its SOL above rent.
@@ -19,6 +20,7 @@ import {
   cancelOrdersInstruction,
   claimMarginInstruction,
   closeTokenAccountInstruction,
+  consumeWithdrawQueueInstruction,
   createTokenAccountInstruction,
   finishWithdrawalInstruction,
   kaminoRedeemable,
@@ -27,7 +29,9 @@ import {
   reducePositionInstruction,
   repayInstruction,
   transferInstruction,
+  UNCROSS_MATCHES,
   USDC_MINT,
+  uncrossCrankInstruction,
   withdrawCollateralInstruction,
   withdrawLamportsInstruction,
   withdrawMarginInstruction,
@@ -35,7 +39,6 @@ import {
 } from "@ballast/sdk";
 import type { Address, Instruction } from "@solana/kit";
 import { INITIALIZED } from "./chain.js";
-import { crankInstruction } from "./crank.js";
 import { sol, tokens, usdc } from "./format.js";
 import { freshIndexPrice } from "./hawkeye.js";
 import type { Reading } from "./reading.js";
@@ -47,20 +50,32 @@ export type Phase = "autopilot" | "positions" | "margin" | "debt" | "collateral"
 export interface Unit {
   readonly label: string;
   readonly instructions: readonly Instruction[];
-  /** The market a reduction or a cancellation is on, for the runner to follow. */
-  readonly market?: { readonly assetId: number; readonly action: "reduce" | "cancel" };
+  /** The market a reduction, a cancellation or an uncross crank is on, for the runner to follow. */
+  readonly market?: {
+    readonly assetId: number;
+    readonly action: "reduce" | "cancel" | "uncross";
+  };
+  /**
+   * A reduction's: Phoenix's uncross crank on its market, which the runner sends in its place
+   * when the reduction alone runs out of compute (T-87). None once {@link MAX_UNCROSS} of them
+   * in a row have landed.
+   */
+  readonly uncross?: Unit;
 }
 
 /**
  * One way to take a step: as many of its units as fit go in one transaction. It goes if its
- * simulation passes and leaves `expect` met; a refusal of the program's named in `notYet`
- * means the step must wait, and any other failure is one.
+ * simulation passes and leaves `expect` met; a refusal of the program's named in `notYet`, or
+ * a venue's error in `venueNotYet` that the program passes on, means the step must wait, and
+ * any other failure is one.
  */
 export interface Try {
   readonly units: readonly Unit[];
   /** A token account the simulation must leave holding at least `atLeast`. */
   readonly expect?: { readonly account: Address; readonly atLeast: bigint };
   readonly notYet?: readonly ProgramErrorName[];
+  /** A venue's custom error codes, passed on by the program from its call to the venue. */
+  readonly venueNotYet?: readonly number[];
 }
 
 /** A step: its tries, in order; the first that goes is sent. */
@@ -114,10 +129,28 @@ export interface PlanOptions {
   readonly unfilled?: ReadonlyMap<number, number>;
   /** Assets whose orders a cancellation that landed has cancelled: a flag left is no order. */
   readonly cancelled?: ReadonlySet<number>;
+  /** Per asset, uncross cranks that landed since a reduction of its position last did. */
+  readonly uncrossed?: ReadonlyMap<number, number>;
 }
+
+/**
+ * Phoenix's `WithdrawDepositCooldownActive`: a withdrawal of margin soon after a deposit, which
+ * the keeper's `top_up_trading` makes too, is refused until Phoenix's deposit cooldown is over.
+ * The program passes the error on (`a_withdrawal_inside_phoenixs_deposit_cooldown_succeeds_after_it`
+ * in `fork/tests/deployed/trading.rs`); the cooldown was zero slots on mainnet's snapshot of
+ * 2026-12-03, and Phoenix may set one.
+ */
+export const PHOENIX_DEPOSIT_COOLDOWN = 37_123;
 
 /** Reductions in a row that fill nothing before the run stops for the owner. */
 export const MAX_UNFILLED = 3;
+/**
+ * Uncross cranks in a row on a market, with no reduction of its position landing between them,
+ * before the run stops for the owner: {@link UNCROSS_MATCHES} crossed orders each. A
+ * reduction that runs out of compute for another reason runs a crank that matches nothing, and
+ * this bounds what that costs.
+ */
+export const MAX_UNCROSS = 16;
 /** How many slots after the autopilot's payout was first missed its record may be cleared. */
 export const PAYOUT_WINDOW_SLOTS = 150n;
 /** A slot, about. */
@@ -212,7 +245,7 @@ function autopilot(reading: Reading, record: AutopilotWithdrawal, options: PlanO
                   label: `Phoenix's crank for the autopilot's withdrawal of ${amount}, paid into the account's wrapped USDC for finish_withdrawal`,
                   instructions: [
                     ...creates(reading, [wrappedAta]),
-                    crankInstruction(reading.address, phoenix.accounts),
+                    consumeWithdrawQueueInstruction(reading.address, phoenix.accounts),
                   ],
                 },
               ],
@@ -312,6 +345,8 @@ function positions(reading: Reading, options: PlanOptions): Found {
   const units: Unit[] = [];
   const waits: string[] = [];
   const stuck: string[] = [];
+  /** Whether a wider slippage might let a market that waits for the owner close. */
+  let unfilledStuck = false;
   for (const { market, position, prices } of phoenix.markets) {
     const asset = `asset ${market.assetId}`;
     const accounts = { orderbook: market.orderbook, splines: market.splines };
@@ -328,8 +363,16 @@ function positions(reading: Reading, options: PlanOptions): Found {
     const side = position.baseLots > 0n ? "sell" : "buy";
     if ((options.unfilled?.get(market.assetId) ?? 0) >= MAX_UNFILLED) {
       // This market waits for the owner; the others still close.
+      unfilledStuck = true;
       stuck.push(
         `${MAX_UNFILLED} reductions in a row of the position in ${asset} filled nothing: the book holds no ${side === "sell" ? "bid" : "ask"} within ${slippage} basis points of the index price`,
+      );
+      continue;
+    }
+    if ((options.uncrossed?.get(market.assetId) ?? 0) >= MAX_UNCROSS) {
+      // A run that starts again counts its cranks from none.
+      stuck.push(
+        `the reduction of the position in ${asset} ran out of compute before each of ${MAX_UNCROSS} uncross cranks in a row on its book, each matching up to ${UNCROSS_MATCHES} crossed orders: the book holds more of them than close-all clears in one run, or the reduction runs out for another reason`,
       );
       continue;
     }
@@ -350,6 +393,11 @@ function positions(reading: Reading, options: PlanOptions): Found {
         }),
       ],
       market: { assetId: market.assetId, action: "reduce" },
+      uncross: {
+        label: `Phoenix's uncross crank on ${asset}: match up to ${UNCROSS_MATCHES} of the crossed orders on its book, which leave the reduction of the position short of compute; anyone may send it, and it moves nothing of the account's`,
+        instructions: [uncrossCrankInstruction(accounts)],
+        market: { assetId: market.assetId, action: "uncross" },
+      },
     });
   }
   // A fresh price may come; a book without liquidity needs the owner, once nothing else can go.
@@ -359,7 +407,7 @@ function positions(reading: Reading, options: PlanOptions): Found {
       : stuck.length > 0
         ? {
             kind: "stop",
-            reason: `${stuck.join("; ")}. Run again later, or with a wider --slippage`,
+            reason: `${stuck.join("; ")}. Run again later${unfilledStuck ? ", or with a wider --slippage" : ""}`,
           }
         : undefined;
   if (units.length === 0) {
@@ -417,6 +465,7 @@ function margin(reading: Reading): Found {
   ];
   const queued = (label: string): Try => ({
     units: [{ label, instructions: withdraw(withdrawable - fee) }],
+    venueNotYet: [PHOENIX_DEPOSIT_COOLDOWN],
   });
   if (queue.requests > 0 && queue.amount + fee > collateral) {
     // Phoenix's crank pays a request in full, its fee taken from the collateral, or not at all:
@@ -456,7 +505,7 @@ function margin(reading: Reading): Found {
                   label: `Phoenix's crank for your withdrawal of ${usdc(queue.amount)}, then claim_margin: unwrap the payout`,
                   instructions: [
                     ...creates(reading, [usdcAta, wrappedAta]),
-                    crankInstruction(reading.address, phoenix.accounts),
+                    consumeWithdrawQueueInstruction(reading.address, phoenix.accounts),
                     claimMarginInstruction({ ...owner, phoenix: phoenix.accounts }),
                   ],
                 },
@@ -486,6 +535,7 @@ function margin(reading: Reading): Found {
       },
     ],
     expect: { account: usdcAta.address, atLeast: balance(reading, usdcAta.address) + withdrawable },
+    venueNotYet: [PHOENIX_DEPOSIT_COOLDOWN],
   };
   if (withdrawable <= fee) {
     // No more than the queue's fee: it leaves only at once, and close-all goes on without it,
@@ -504,7 +554,9 @@ function margin(reading: Reading): Found {
         ],
       },
     ],
-    end: waiting("Phoenix has not taken the withdrawal of the margin"),
+    end: waiting(
+      "Phoenix has not taken the withdrawal of the margin: its deposit cooldown holds withdrawals for a while after a deposit",
+    ),
   };
 }
 
