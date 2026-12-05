@@ -21,6 +21,7 @@ describe("routes", () => {
     ["/check/abc/history", { screen: "home" }],
     ["/connect", { screen: "connect" }],
     ["/crash-test", { screen: "crash-test" }],
+    ["/help", { screen: "help" }],
     ["/new/", { screen: "new" }],
     ["/new/else", { screen: "home" }],
     ["/elsewhere", { screen: "home" }],

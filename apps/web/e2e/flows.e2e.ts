@@ -205,3 +205,21 @@ test("the first screen stays within its budget of code", async ({ page }) => {
   expect(Math.round(sizes.style / 1_000)).toBeLessThanOrEqual(20);
   expect(sizes.script).toBeGreaterThan(0);
 });
+
+test("the footer leads to the help: the risks, what is real, and no address called official", async ({
+  page,
+}) => {
+  await open(page, "/");
+  await page.getByRole("contentinfo").getByRole("link", { name: "Help" }).click();
+  await expect(page).toHaveURL(/\/help$/u);
+  await expect(page.getByRole("heading", { level: 1, name: "Help" })).toBeFocused();
+  await page.getByRole("navigation", { name: "Help sections" }).getByText("Risks").click();
+  await expect(page.locator("#risks")).toBeInViewport();
+  await expect(page.locator("#risks li")).toHaveCount(6);
+  await expect(page.getByText(/isn’t on Solana’s mainnet yet/u)).toBeVisible();
+  await expect(page.getByText(/Until then no address is the official one/u)).toBeVisible();
+  // Every term of the glossary, each with its definition.
+  const terms = page.locator("#glossary dt");
+  expect(await terms.count()).toBeGreaterThan(20);
+  await expect(page.locator("#glossary dd")).toHaveCount(await terms.count());
+});

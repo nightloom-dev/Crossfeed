@@ -5,7 +5,7 @@
  * overview, `/account/{id}/history` its history, `/account/{id}/deposit` and
  * `/account/{id}/withdraw` adding funds to it and withdrawing them, `/account/{id}/loan` its
  * Kamino loan, `/account/{id}/autopilot` its autopilot, and `/account/{id}/close` closing
- * everything. Anything else is the home page.
+ * everything, and `/help` the help. Anything else is the home page.
  */
 import { useCallback, useEffect, useState } from "react";
 
@@ -17,13 +17,14 @@ export type Route =
   | { readonly screen: "connect" }
   | { readonly screen: "new" }
   | { readonly screen: "crash-test" }
+  | { readonly screen: "help" }
   | { readonly screen: "check"; readonly wallet: string }
   | { readonly screen: "account"; readonly account: string; readonly page?: AccountPage };
 
 export function parseRoute(path: string): Route {
-  const plain = /^\/(connect|new|crash-test)\/?$/u.exec(path);
+  const plain = /^\/(connect|new|crash-test|help)\/?$/u.exec(path);
   if (plain !== null) {
-    return { screen: plain[1] as "connect" | "new" | "crash-test" };
+    return { screen: plain[1] as "connect" | "new" | "crash-test" | "help" };
   }
   const match =
     /^\/(check|account)\/([^/]+)(?:\/(history|deposit|withdraw|loan|autopilot|close))?\/?$/u.exec(
@@ -49,6 +50,7 @@ export function formatRoute(route: Route): string {
     case "connect":
     case "new":
     case "crash-test":
+    case "help":
       return `/${route.screen}`;
     case "home":
       return "/";

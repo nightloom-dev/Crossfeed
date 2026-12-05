@@ -21,6 +21,7 @@ import {
   claimMarginInstruction,
   closeTokenAccountInstruction,
   compile,
+  consumeWithdrawQueueInstruction,
   createTokenAccountInstruction,
   depositCollateralInstruction,
   depositMarginInstruction,
@@ -40,6 +41,7 @@ import {
   kaminoRefreshGroup,
   openKaminoInstruction,
   openPhoenixInstruction,
+  PHOENIX_ETERNAL_ADDRESS,
   PHOENIX_USDC_MINT,
   PHOENIX_WITHDRAW_QUEUE,
   phoenixDepositGroup,
@@ -137,6 +139,22 @@ describe("account groups (ADR 0008, group sizes)", () => {
     ["Phoenix Views", phoenixViewsGroup(phoenix), 7],
   ])("%s has its size", (_name, group, size) => {
     expect(group).toHaveLength(size);
+  });
+
+  it("cranks Phoenix's withdraw queue with the twelve accounts Phoenix takes, the account's own among them", () => {
+    const crank = consumeWithdrawQueueInstruction(ACCOUNT, phoenix);
+    expect(crank.programAddress).toBe(PHOENIX_ETERNAL_ADDRESS);
+    expect([...(crank.data ?? [])]).toEqual([228, 40, 211, 139, 39, 212, 116, 113]);
+    expect(crank.accounts).toHaveLength(12);
+    // As the fork sends it: the queue, the token program, the trader's authority, where
+    // Phoenix pays, the trader.
+    expect(crank.accounts?.slice(7)).toEqual([
+      { address: PHOENIX_WITHDRAW_QUEUE, role: AccountRole.WRITABLE },
+      { address: TOKEN_PROGRAM_ADDRESS, role: AccountRole.READONLY },
+      { address: ACCOUNT, role: AccountRole.READONLY },
+      { address: phoenix.phoenixUsdcTokenAccount, role: AccountRole.WRITABLE },
+      { address: phoenix.traderAccount, role: AccountRole.WRITABLE },
+    ]);
   });
 
   it("passes the klend program, read-only, for a farm the reserve lacks and an oracle it does not read", () => {

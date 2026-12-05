@@ -25,7 +25,7 @@ import { useWallet } from "./wallet.js";
 
 /** The product's name, which is not translated. */
 export const PRODUCT = "Crossfeed";
-const REPOSITORY = "https://github.com/nightloom-dev/Crossfeed";
+export const REPOSITORY = "https://github.com/nightloom-dev/Crossfeed";
 
 /** A link within the app: an address of its own, and no page load. */
 export function RouteLink({
@@ -99,6 +99,7 @@ export function sections(route: Route): readonly Section[] {
         to: { screen: "account", account: EXAMPLE },
         current: false,
       },
+      { label: "nav.help", icon: "info", to: { screen: "help" }, current: route.screen === "help" },
     ];
   }
   const { account, page } = route;
@@ -247,8 +248,11 @@ export function Shell({
 }) {
   const i18n = useI18n();
   const header = useRef<HTMLElement>(null);
+  const top = useRef<HTMLDivElement>(null);
   const bottom = useRef<HTMLElement>(null);
   useBarHeight(header, "--header-height");
+  // With a wallet connected the top bar takes two lines on a phone: it scrolls away whole.
+  useBarHeight(top, "--topbar-height");
   useBarHeight(bottom, "--bottom-bar-height");
   const shown = sections(route);
   const label = i18n.t(route.screen === "account" ? "nav.main.label" : "nav.site.label");
@@ -260,7 +264,7 @@ export function Shell({
     <>
       <SkipLink />
       <header className="site-header" ref={header}>
-        <div className="topbar">
+        <div className="topbar" ref={top}>
           <div className="topbar-inner">
             <RouteLink className="logo" to={{ screen: "home" }} go={go}>
               <Mark />
@@ -299,6 +303,9 @@ export function Shell({
             <span>{PRODUCT}</span>
           </p>
           <p>{i18n.t("footer.claim")}</p>
+          <RouteLink to={{ screen: "help" }} go={go}>
+            {i18n.t("nav.help")}
+          </RouteLink>
           <a href={REPOSITORY} rel="noreferrer">
             {i18n.t("footer.code")}
           </a>

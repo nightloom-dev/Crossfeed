@@ -32,6 +32,7 @@ const Deposit = lazy(async () => ({ default: (await import("./screens/Deposit.js
 const AccountHistory = lazy(async () => ({
   default: (await import("./screens/History.js")).AccountHistory,
 }));
+const Help = lazy(async () => ({ default: (await import("./screens/Help.js")).Help }));
 const Loan = lazy(async () => ({ default: (await import("./screens/Loan.js")).Loan }));
 const Withdraw = lazy(async () => ({ default: (await import("./screens/Withdraw.js")).Withdraw }));
 
@@ -75,7 +76,9 @@ export function App() {
               ? i18n.t("create.title")
               : route.screen === "crash-test"
                 ? i18n.t("crashTest.title")
-                : null;
+                : route.screen === "help"
+                  ? i18n.t("help.title")
+                  : null;
     document.title = title === null ? PRODUCT : `${title} — ${PRODUCT}`;
     const place = formatRoute(route);
     if (shown.current !== null && shown.current !== place) {
@@ -113,6 +116,8 @@ export function App() {
               <Create go={go} />
             ) : route.screen === "crash-test" ? (
               <CrashTestScreen />
+            ) : route.screen === "help" ? (
+              <Help />
             ) : (
               <Home go={go} />
             )}

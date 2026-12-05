@@ -28,6 +28,7 @@ export const PLACES = [
   ["closing the example", "/account/example/close"],
   ["the crash test", "/crash-test"],
   ["connecting a wallet", "/connect"],
+  ["the help", "/help"],
 ] as const;
 
 /** Loads the page afresh at `path` and waits until its screen has read what it shows. */
@@ -86,8 +87,11 @@ export async function expectAccessible(page: Page): Promise<void> {
 }
 
 export const test = base.extend<{
-  /** What `/rpc` answers: nothing is asked of it unless a test says the chain is `down`. */
-  chain: "unasked" | "down";
+  /**
+   * What `/rpc` answers: nothing is asked of it, unless a test says the chain is `down` or
+   * answers it itself (`served`, `owner.ts`).
+   */
+  chain: "unasked" | "down" | "served";
   /** Errors in the console that the test brings about itself. */
   expectedErrors: RegExp | null;
   noChain: undefined;
@@ -120,7 +124,7 @@ export const test = base.extend<{
       });
       await use(undefined);
       // A chain that is down is reported to the console, as it should be.
-      if (chain === "unasked") {
+      if (chain !== "down") {
         expect(errors, "errors in the page").toEqual([]);
       }
     },

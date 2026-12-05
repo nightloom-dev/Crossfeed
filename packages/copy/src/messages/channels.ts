@@ -202,6 +202,84 @@ export const channels = {
     en: "Program and verifiable build",
   },
 
+  "help.lead.body": {
+    ru: "Коротко о том, как устроен Crossfeed, чем вы рискуете и за что платите.",
+    en: "How Crossfeed works, what you risk and what you pay, in short.",
+  },
+  "help.contents.label": { ru: "Разделы справки", en: "Help sections" },
+  "help.howAutopilotWorks.watch.body": {
+    ru: "Автопилот следит за двумя числами: уровнем маржи на Phoenix и загрузкой займа на Kamino. Для каждого вы задаёте коридор.",
+    en: "The autopilot watches two numbers: your margin level on Phoenix and your debt load on Kamino. You set a band for each.",
+  },
+  "help.howAutopilotWorks.topUp.body": {
+    ru: "Когда уровень маржи падает ниже минимума, автопилот занимает под залог на Kamino и добавляет маржу на Phoenix до цели.",
+    en: "When the margin level falls below its minimum, the autopilot borrows against your Kamino collateral and adds margin on Phoenix, up to the target.",
+  },
+  "help.howAutopilotWorks.repay.body": {
+    ru: "Когда загрузка займа поднимается выше триггера, автопилот забирает свободную маржу с Phoenix и гасит часть долга на Kamino до цели.",
+    en: "When the debt load rises above its trigger, the autopilot takes spare margin from Phoenix and repays part of the Kamino debt, down to the target.",
+  },
+  "help.howAutopilotWorks.reduce.body": {
+    ru: "Если перевода не хватает, автопилот сокращает позиции: наименьшую часть, которая возвращает площадку к цели. Новых позиций он не открывает.",
+    en: "When moving money isn’t enough, the autopilot reduces positions: the smallest part that brings the venue back to its target. It never opens new ones.",
+  },
+  "help.howAutopilotWorks.program.body": {
+    ru: "Правило записано в программе Crossfeed. Запустить его может любой бот, но что делать и на какую сумму, решает программа. Вывести деньги со счёта автопилот не может.",
+    en: "The rule is written in the Crossfeed program. Any bot can trigger it, but the program decides what to do and how much. The autopilot can’t move money out of your account.",
+  },
+  "help.howAutopilotWorks.modes.body": {
+    ru: "В режиме «Только предупреждать» автопилот говорит, что сделал бы, а действуете вы. Изменение, которое ослабляет защиту, вступает в силу с задержкой, и до этого его можно отменить.",
+    en: "In “Warn only” the autopilot tells you what it would do, and you act yourself. A change that weakens protection takes effect after a delay, and you can cancel it until then.",
+  },
+  "help.fees.own.body": {
+    ru: "Программа Crossfeed не берёт своей комиссии.",
+    en: "The Crossfeed program charges no fee of its own.",
+  },
+  "help.fees.network.body": {
+    ru: "Каждая транзакция, которую вы подписываете, стоит комиссию сети Solana. Она показана до подписи.",
+    en: "Each transaction you sign costs a Solana network fee. You see it before you sign.",
+  },
+  "help.fees.autopilot.body": {
+    ru: "За транзакции автопилота комиссию сети платит бот, который его запустил. Со счёта ему ничего не уходит.",
+    en: "The bot that triggers the autopilot pays the network fee for its transactions. Nothing leaves your account to it.",
+  },
+  "help.fees.venues.body": {
+    ru: "Kamino берёт процент по займу и может взять комиссию при его выдаче. На Phoenix вы платите торговые комиссии, а фандинг по позициям бывает расходом или доходом. Вывод, который ждёт в очереди Phoenix, стоит комиссию.",
+    en: "Kamino charges interest on the loan and can charge a fee when you borrow. On Phoenix you pay trading fees, and funding on positions can be a cost or income. A withdrawal that waits in Phoenix’s queue costs a fee.",
+  },
+  "help.fees.rent.body": {
+    ru: "При создании счёта сеть удерживает немного SOL как ренту. Экран создания показывает сумму до подписи.",
+    en: "Creating the account locks some SOL as Solana rent. The creation screen shows the amount before you sign.",
+  },
+  "help.whatIsReal.program.body": {
+    ru: "Программа Crossfeed ещё не развёрнута в основной сети Solana, поэтому настоящих счетов пока нет.",
+    en: "The Crossfeed program isn’t on Solana’s mainnet yet, so there are no real accounts so far.",
+  },
+  "help.whatIsReal.check.body": {
+    ru: "Проверка кошелька читает из сети ваши настоящие позиции на Kamino и Phoenix. Подпись для неё не нужна.",
+    en: "The wallet check reads your real positions on Kamino and Phoenix from the chain. It needs no signature.",
+  },
+  "help.whatIsReal.model.body": {
+    ru: "Пример счёта и crash test считает модель. Это не настоящие деньги.",
+    en: "The example account and the crash test are a model’s calculation, not real money.",
+  },
+  "help.whatIsReal.audit.body": {
+    ru: "Внешнего аудита ещё не было. Код и его тесты открыты.",
+    en: "There has been no outside audit yet. The code and its tests are open.",
+  },
+  "help.closeWithoutUs.tool.body": {
+    ru: "В репозитории, в папке scripts/close-all, лежит программа для командной строки. Она закрывает всё с вашего компьютера: позиции, маржу, долг и залог, и возвращает деньги на ваш кошелёк.",
+    en: "The repository’s folder scripts/close-all holds a command-line tool. It closes everything from your computer: positions, margin, debt and collateral, and returns the money to your wallet.",
+  },
+  "help.closeWithoutUs.needs.body": {
+    ru: "Ей нужны RPC Solana и файл ключа вашего кошелька. Наши серверы не участвуют.",
+    en: "It needs a Solana RPC and your wallet’s key file. No server of ours is involved.",
+  },
+  "help.program.pending.body": {
+    ru: "Адрес программы и шаги, которыми сборку можно сверить с исходным кодом, появятся здесь, когда программа будет развёрнута. До этого ни один адрес не официальный.",
+    en: "The program’s address and the steps to check its build against the source will appear here when the program is deployed. Until then no address is the official one.",
+  },
+
   "disclosure.notGuaranteed": {
     ru: "Crossfeed снижает риск ликвидации, но не убирает его. Резкое движение цены или сбой площадки или сети могут опередить автопилот.",
     en: "Crossfeed lowers the risk of liquidation but doesn’t remove it. A sharp price move or a venue or network failure can outrun the autopilot.",
