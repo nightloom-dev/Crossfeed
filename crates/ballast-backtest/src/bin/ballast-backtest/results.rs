@@ -9,7 +9,9 @@ use ballast_backtest::engine::Metrics;
 use ballast_backtest::moves::{basket_extremes, extremes};
 use ballast_backtest::report::{date, day, dollars, per, percent, table};
 use ballast_backtest::study::{Config, Summary, per_window, windows};
-use ballast_backtest::{Asset, Bar, Error, History, Jlp, Marks, PerAsset, PhoenixParams, Venues};
+use ballast_backtest::{
+    Asset, Bar, Basket, Error, History, Marks, PerAsset, PhoenixParams, Venues,
+};
 use ballast_math::Bps;
 
 use crate::cases::{
@@ -168,10 +170,10 @@ fn asset_moves(bars: &[Bar]) -> Result<String, Error> {
 
 /// The largest moves of the hedge, and the Phoenix margin ratio that survives each rise.
 fn hedge_moves(bars: &[Bar]) -> Result<String, Error> {
-    let maintenance = blended_maintenance(&PhoenixParams::MAINNET, &Jlp::WEIGHTS);
+    let maintenance = blended_maintenance(&PhoenixParams::MAINNET, &Basket::JLP_WEIGHTS);
     let mut rows = Vec::new();
     for horizon in HORIZONS {
-        let e = basket_extremes(bars, &Jlp::WEIGHTS, horizon)?;
+        let e = basket_extremes(bars, &Basket::JLP_WEIGHTS, horizon)?;
         rows.push(vec![
             within(horizon),
             format!("+{}", percent(e.rise.bps)),
@@ -234,7 +236,7 @@ fn survivable_ratio(rise: i64, maintenance: i128) -> Option<i64> {
 
 /// An asset's share of the hedge, e.g. `73.2%`.
 fn share(asset: Asset) -> String {
-    let weight = |a: Asset| i64::from(Jlp::WEIGHTS.get(a).get());
+    let weight = |a: Asset| i64::from(Basket::JLP_WEIGHTS.get(a).get());
     let total = Asset::ALL
         .iter()
         .fold(0_i64, |sum, &a| sum.saturating_add(weight(a)));
@@ -300,7 +302,7 @@ fn strategy_section(strategy: &Strategy, cases: &[Case], outcomes: &Outcomes) ->
              The venues see every wick. A window ends not neutral if the hedge shorts less than 90% \
              or more than 110% of JLP's crypto: a liquidation or a reduction left the account exposed.\n\n",
             dollars(i128::from(CAPITAL.micros())),
-            times(strategy.jlp_leverage),
+            times(strategy.leverage),
             whole_percent(LENDING_TARGET.get()),
             whole_percent(LENDING_TRIGGER.get()),
             whole_percent(strategy.borrow_cap),
@@ -424,7 +426,7 @@ mod tests {
     #[test]
     fn the_hedge_needs_about_two_percent_and_more_margin_for_larger_moves() {
         // SOL and ETH 2%, BTC 1.25%, weighted by JLP's crypto: 1.8897%.
-        let maintenance = blended_maintenance(&PhoenixParams::MAINNET, &Jlp::WEIGHTS);
+        let maintenance = blended_maintenance(&PhoenixParams::MAINNET, &Basket::JLP_WEIGHTS);
         assert_eq!(maintenance, 18_897);
         assert_eq!(percent_fine(maintenance), "1.89%");
         // A 5% rise: 1 + 0.05 × 1.018897 / 0.018897 = 3.696, so 369.6%.

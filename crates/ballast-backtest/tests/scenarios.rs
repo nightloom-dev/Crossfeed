@@ -11,8 +11,8 @@
     missing_docs
 )]
 
-use ballast_backtest::engine::{Event, Policy, Run, run};
-use ballast_backtest::{Account, Bar, Jlp, Marks, Opening, PerAsset, Prices, Venues};
+use ballast_backtest::engine::{Event, Policy, Record, Run, run};
+use ballast_backtest::{Account, Bar, Basket, Book, Marks, Opening, PerAsset, Prices, Venues};
 use ballast_math::{Action, Bps, DeleverageOrder, LendingBand, Mode, Settings, TradingBand, Usd};
 
 /// Every asset at `level` basis points of its starting price.
@@ -113,21 +113,21 @@ impl Hold {
             ..Venues::mainnet(Bps::new(50))
         };
         let first = path[0].close;
-        let jlp = Jlp::from_weights(Jlp::PRICE, &Jlp::WEIGHTS, &first).unwrap();
+        let basket = Basket::jlp(&first).unwrap();
         let opening = Opening {
             capital: Usd::from_micros(10_000_000_000),
-            jlp_leverage: Bps::new(self.leverage * 10_000),
-            hedge: Bps::ONE,
+            leverage: Bps::new(self.leverage * 10_000),
+            book: Book::Hedge(Bps::ONE),
             margin_ratio: Bps::new(self.band.1 * 100),
         };
-        let account = Account::open(&opening, &venues, &jlp, &first).unwrap();
+        let account = Account::open(&opening, &venues, &basket, &first).unwrap();
         let policy = self
             .every
             .map_or(Policy::Plain, |interval| Policy::Autopilot {
                 settings: settings(self.band, self.leverage),
                 interval,
             });
-        run(account, path, &venues, &jlp, &policy, true).unwrap()
+        run(account, path, &venues, &basket, &policy, Record::EVENTS).unwrap()
     }
 }
 

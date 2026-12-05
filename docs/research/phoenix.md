@@ -488,6 +488,7 @@ Live ETH-PERP parameters (`API:/v1/view/exchange`). **V**
   - 12305 `OracleQuorumUnavailable`.
   - Source: `N:src/generated/programMetadata.ts`.
 - `ViewBbo` returns `mark_price_last_updated_slot` and `index_price_last_updated_slot` (`C:ix:src/hawkeye.rs:114-124`), so Ballast can check freshness on-chain.
+  - Ballast does not call it. On the fork it cost 297,000 to 311,000 compute units a market, and a reduction of three markets ran out of a transaction's 1.4 million. The program reads the oracles' last prices from the perp asset map and forms the index as the view does: the median of the prices written, from oracles not scored divergent, within the stale threshold, the mean of the middle two rounded down. Where fewer than the quorum are fresh, the view falls back to every price written; the program refuses (ADR 0009, amendment of 2026-12-05; `fork/tests/program_index.rs`). **F**
 - Mainnet updates a market's price state about every slot, as its slot stamps in a snapshot show. The oracles' threshold is 50 slots, and `ViewMargin` applies it (4.2). **F**
 
 **Unknown:** which external sources feed the oracles, and how often they update. **U**
@@ -524,7 +525,24 @@ Live ETH-PERP parameters (`API:/v1/view/exchange`). **V**
 | SOL | 50 lots (0.5 SOL) | 138–139k |
 | BTC | 10 lots (0.001 BTC) | about 164k |
 
-The mainnet sample's 376k probably crossed more of the book. A Ballast transaction must set its CU limit from the order it sends, not from these numbers. **I**
+**Market makers' quotes and a crossed book.**
+- Orders match against the book's resting orders and against the market makers' splines. Each market has a `SplineCollection` account at the PDA `["spline", orderbook]` of Eternal (`C:accounts:src/pda.rs:68-70`). It holds one ladder per market maker: a mid price, and on each side regions of size at tick offsets from it. A region quotes while its lifespan plus the slot of the ladder's last update is at least the current slot, and while it is not filled (`C:accounts:src/spline_collection.rs:169`). **V**
+- On the snapshot, the main SOL ladder's regions live 24 to 60 slots, so they lapse within half a minute unless the market maker updates the ladder. The fork keeps each ladder as old beside the mark price as it was when it restamps prices, and moves it with the price (`fork/src/phoenix/splines.rs`). **F**
+- A fast move leaves the book crossed: market makers move their ladders, and orders resting at the old prices stay. Phoenix uncrosses the book at the start of the next taker's order, all of it, whatever the order's `match_limit`, and the order pays for the work. On the snapshot after a 15% rise, 29 SOL asks and 14 BTC asks were crossed. **F**
+
+  | Market | Order on the crossed book | Same order after the uncross crank |
+  |---|---|---|
+  | SOL (29 crossed asks) | 490k CU | 138k CU |
+  | BTC (14 crossed asks) | 349k CU | 164k CU |
+  | ETH (no crossed ask) | 139k CU | 139k CU |
+
+  The same SOL buy with a `match_limit` of 1, 5 or 20 still used 490k CU and left nothing crossed. **F**
+- **`UncrossCrank`** is a maintenance instruction that any wallet may send (`C:ix:src/uncross_crank.rs:137`). **V**
+  - Accounts: Eternal, the log authority, GlobalConfig and PerpAssetMap (both writable), GTI, ATB, the orderbook and the spline collection.
+  - Data: `match_limit`, which defaults to 100 in the SDK (`C:ix:src/uncross_crank.rs:10`).
+  - On the fork, one crank matched SOL's 29 crossed asks in 459k CU, about 12k a match, and left the book uncrossed. A second crank found nothing and used 109k (`fork/tests/phoenix_trading.rs` `a_taker_pays_to_uncross_a_crossed_book_unless_the_crank_did`). **F**
+  - Who sends it on mainnet, and how soon after a move: **U**.
+- What an order costs depends on the state of the book, not only on the order itself. The 376k mainnet sample probably uncrossed part of the book or crossed more of it. **I** A Ballast transaction must set its CU limit from the order it sends, not from these numbers. **I** What a crossed book does to `reduce_trading`, which sends three orders in one transaction: threat model T-87. **F**
 
 **Limits:**
 - A cross account holds up to 128 positions, with 64 bids and 64 asks per market (`D:phoenix/collateral-and-accounts/accounts:49-53`). **V**
@@ -651,7 +669,7 @@ The mainnet sample's 376k probably crossed more of the book. A Ballast transacti
 3. **Withdrawals (B3).** A withdrawal is same-transaction only when there is budget and the queue is empty. A queued request is paid by a permissionless crank into the PDA's Phoenix USDC token account and still needs an Ember unwrap. **V** A queued request succeeds without paying, a new one replaces it, and only the queued path was charged a fee (the 0.50 USDC enqueueing fee). **F**
 4. **No typed CPI (B7)** for `DelegateTrader`, Flight `ProxyInstruction`, `CloseTraderAccount`, `ConsumeWithdrawQueue` and permission accounts. Build them from the on-chain IDL; discriminators are in the SDK catalog. **V** The fork builds `ConsumeWithdrawQueue`, `LiquidateViaMarketOrder` and `LiquidationTransfer` this way, and its unit tests pin their discriminators to the IDL's (`fork/src/phoenix/instructions.rs`). **F**
 5. **Upgrade pace and Hawkeye coupling (B5).** Eternal changes about weekly. Hawkeye has a separate upgrade authority, and `ViewMarginReturn` is versioned. Tests must run daily against fresh mainnet binaries. **V**
-6. **Compute (B6).** One mainnet market order used about 376k CU (**V**). On the fork, orders took 135–165k, a deposit with the Ember wrap about 22k, and `ViewMargin` 8–25k for up to three positions (**F**). With Kamino's refresh and borrow (about 117k), a full Ballast instruction fits the 1.4M CU limit; account count and transaction size are the tighter limits. **I**
+6. **Compute (B6).** One mainnet market order used about 376k CU (**V**). On the fork, orders took 135–165k, a deposit with the Ember wrap about 22k, and `ViewMargin` 8–25k for up to three positions (**F**). With Kamino's refresh and borrow (about 117k), a full Ballast instruction fits the 1.4M CU limit; account count and transaction size are the tighter limits (**I**). The exception is a crossed book, where each order also pays to uncross it: a reduction of three markets used 1.29M after a 15% rally, and ran out of compute after a longer one, unless the uncross crank ran first (§5; threat model T-87). **F**
 7. **Account-list drift.** The GTI/ATB arena lists can grow, so Ballast's pinned account checks must accept the exchange's current arena set. **I**
 8. **Rent payer.** `RegisterTrader` needs a data-less signer as payer, not Ballast's data account. **I**
 9. **Liquidations (B4).** Resolved: any wallet can liquidate a trader below maintenance margin, and any trader with margin to spare can take over a position below backstop margin. The fork reproduces both without Phoenix's authorities. **F**
@@ -663,6 +681,7 @@ The mainnet sample's 376k probably crossed more of the book. A Ballast transacti
 - Whether a PDA-authority trader can actually deposit, trade and withdraw on mainnet. The docs say yes; we have not tested it.
 - Whether `ForceCancelRiskIncreasing` is open to third parties outside maintenance. Perp liquidations are (6).
 - Who liquidates on mainnet in practice, and how fast after a trader drops below maintenance margin.
+- Who sends `UncrossCrank` on mainnet, and how long a book stays crossed after a fast move (5).
 - Which instruction raises `WithdrawWouldQueue`; whether `WithdrawFundsWithFee` is what charges the immediate withdrawal fee; whether a replaced request keeps its place in the queue; and how long the queue takes to pay out under stress, including who runs the crank.
 - The upstream oracle sources and update cadence for `PerpAssetMap`. The per-market stale thresholds are on-chain but we did not decode them.
 - Which permission bits grant trading to secondary delegates.

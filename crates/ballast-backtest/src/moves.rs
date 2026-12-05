@@ -59,7 +59,7 @@ pub fn extremes(bars: &[Bar], asset: Asset, minutes: usize) -> Result<Extremes, 
 }
 
 /// The same for a basket holding `weights` of its value in SOL, ETH and BTC, such as
-/// the hedge, which shorts the crypto JLP holds ([`crate::Jlp::WEIGHTS`]). The weights
+/// the hedge, which shorts the crypto JLP holds ([`crate::Basket::JLP_WEIGHTS`]). The weights
 /// need not add up to 100%: they are shares of their sum.
 ///
 /// The basket is rebalanced to its weights every minute, so its move within a minute is

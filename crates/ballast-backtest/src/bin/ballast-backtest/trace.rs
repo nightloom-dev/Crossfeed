@@ -1,20 +1,25 @@
-//! `trace`: replays one configuration of the study over a stretch of history and lists
-//! what the autopilot and the venues did, with what the rule saw each time.
+//! `trace`: replays one configuration of the study, or one strategy of phase 9, over a
+//! stretch of history and lists what the autopilot and the venues did, with what the
+//! rule saw each time.
 
 use std::path::PathBuf;
 
-use ballast_backtest::engine::{self, Event};
+use ballast_backtest::engine::{self, Event, Policy};
 use ballast_backtest::report::{cents, date, percent};
-use ballast_backtest::{Account, Asset, Bar, Error, History, Jlp, Prices, Venues};
+use ballast_backtest::strategies::Collateral;
+use ballast_backtest::{Account, Asset, Bar, Error, History, Opening, Prices, Venues};
 use ballast_math::{Action, Portfolio, Usd};
-
-use crate::cases::{Case, SLIPPAGE};
 
 /// What to replay.
 pub(crate) struct Options {
     /// The fetched prices.
     pub(crate) data: PathBuf,
-    pub(crate) case: Case,
+    /// What is replayed, in words, for the first line.
+    pub(crate) title: String,
+    pub(crate) collateral: Collateral,
+    pub(crate) opening: Opening,
+    pub(crate) policy: Policy,
+    pub(crate) venues: Venues,
     /// Unix time of the first minute.
     pub(crate) from: i64,
     pub(crate) days: u32,
@@ -37,17 +42,21 @@ pub(crate) fn run(options: &Options) -> Result<String, Error> {
             date(options.from)
         )));
     };
-    let case = &options.case;
-    let venues = Venues::mainnet(SLIPPAGE);
-    let jlp = Jlp::from_weights(Jlp::PRICE, &Jlp::WEIGHTS, &first.close)?;
-    let account = Account::open(&case.config.opening, &venues, &jlp, &first.close)?;
-    let run = engine::run(account, window, &venues, &jlp, &case.config.policy, true)?;
+    let venues = options.venues;
+    let basket = options.collateral.basket(&first.close)?;
+    let account = Account::open(&options.opening, &venues, &basket, &first.close)?;
+    let run = engine::run(
+        account,
+        window,
+        &venues,
+        &basket,
+        &options.policy,
+        engine::Record::EVENTS,
+    )?;
     let mut out = vec![
         format!(
-            "{}, band {}, checks {}: {} to {} UTC.\n\n",
-            case.strategy.name,
-            case.band_name(),
-            case.checks(),
+            "{}: {} to {} UTC.\n\n",
+            options.title,
             date(first.time),
             date(last.time)
         ),
@@ -55,7 +64,7 @@ pub(crate) fn run(options: &Options) -> Result<String, Error> {
             "{}  opened at {}. {}.\n",
             date(first.time),
             prices(&first.close),
-            state(&account.portfolio(&venues, &jlp, &first.close)?)
+            state(&account.portfolio(&venues, &basket, &first.close)?)
         ),
     ];
     for event in &run.events {
@@ -68,9 +77,9 @@ pub(crate) fn run(options: &Options) -> Result<String, Error> {
          {} checks with an alert; {} Phoenix and {} Kamino liquidations.\n",
         date(last.time),
         prices(&last.close),
-        state(&run.account.portfolio(&venues, &jlp, &last.close)?),
-        cents(i128::from(account.net_value(&venues, &jlp, &first.close)?.micros())),
-        cents(i128::from(run.account.net_value(&venues, &jlp, &last.close)?.micros())),
+        state(&run.account.portfolio(&venues, &basket, &last.close)?),
+        cents(i128::from(account.net_value(&venues, &basket, &first.close)?.micros())),
+        cents(i128::from(run.account.net_value(&venues, &basket, &last.close)?.micros())),
         m.actions(),
         m.top_ups,
         m.withdrawals(),
@@ -103,15 +112,16 @@ fn line(event: &Event, bars: &[Bar]) -> String {
             maintenance,
             notional,
         } => format!(
-            "{}  Phoenix liquidation: closed {} of shorts with equity {} below maintenance {}; high {}.\n",
+            "{}  Phoenix liquidation: closed {} of positions with equity {} below maintenance {}; high {}, low {}.\n",
             date(time),
             money(notional),
             money(equity),
             money(maintenance),
-            bar(time).map_or_else(String::new, |bar| prices(&bar.high))
+            bar(time).map_or_else(String::new, |bar| prices(&bar.high)),
+            bar(time).map_or_else(String::new, |bar| prices(&bar.low))
         ),
         Event::KaminoLiquidation { time, liquidation } => format!(
-            "{}  Kamino liquidation: {} calls repaid {} for {} of JLP; low {}.\n",
+            "{}  Kamino liquidation: {} calls repaid {} for {} of collateral; low {}.\n",
             date(time),
             liquidation.calls,
             money(liquidation.repaid),
@@ -135,10 +145,13 @@ fn describe(action: Action) -> String {
             format!("return {} of excess margin to Kamino", money(amount))
         }
         Action::ReduceTrading { fraction } => {
-            format!("close {} of the hedge", percent(i64::from(fraction.get())))
+            format!(
+                "close {} of the positions",
+                percent(i64::from(fraction.get()))
+            )
         }
         Action::ReduceLending { collateral } => {
-            format!("sell {} of JLP to repay Kamino", money(collateral))
+            format!("sell {} of collateral to repay Kamino", money(collateral))
         }
     }
 }

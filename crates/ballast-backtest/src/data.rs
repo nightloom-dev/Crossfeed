@@ -255,14 +255,16 @@ fn parse_rows(text: &str, record: &FileRecord) -> Result<Vec<Row>, Error> {
     Ok(rows)
 }
 
-fn read(path: &Path) -> Result<Vec<u8>, Error> {
+/// The bytes of `path`.
+pub(crate) fn read(path: &Path) -> Result<Vec<u8>, Error> {
     std::fs::read(path).map_err(|source| Error::Io {
         path: path.display().to_string(),
         source,
     })
 }
 
-fn sha256_hex(raw: &[u8]) -> String {
+/// The SHA-256 of `raw` in lowercase hex, as the manifests write it.
+pub(crate) fn sha256_hex(raw: &[u8]) -> String {
     Sha256::digest(raw)
         .iter()
         .fold(String::with_capacity(64), |mut hex, byte| {

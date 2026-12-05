@@ -1,10 +1,15 @@
 //! Replaying minute prices on an account, with or without the autopilot.
 
-use ballast_math::{Action, Portfolio, Settings, Usd, decide};
+use ballast_math::{Action, Portfolio, Rounding, Settings, Usd, decide};
 
 use crate::kamino::Liquidation;
-use crate::num::{add, ratio_bps, usd, usd_add, wide};
-use crate::{Account, Bar, Error, Jlp, Marks, Venues};
+use crate::num::{Qty, add, ratio_bps, usd, usd_add, wide};
+use crate::{Account, Bar, Basket, Error, Marks, PerAsset, Prices, Venues};
+
+/// Seconds in an hour: the account is recorded at every hour's start when asked.
+const HOUR: i64 = 3_600;
+/// Seconds in a minute: a bar's prices close at its start plus a minute.
+const MINUTE: i64 = 60;
 
 /// At most this many actions follow one check. The rule asks for one or two in a row
 /// (no ping-pong), so reaching the limit is reported as a busy check.
@@ -71,9 +76,14 @@ pub struct Metrics {
     pub equity_minutes: i128,
     /// Kamino debt at each minute's close, summed over minutes.
     pub debt_minutes: i128,
-    /// Share of JLP's crypto the hedge shorted at the last minute, in basis points
-    /// ([`Account::hedge_ratio`]). `None` without JLP or without minutes.
+    /// Share of the collateral's crypto the positions shorted at the last minute, in
+    /// basis points ([`Account::hedge_ratio`]). `None` without crypto in the collateral
+    /// or without minutes.
     pub hedge_end: Option<i64>,
+    /// Share of the opening positions still open at the last minute, by notional at its
+    /// closes, in basis points: 10,000 if the autopilot and the venues closed nothing.
+    /// `None` if the account opened without positions or without minutes.
+    pub kept_end: Option<i64>,
 }
 
 impl Metrics {
@@ -143,6 +153,55 @@ pub enum Event {
     },
 }
 
+/// The account at one moment, for accounting what it earned between moments: interest
+/// on the debt, funding on the positions and the collateral's own yield, which the
+/// models leave out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Snapshot {
+    /// Unix time.
+    pub time: i64,
+    /// The prices the account is valued at: the closes of the minute that ends at
+    /// `time`, or of the first minute for the account as it opened.
+    pub prices: Prices,
+    /// Collateral on Kamino, in tokens.
+    pub collateral: Qty,
+    /// Debt on Kamino.
+    pub debt: Usd,
+    /// Each position's notional: negative for a short.
+    pub notional: PerAsset<Usd>,
+    /// What the account is worth ([`Account::net_value`]).
+    pub value: Usd,
+    /// Paid for reductions since the run began.
+    pub cost: Usd,
+}
+
+/// What a run keeps besides its metrics.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Record {
+    /// Every action and liquidation, in [`Run::events`].
+    pub events: bool,
+    /// The account at the start and at every hour's start, in [`Run::snapshots`].
+    pub snapshots: bool,
+}
+
+impl Record {
+    /// Only the metrics.
+    pub const NOTHING: Self = Self {
+        events: false,
+        snapshots: false,
+    };
+    /// The metrics and every event.
+    pub const EVENTS: Self = Self {
+        events: true,
+        snapshots: false,
+    };
+    /// The metrics and the hourly snapshots.
+    pub const SNAPSHOTS: Self = Self {
+        events: false,
+        snapshots: true,
+    };
+}
+
 /// The result of a run.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Run {
@@ -150,8 +209,12 @@ pub struct Run {
     pub account: Account,
     /// What happened.
     pub metrics: Metrics,
-    /// Every action and liquidation, if a trace was asked for.
+    /// Every action and liquidation, if asked for.
     pub events: Vec<Event>,
+    /// If asked for: the account as it opened, at the first minute's start, and then at
+    /// the close of every minute that ends an hour, at its closes. A window that ends on
+    /// an hour thus ends with a snapshot.
+    pub snapshots: Vec<Snapshot>,
 }
 
 /// Replays `bars` on `account`.
@@ -168,6 +231,8 @@ pub struct Run {
 /// decision rule and executes the action, up to a few times in a row, as a keeper
 /// would on seeing the new state in the next block.
 ///
+/// `record` says what to keep besides the metrics.
+///
 /// # Errors
 /// [`Error::Venue`] if an action is something a venue would refuse, which is a bug in
 /// the rule or the models; [`Error::Overflow`] on extreme values.
@@ -175,12 +240,25 @@ pub fn run(
     mut account: Account,
     bars: &[Bar],
     venues: &Venues,
-    jlp: &Jlp,
+    basket: &Basket,
     policy: &Policy,
-    trace: bool,
+    record: Record,
 ) -> Result<Run, Error> {
+    let trace = record.events;
     let mut metrics = Metrics::default();
     let mut events = Vec::new();
+    let mut snapshots = Vec::new();
+    let opened = account;
+    if let (true, Some(first)) = (record.snapshots, bars.first()) {
+        snapshots.push(snapshot(
+            &account,
+            first.time,
+            &first.close,
+            venues,
+            basket,
+            &metrics,
+        )?);
+    }
     let mut until_check = match policy {
         Policy::Plain => 0,
         Policy::Autopilot { interval, .. } => (*interval).max(1),
@@ -190,7 +268,7 @@ pub fn run(
             &mut account,
             bar,
             venues,
-            jlp,
+            basket,
             &mut metrics,
             trace.then_some(&mut events),
         )?;
@@ -202,25 +280,67 @@ pub fn run(
                     &mut account,
                     bar,
                     venues,
-                    jlp,
+                    basket,
                     settings,
                     &mut metrics,
                     trace.then_some(&mut events),
                 )?;
             }
         }
-        let health = account.portfolio(venues, jlp, &bar.close)?;
+        let health = account.portfolio(venues, basket, &bar.close)?;
         metrics.equity_minutes = add(metrics.equity_minutes, wide(health.trading.equity()))?;
         metrics.debt_minutes = add(metrics.debt_minutes, wide(account.kamino.debt))?;
         metrics.minutes = metrics.minutes.saturating_add(1);
+        let end = bar.time.checked_add(MINUTE).ok_or(Error::Overflow)?;
+        if record.snapshots && end.rem_euclid(HOUR) == 0 {
+            snapshots.push(snapshot(
+                &account, end, &bar.close, venues, basket, &metrics,
+            )?);
+        }
     }
     if let Some(last) = bars.last() {
-        metrics.hedge_end = account.hedge_ratio(jlp, &last.close)?;
+        metrics.hedge_end = account.hedge_ratio(basket, &last.close)?;
+        let before = opened.hedge_notional(&last.close)?;
+        if before.is_positive() {
+            let after = account.hedge_notional(&last.close)?;
+            metrics.kept_end = Some(
+                i64::try_from(ratio_bps(wide(after), wide(before))?)
+                    .map_err(|_| Error::Overflow)?,
+            );
+        }
     }
     Ok(Run {
         account,
         metrics,
         events,
+        snapshots,
+    })
+}
+
+/// The account at `time`, valued at `prices`.
+fn snapshot(
+    account: &Account,
+    time: i64,
+    prices: &Prices,
+    venues: &Venues,
+    basket: &Basket,
+    metrics: &Metrics,
+) -> Result<Snapshot, Error> {
+    Ok(Snapshot {
+        time,
+        prices: *prices,
+        collateral: account.kamino.collateral,
+        debt: account.kamino.debt,
+        notional: PerAsset::try_from_fn(|asset| {
+            account
+                .phoenix
+                .positions
+                .get(asset)
+                .size
+                .value(*prices.get(asset), Rounding::Down)
+        })?,
+        value: account.net_value(venues, basket, prices)?,
+        cost: metrics.trading_cost,
     })
 }
 
@@ -229,7 +349,7 @@ fn venue_risk(
     account: &mut Account,
     bar: &Bar,
     venues: &Venues,
-    jlp: &Jlp,
+    basket: &Basket,
     metrics: &mut Metrics,
     events: Option<&mut Vec<Event>>,
 ) -> Result<(), Error> {
@@ -267,7 +387,7 @@ fn venue_risk(
             }
         }
     }
-    let low = jlp.price(match venues.marks {
+    let low = basket.price(match venues.marks {
         Marks::Extremes => &bar.low,
         Marks::Closes => &bar.close,
     })?;
@@ -307,7 +427,7 @@ fn check(
     account: &mut Account,
     bar: &Bar,
     venues: &Venues,
-    jlp: &Jlp,
+    basket: &Basket,
     settings: &Settings,
     metrics: &mut Metrics,
     events: Option<&mut Vec<Event>>,
@@ -315,7 +435,7 @@ fn check(
     let mut events = events;
     let prices = &bar.close;
     for _ in 0..MAX_ACTIONS_PER_CHECK {
-        let seen = account.portfolio(venues, jlp, prices)?;
+        let seen = account.portfolio(venues, basket, prices)?;
         let action = decide(&seen, settings)?;
         match action {
             Action::None => return Ok(()),
@@ -348,7 +468,7 @@ fn check(
                 metrics.collateral_sales = metrics.collateral_sales.saturating_add(1);
             }
         }
-        let done = account.execute(action, venues, jlp, prices)?;
+        let done = account.execute(action, venues, basket, prices)?;
         metrics.trading_cost = usd_add(metrics.trading_cost, done.cost)?;
         if let Some(events) = events.as_deref_mut() {
             events.push(Event::Acted {

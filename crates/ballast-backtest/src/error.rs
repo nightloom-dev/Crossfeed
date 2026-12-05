@@ -20,10 +20,14 @@ pub enum Error {
     /// Price data is missing, malformed or does not match its manifest.
     #[error("price data: {0}")]
     Data(String),
+    /// Rate data (Kamino's interest and prices, Binance's funding) is missing, malformed
+    /// or does not match its manifest.
+    #[error("rate data: {0}")]
+    Rates(String),
     /// A worker thread of a study panicked.
     #[error("a study thread panicked")]
     Panic,
-    /// Reading price data failed.
+    /// Reading price or rate data failed.
     #[error("reading {path}: {source}")]
     Io {
         /// The file or directory.

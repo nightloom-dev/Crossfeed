@@ -2,9 +2,9 @@
 
 use std::{num::NonZero, ops::Range};
 
-use crate::engine::{Metrics, Policy, run};
+use crate::engine::{Metrics, Policy, Record, run};
 use crate::num::{add, wide};
-use crate::{Account, Bar, Error, Jlp, Opening, Venues};
+use crate::{Account, Bar, Basket, Error, Opening, Venues};
 
 /// Hedge ratios, in basis points of JLP's crypto, that still count as neutral.
 const NEUTRAL: std::ops::RangeInclusive<i64> = 9_000..=11_000;
@@ -137,7 +137,7 @@ impl Summary {
 
 /// Opens `config` at the first minute of `bars` and replays them.
 ///
-/// JLP's basket starts from its measured weights ([`Jlp::WEIGHTS`]) at the first
+/// JLP's basket starts from its measured weights ([`Basket::JLP_WEIGHTS`]) at the first
 /// minute's close, and the account opens at those prices.
 ///
 /// # Errors
@@ -146,9 +146,17 @@ pub fn run_window(bars: &[Bar], config: &Config, venues: &Venues) -> Result<Metr
     let first = bars
         .first()
         .ok_or_else(|| Error::Data("an empty window".to_owned()))?;
-    let jlp = Jlp::from_weights(Jlp::PRICE, &Jlp::WEIGHTS, &first.close)?;
-    let account = Account::open(&config.opening, venues, &jlp, &first.close)?;
-    Ok(run(account, bars, venues, &jlp, &config.policy, false)?.metrics)
+    let basket = Basket::jlp(&first.close)?;
+    let account = Account::open(&config.opening, venues, &basket, &first.close)?;
+    Ok(run(
+        account,
+        bars,
+        venues,
+        &basket,
+        &config.policy,
+        Record::NOTHING,
+    )?
+    .metrics)
 }
 
 /// Runs every configuration on every window, on all CPUs, and sums each

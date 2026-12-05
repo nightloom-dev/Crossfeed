@@ -1,12 +1,12 @@
 //! The strategy account: a Kamino obligation, a Phoenix trader account and idle USDC,
-//! opened as "JLP without SOL price" (`ballast.md`, section 3.4).
+//! opened as one of the strategies of `ballast.md`, section 3.4.
 
 use ballast_math::{Action, BPS_ONE, Bps, Portfolio, Rounding, Usd};
 
 use crate::kamino::{KaminoParams, Obligation};
-use crate::num::{Qty, add, bps_of, sub, usd, usd_add, wide};
+use crate::num::{Qty, add, bps_of, div, mul, sub, usd, usd_add, wide};
 use crate::phoenix::{PhoenixParams, Position, Trader};
-use crate::{Asset, Error, Jlp, PerAsset, Prices};
+use crate::{Asset, Basket, Error, PerAsset, Prices};
 
 /// Which prices within a minute the venues' liquidation checks see.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -22,7 +22,7 @@ pub enum Marks {
 /// The venues' parameters and the cost of trading on them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Venues {
-    /// Kamino's JLP market.
+    /// Kamino's market for the collateral.
     pub kamino: KaminoParams,
     /// Phoenix's perpetual markets.
     pub phoenix: PhoenixParams,
@@ -34,8 +34,8 @@ pub struct Venues {
 }
 
 impl Venues {
-    /// Mainnet parameters on 2026-12-03, with trades costing `trade_cost` and every
-    /// wick reaching the liquidation checks.
+    /// Mainnet parameters on 2026-12-03, with JLP in Kamino's JLP market, trades costing
+    /// `trade_cost` and every wick reaching the liquidation checks.
     #[must_use]
     pub const fn mainnet(trade_cost: Bps) -> Self {
         Self {
@@ -47,16 +47,27 @@ impl Venues {
     }
 }
 
-/// "JLP without SOL price" as the owner opens it.
+/// What Phoenix holds when the account opens.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Book {
+    /// Shorts of this share of the SOL, ETH and BTC the collateral holds: the hedge of
+    /// "JLP without SOL price" and "LST yield without SOL price".
+    Hedge(Bps),
+    /// Positions of these notionals at the opening prices, in basis points of the
+    /// capital: positive long, negative short. The positions of a trading account.
+    Exposure(PerAsset<i64>),
+}
+
+/// A strategy as the owner opens it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Opening {
-    /// The owner's own money, all of it in JLP.
+    /// The owner's own money, all of it in the collateral token.
     pub capital: Usd,
-    /// Value of JLP held per dollar of capital. 1× holds the capital; 2× borrows as much
-    /// again to buy more JLP, as Kamino Multiply does.
-    pub jlp_leverage: Bps,
-    /// Share of JLP's SOL, ETH and BTC shorted on Phoenix.
-    pub hedge: Bps,
+    /// Value of collateral held per dollar of capital. 1× holds the capital; 2× borrows
+    /// as much again to buy more, as Kamino Multiply does.
+    pub leverage: Bps,
+    /// What Phoenix holds.
+    pub book: Book,
     /// Phoenix margin at opening, as `equity / maintenance`. Phoenix needs at least its
     /// initial margin (200% of maintenance) to open, so no less is deposited.
     pub margin_ratio: Bps,
@@ -72,18 +83,19 @@ pub struct Executed {
 /// An account holding the strategy.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Account {
-    /// JLP collateral and USDC debt.
+    /// Collateral and USDC debt.
     pub kamino: Obligation,
-    /// Margin and the hedge.
+    /// Margin and positions.
     pub phoenix: Trader,
     /// USDC held outside both venues: proceeds of collateral sales beyond the debt.
     pub idle: Usd,
 }
 
 impl Account {
-    /// Opens the strategy at `prices`. JLP worth the capital times the JLP leverage goes
-    /// to Kamino as collateral. Kamino lends the difference and the Phoenix margin. The
-    /// margin goes to Phoenix, which shorts the hedged share of JLP's crypto.
+    /// Opens the strategy at `prices`. Collateral worth the capital times the leverage
+    /// goes to Kamino. Kamino lends the difference and the Phoenix margin. The margin goes
+    /// to Phoenix, which opens the book: the hedge of the collateral's crypto, or the
+    /// trading account's positions.
     ///
     /// # Errors
     /// [`Error::Opening`] if the strategy does not fit Kamino's maximum LTV or its
@@ -91,24 +103,39 @@ impl Account {
     pub fn open(
         opening: &Opening,
         venues: &Venues,
-        jlp: &Jlp,
+        basket: &Basket,
         prices: &Prices,
     ) -> Result<Self, Error> {
-        if opening.jlp_leverage.get() < BPS_ONE {
-            return Err(Error::Opening("JLP leverage below 1×"));
+        if opening.leverage.get() < BPS_ONE {
+            return Err(Error::Opening("leverage below 1×"));
         }
         if !opening.capital.is_positive() {
             return Err(Error::Opening("no capital"));
         }
-        let value = bps_of(wide(opening.capital), opening.jlp_leverage, Rounding::Down)?;
-        let collateral = Qty::worth(usd(value)?, jlp.price(prices)?, Rounding::Down)?;
-        let held = jlp.held(collateral)?;
+        let value = bps_of(wide(opening.capital), opening.leverage, Rounding::Down)?;
+        let collateral = Qty::worth(usd(value)?, basket.price(prices)?, Rounding::Down)?;
+        let held = basket.held(collateral)?;
         let positions = PerAsset::try_from_fn(|asset| {
-            // Short the hedged share of what the JLP holds, rounded toward zero.
-            let hedged = bps_of(held.get(asset).nanos(), opening.hedge, Rounding::Down)?;
+            let price = *prices.get(asset);
+            // Sizes round toward zero.
+            let size = match opening.book {
+                Book::Hedge(share) => {
+                    sub(0, bps_of(held.get(asset).nanos(), share, Rounding::Down)?)?
+                }
+                Book::Exposure(shares) => {
+                    let share = *shares.get(asset);
+                    let notional = div(
+                        mul(wide(opening.capital), i128::from(share.unsigned_abs()))?,
+                        i128::from(BPS_ONE),
+                        Rounding::Down,
+                    )?;
+                    let size = Qty::worth(usd(notional)?, price, Rounding::Down)?.nanos();
+                    if share < 0 { sub(0, size)? } else { size }
+                }
+            };
             Ok::<_, Error>(Position {
-                size: Qty::from_nanos(sub(0, hedged)?),
-                entry: *prices.get(asset),
+                size: Qty::from_nanos(size),
+                entry: price,
             })
         })?;
         let mut phoenix = Trader {
@@ -130,7 +157,7 @@ impl Account {
         };
         if kamino.debt
             > kamino
-                .health(&venues.kamino, jlp.price(prices)?)?
+                .health(&venues.kamino, basket.price(prices)?)?
                 .allowed_debt()
         {
             return Err(Error::Opening("the loan exceeds Kamino's maximum LTV"));
@@ -149,22 +176,27 @@ impl Account {
     pub fn portfolio(
         &self,
         venues: &Venues,
-        jlp: &Jlp,
+        basket: &Basket,
         prices: &Prices,
     ) -> Result<Portfolio, Error> {
         Ok(Portfolio {
-            lending: self.kamino.health(&venues.kamino, jlp.price(prices)?)?,
+            lending: self.kamino.health(&venues.kamino, basket.price(prices)?)?,
             trading: self.phoenix.health(&venues.phoenix, prices)?,
         })
     }
 
-    /// What the account is worth at `prices`: JLP less debt, plus Phoenix equity and
-    /// idle USDC.
+    /// What the account is worth at `prices`: collateral less debt, plus Phoenix equity
+    /// and idle USDC.
     ///
     /// # Errors
     /// [`Error::Overflow`] on extreme values.
-    pub fn net_value(&self, venues: &Venues, jlp: &Jlp, prices: &Prices) -> Result<Usd, Error> {
-        let portfolio = self.portfolio(venues, jlp, prices)?;
+    pub fn net_value(
+        &self,
+        venues: &Venues,
+        basket: &Basket,
+        prices: &Prices,
+    ) -> Result<Usd, Error> {
+        let portfolio = self.portfolio(venues, basket, prices)?;
         let total = add(
             sub(wide(portfolio.lending.collateral()), wide(self.kamino.debt))?,
             add(wide(portfolio.trading.equity()), wide(self.idle))?,
@@ -184,7 +216,7 @@ impl Account {
         &mut self,
         action: Action,
         venues: &Venues,
-        jlp: &Jlp,
+        basket: &Basket,
         prices: &Prices,
     ) -> Result<Executed, Error> {
         match action {
@@ -207,7 +239,7 @@ impl Account {
             Action::ReduceLending { collateral } => {
                 let sale = self.kamino.sell_and_repay(
                     collateral,
-                    jlp.price(prices)?,
+                    basket.price(prices)?,
                     venues.trade_cost,
                 )?;
                 self.idle = usd_add(self.idle, sale.leftover)?;
@@ -216,7 +248,7 @@ impl Account {
         }
     }
 
-    /// Notional of each short, at `prices`, for reports.
+    /// Notional of all positions, long and short, at `prices`, for reports.
     ///
     /// # Errors
     /// [`Error::Overflow`] on extreme values.
@@ -234,14 +266,14 @@ impl Account {
         usd(total)
     }
 
-    /// How much of JLP's crypto the hedge shorts, by value at `prices`, in basis points:
-    /// 10,000 is neutral, less leaves the account long, more leaves it short. `None`
-    /// without JLP crypto to hedge.
+    /// How much of the collateral's crypto the positions short, by value at `prices`, in
+    /// basis points: 10,000 is neutral, less leaves the account long, more leaves it
+    /// short. `None` without crypto in the collateral.
     ///
     /// # Errors
     /// [`Error::Overflow`] on extreme values.
-    pub fn hedge_ratio(&self, jlp: &Jlp, prices: &Prices) -> Result<Option<i64>, Error> {
-        let held = jlp.held(self.kamino.collateral)?;
+    pub fn hedge_ratio(&self, basket: &Basket, prices: &Prices) -> Result<Option<i64>, Error> {
+        let held = basket.held(self.kamino.collateral)?;
         let (mut crypto, mut shorts) = (0, 0);
         for asset in Asset::ALL {
             let price = *prices.get(asset);
@@ -275,11 +307,11 @@ mod tests {
         }
     }
 
-    fn opening(jlp_leverage: u32, margin_ratio: u32) -> Opening {
+    fn opening(leverage: u32, margin_ratio: u32) -> Opening {
         Opening {
             capital: usd(10_000),
-            jlp_leverage: Bps::new(jlp_leverage),
-            hedge: Bps::ONE,
+            leverage: Bps::new(leverage),
+            book: Book::Hedge(Bps::ONE),
             margin_ratio: Bps::new(margin_ratio),
         }
     }
@@ -288,14 +320,14 @@ mod tests {
         Venues::mainnet(Bps::new(50))
     }
 
-    fn jlp() -> Jlp {
-        Jlp::from_weights(Jlp::PRICE, &Jlp::WEIGHTS, &prices()).unwrap()
+    fn basket() -> Basket {
+        Basket::jlp(&prices()).unwrap()
     }
 
     #[test]
     fn opening_hedges_the_crypto_in_jlp() {
         let account =
-            Account::open(&opening(10_000, 60_000), &venues(), &jlp(), &prices()).unwrap();
+            Account::open(&opening(10_000, 60_000), &venues(), &basket(), &prices()).unwrap();
         // $10,000 of JLP holds $4,558 of SOL, $756 of ETH and $916 of BTC: the hedge
         // shorts the same, within rounding.
         let notional = account.hedge_notional(&prices()).unwrap();
@@ -312,29 +344,33 @@ mod tests {
         assert_eq!(account.kamino.debt, account.phoenix.collateral);
         // A perfect hedge: the account's value does not move with crypto prices. JLP's
         // price is quoted to a micro-dollar, so 2,880 JLP move in steps of $0.003.
-        let value = account.net_value(&venues(), &jlp(), &prices()).unwrap();
+        let value = account.net_value(&venues(), &basket(), &prices()).unwrap();
         let mut up = prices();
         up.sol = usd(150);
-        let moved = account.net_value(&venues(), &jlp(), &up).unwrap();
+        let moved = account.net_value(&venues(), &basket(), &up).unwrap();
         assert!(
             (value.micros() - moved.micros()).abs() < 3_000,
             "{value:?} {moved:?}"
         );
         // Neutral at any prices, within rounding; closing half the hedge halves it.
-        assert!((9_999..=10_000).contains(&account.hedge_ratio(&jlp(), &up).unwrap().unwrap()));
+        assert!((9_999..=10_000).contains(&account.hedge_ratio(&basket(), &up).unwrap().unwrap()));
         let mut half = account;
         half.execute(
             Action::ReduceTrading {
                 fraction: Bps::new(5_000),
             },
             &venues(),
-            &jlp(),
+            &basket(),
             &prices(),
         )
         .unwrap();
-        assert!((4_999..=5_000).contains(&half.hedge_ratio(&jlp(), &prices()).unwrap().unwrap()));
+        assert!(
+            (4_999..=5_000).contains(&half.hedge_ratio(&basket(), &prices()).unwrap().unwrap())
+        );
         assert_eq!(
-            Account::default().hedge_ratio(&jlp(), &prices()).unwrap(),
+            Account::default()
+                .hedge_ratio(&basket(), &prices())
+                .unwrap(),
             None
         );
     }
@@ -342,20 +378,20 @@ mod tests {
     #[test]
     fn opening_needs_at_least_initial_margin_and_room_on_kamino() {
         let account =
-            Account::open(&opening(10_000, 15_000), &venues(), &jlp(), &prices()).unwrap();
+            Account::open(&opening(10_000, 15_000), &venues(), &basket(), &prices()).unwrap();
         let health = account
             .phoenix
             .health(&venues().phoenix, &prices())
             .unwrap();
         assert_eq!(health.equity(), health.initial());
         // 6× JLP needs an LTV above 84%.
-        assert!(Account::open(&opening(60_000, 60_000), &venues(), &jlp(), &prices()).is_err());
-        assert!(Account::open(&opening(9_000, 60_000), &venues(), &jlp(), &prices()).is_err());
+        assert!(Account::open(&opening(60_000, 60_000), &venues(), &basket(), &prices()).is_err());
+        assert!(Account::open(&opening(9_000, 60_000), &venues(), &basket(), &prices()).is_err());
         let broke = Opening {
             capital: Usd::ZERO,
             ..opening(10_000, 60_000)
         };
-        assert!(Account::open(&broke, &venues(), &jlp(), &prices()).is_err());
+        assert!(Account::open(&broke, &venues(), &basket(), &prices()).is_err());
     }
 
     #[test]
@@ -376,30 +412,38 @@ mod tests {
             max_slippage: Bps::new(50),
             deleverage_order: DeleverageOrder::TradingFirst,
         };
-        let (venues, jlp) = (venues(), jlp());
+        let (venues, basket) = (venues(), basket());
         let mut account =
-            Account::open(&opening(10_000, 60_000), &venues, &jlp, &prices()).unwrap();
+            Account::open(&opening(10_000, 60_000), &venues, &basket, &prices()).unwrap();
         // SOL +6%: the margin falls below 400% of maintenance (at about +4.8%), and the
         // rule tops it up.
         let mut up = prices();
         up.sol = usd(106);
-        let action = decide(&account.portfolio(&venues, &jlp, &up).unwrap(), &settings).unwrap();
+        let action = decide(
+            &account.portfolio(&venues, &basket, &up).unwrap(),
+            &settings,
+        )
+        .unwrap();
         let Action::TopUpTrading { amount } = action else {
             panic!("{action:?}");
         };
         let debt = account.kamino.debt;
-        account.execute(action, &venues, &jlp, &up).unwrap();
+        account.execute(action, &venues, &basket, &up).unwrap();
         assert_eq!(account.kamino.debt, debt.checked_add(amount).unwrap());
-        let after = account.portfolio(&venues, &jlp, &up).unwrap();
+        let after = account.portfolio(&venues, &basket, &up).unwrap();
         assert_eq!(decide(&after, &settings).unwrap(), Action::None);
 
         // Then SOL −10%: the short's profit goes back to repay the loan.
         let mut down = prices();
         down.sol = usd(90);
-        let action = decide(&account.portfolio(&venues, &jlp, &down).unwrap(), &settings).unwrap();
+        let action = decide(
+            &account.portfolio(&venues, &basket, &down).unwrap(),
+            &settings,
+        )
+        .unwrap();
         assert!(matches!(action, Action::ReturnExcess { .. }), "{action:?}");
         let debt = account.kamino.debt;
-        account.execute(action, &venues, &jlp, &down).unwrap();
+        account.execute(action, &venues, &basket, &down).unwrap();
         assert!(account.kamino.debt < debt);
 
         // Reductions pay the trade cost.
@@ -409,7 +453,7 @@ mod tests {
                     fraction: Bps::new(5_000),
                 },
                 &venues,
-                &jlp,
+                &basket,
                 &down,
             )
             .unwrap();
@@ -420,14 +464,14 @@ mod tests {
                     collateral: usd(100),
                 },
                 &venues,
-                &jlp,
+                &basket,
                 &down,
             )
             .unwrap();
         assert_eq!(done.cost, Usd::from_micros(500_000));
         assert_eq!(
             account
-                .execute(Action::NoRemedy, &venues, &jlp, &down)
+                .execute(Action::NoRemedy, &venues, &basket, &down)
                 .unwrap(),
             Executed::default()
         );
