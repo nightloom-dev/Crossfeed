@@ -4,7 +4,7 @@
  */
 import { PHOENIX_USDC_MINT, SYSTEM_PROGRAM_ADDRESS } from "@ballast/sdk";
 import { describe, expect, it } from "vitest";
-import { KEY, TOKEN_ACCOUNT_RENT } from "./fake.js";
+import { type Exhaustion, KEY, MORE_ORDERBOOKS, ORDERBOOK, TOKEN_ACCOUNT_RENT } from "./fake.js";
 import { harness } from "./harness.js";
 
 const A = KEY(101);
@@ -296,6 +296,158 @@ describe("a remedy that fails in a venue", () => {
     await h.clock.advance(h.config.intervals.due);
     await h.tick();
     expect(h.chain.simulated.length).toBeGreaterThan(asked);
+  });
+});
+
+describe("a reduction on crossed books (T-87)", () => {
+  /** An account whose rule names a reduction, pinning three markets. */
+  const reducing = async (h: Awaited<ReturnType<typeof harness>>) => {
+    await h.chain.account(A, { markets: 3 }, { rule: "reduceTrading" });
+  };
+
+  it("runs out of compute; each pinned market's book is uncrossed in a transaction of its own, then it is sent", async () => {
+    const h = await harness();
+    await reducing(h);
+    h.chain.cross(ORDERBOOK, 20);
+    h.chain.cross(MORE_ORDERBOOKS[1], 5);
+    await h.tick();
+    expect(h.chain.simulated.map(program)).toEqual([
+      ["topUpTrading"],
+      ["reduceTrading"],
+      ["uncross"],
+      ["uncross"],
+      ["uncross"],
+    ]);
+    expect(h.chain.landed.map(program)).toEqual([["uncross"], ["uncross"], ["uncross"]]);
+    expect(h.chain.crossed(ORDERBOOK)).toBe(0);
+    expect(h.chain.crossed(MORE_ORDERBOOKS[1])).toBe(0);
+    expect(h.keeper.status(A)).toMatchObject({ outcome: "landed", detail: { what: "uncross" } });
+    expect(h.metrics.transactions.get({ what: "uncross", status: "confirmed" })).toBe(3);
+    expect(h.alerts()).toEqual([]);
+
+    // Asked again at once: the reduction now runs.
+    await h.tick();
+    expect(h.chain.landed.map(program).at(-1)).toEqual(["reduceTrading"]);
+    expect(h.keeper.status(A)).toMatchObject({
+      outcome: "landed",
+      detail: { what: "reduceTrading" },
+    });
+  });
+
+  it("uncrosses again while a crank leaves a book crossed", async () => {
+    const h = await harness();
+    await reducing(h);
+    // Deeper than one crank matches: 32 orders each.
+    h.chain.cross(ORDERBOOK, 40);
+    await h.tick();
+    expect(h.chain.crossed(ORDERBOOK)).toBe(8);
+    // A slot later: the same cranks again, under a new blockhash.
+    await h.clock.advance(400);
+    await h.tick();
+    expect(h.chain.crossed(ORDERBOOK)).toBe(0);
+    await h.tick();
+    expect(h.chain.landed.map(program)).toEqual([
+      ["uncross"],
+      ["uncross"],
+      ["uncross"],
+      ["uncross"],
+      ["uncross"],
+      ["uncross"],
+      ["reduceTrading"],
+    ]);
+  });
+
+  it("keeps the episode's start in the status across rounds, while `since` starts again (B13.4)", async () => {
+    const h = await harness();
+    await reducing(h);
+    h.chain.cross(ORDERBOOK, 40);
+    await h.tick();
+    const first = h.keeper.status(A);
+    expect(first).toMatchObject({ outcome: "landed", detail: { what: "uncross" } });
+    expect(first?.outOfBandSince).toEqual(expect.any(String));
+
+    await h.clock.advance(400);
+    await h.tick();
+    await h.tick();
+    const reduced = h.keeper.status(A);
+    expect(reduced).toMatchObject({
+      outcome: "landed",
+      detail: { what: "reduceTrading" },
+      outOfBandSince: first?.outOfBandSince,
+    });
+    expect(reduced?.since).not.toBe(first?.since);
+
+    // Back in band: the episode is over.
+    await h.clock.advance(30_000);
+    await h.tick();
+    expect(h.keeper.status(A)).toMatchObject({ outcome: "inBand", outOfBandSince: null });
+  });
+
+  it.each<[Exhaustion, boolean]>([
+    ["budget", true],
+    ["meter", true],
+    ["truncated", true],
+    ["panic", false],
+  ])(
+    "reads a failure as want of compute by the runtime's words: %s",
+    async (exhaustion, uncrosses) => {
+      const h = await harness();
+      h.chain.exhaustion = exhaustion;
+      await reducing(h);
+      h.chain.cross(ORDERBOOK, 20);
+      await h.tick();
+      expect(h.chain.landed.map(program)).toEqual(
+        uncrosses ? [["uncross"], ["uncross"], ["uncross"]] : [],
+      );
+      expect(h.keeper.status(A)?.outcome).toBe(uncrosses ? "landed" : "broken");
+    },
+  );
+
+  it("keeps uncrossing while the reduction stays short of compute, and alerts as out of band", async () => {
+    const h = await harness({ config: { alerts: { dueAfter: 60 } } });
+    await h.chain.account(A, { markets: 3 }, { rule: "reduceTrading", exhausts: "reduceTrading" });
+    await h.tick();
+    expect(h.chain.landed.map(program)).toEqual([["uncross"], ["uncross"], ["uncross"]]);
+    expect(h.alerts()).toEqual([]);
+    await h.clock.advance(60_000);
+    await h.tick();
+    expect(h.chain.landed).toHaveLength(6);
+    expect(h.alerts()).toEqual(["outOfBand"]);
+  });
+
+  it("is broken when no pinned market's crank runs", async () => {
+    const h = await harness();
+    await reducing(h);
+    h.chain.cross(ORDERBOOK, 20);
+    h.chain.answers.set("uncross", { Custom: 7 });
+    await h.tick();
+    expect(h.chain.landed).toEqual([]);
+    expect(h.keeper.status(A)).toMatchObject({
+      outcome: "broken",
+      detail: { what: "reduceTrading" },
+    });
+    expect(h.alerts()).toEqual(["broken"]);
+  });
+
+  it("waits while fewer transactions than its cranks may be in flight", async () => {
+    const h = await harness({ config: { limits: { maxInFlight: 2 } } });
+    await reducing(h);
+    h.chain.cross(ORDERBOOK, 20);
+    await h.tick();
+    expect(h.chain.landed).toEqual([]);
+    expect(h.keeper.status(A)).toMatchObject({ outcome: "unsent", detail: { what: "uncross" } });
+  });
+
+  it("is not how another remedy short of compute is answered: that one is broken", async () => {
+    const h = await harness();
+    await h.chain.account(A, { markets: 3 }, { rule: "topUpTrading", exhausts: "topUpTrading" });
+    await h.tick();
+    expect(h.chain.simulated.map(program)).toEqual([["topUpTrading"]]);
+    expect(h.chain.landed).toEqual([]);
+    expect(h.keeper.status(A)).toMatchObject({
+      outcome: "broken",
+      detail: { what: "topUpTrading" },
+    });
   });
 });
 

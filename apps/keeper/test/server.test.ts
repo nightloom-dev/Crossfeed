@@ -17,6 +17,7 @@ const status: AccountStatus = {
   outcome: "inBand",
   detail: {},
   since: "2027-01-15T08:00:00.000Z",
+  outOfBandSince: null,
   checkedAt: "2027-01-15T08:00:03.000Z",
 };
 

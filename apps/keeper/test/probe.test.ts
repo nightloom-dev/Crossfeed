@@ -1,4 +1,4 @@
-import { findProgramError, type Simulation } from "@ballast/sdk";
+import { findProgramError, MAX_COMPUTE_UNITS, type Simulation } from "@ballast/sdk";
 import { describe, expect, it } from "vitest";
 import { answerOf, describe as describeError, failedInstruction, probe } from "../src/probe.js";
 import type { RemedyName } from "../src/remedies.js";
@@ -94,5 +94,77 @@ describe("the probe", () => {
   it("tells a venue's failure as broken", async () => {
     const { verdict } = await probeWith({ topUpTrading: refused(6_001) });
     expect(verdict).toMatchObject({ kind: "broken", remedy: "topUpTrading" });
+  });
+});
+
+/**
+ * A simulation that failed at instruction 2 with the runtime's `reason`, logging `logs`, having
+ * used `units`.
+ */
+const failed = (
+  reason: unknown,
+  logs: readonly string[] = [],
+  units?: number,
+  at: number | bigint = 2,
+): Simulation => ({
+  ok: false,
+  error: { InstructionError: [at, reason] },
+  programError: undefined,
+  logs,
+  ...(units === undefined ? {} : { units }),
+});
+
+describe("a transaction short of compute (T-87)", () => {
+  /** Whether the keeper reads `simulation` as short of compute: the SDK's rule, as it uses it. */
+  const short = (simulation: Simulation) =>
+    (answerOf(simulation) as { readonly outOfCompute?: boolean }).outOfCompute;
+  const EXCEEDED = "exceeded CUs meter at BPF instruction";
+  const TRUNCATED = "Log truncated";
+
+  it("is read from the runtime's words as the fork shows them", () => {
+    const ballastFailed =
+      "Program Ba11ast1111111111111111111111111111111111111 failed: Program failed to complete";
+    // The meter ran dry at a call.
+    expect(short(failed("ComputationalBudgetExceeded"))).toBe(true);
+    // Inside Phoenix, with its line kept.
+    expect(
+      short(
+        failed("ProgramFailedToComplete", [
+          `Program EtrnLzgbS7nMMy5fbD42kXiUzGg8XQzJ972Xtk1cjWih failed: ${EXCEEDED}`,
+          ballastFailed,
+        ]),
+      ),
+    ).toBe(true);
+    // Inside a program, with the logs cut before its line.
+    expect(short(failed("ProgramFailedToComplete", [TRUNCATED], undefined, 2n))).toBe(true);
+    // Every unit of the limit the keeper simulates with, the SDK's, used.
+    expect(short(failed("ProgramFailedToComplete", [], MAX_COMPUTE_UNITS))).toBe(true);
+  });
+
+  it("is not a panic, a venue's error or a failure outside an instruction", () => {
+    const panic = [
+      "Program log: panicked at src/lib.rs:1:1",
+      "Program Ba11ast1111111111111111111111111111111111111 failed: Program failed to complete",
+    ];
+    expect(short(failed("ProgramFailedToComplete", panic))).toBe(false);
+    expect(short(failed("ProgramFailedToComplete", panic, MAX_COMPUTE_UNITS - 1))).toBe(false);
+    expect(short(failed({ Custom: 6_001 }, [TRUNCATED]))).toBe(false);
+    const outside = (error: unknown): Simulation => ({
+      ok: false,
+      error,
+      programError: undefined,
+      logs: [TRUNCATED],
+    });
+    expect(short(outside("AccountNotFound"))).toBe(false);
+    expect(short(outside(null))).toBe(false);
+  });
+
+  it("is a failure that says so, and a verdict of its own", async () => {
+    const exhausted = failed("ComputationalBudgetExceeded");
+    expect(answerOf(exhausted)).toMatchObject({ kind: "failed", outOfCompute: true });
+    expect(answerOf(refused(6_001))).toMatchObject({ kind: "failed", outOfCompute: false });
+    const { verdict, asked } = await probeWith({ reduceTrading: exhausted });
+    expect(asked).toEqual(["topUpTrading", "reduceTrading"]);
+    expect(verdict).toMatchObject({ kind: "outOfCompute", remedy: "reduceTrading" });
   });
 });

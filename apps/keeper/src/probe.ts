@@ -3,7 +3,7 @@
  * decides from its own reading of the venues: it simulates a remedy exactly as it would send
  * it, and reads the program's answer. A wrong guess costs a simulation.
  */
-import type { ProgramErrorName, Simulation } from "@ballast/sdk";
+import { type ProgramErrorName, ranOutOfCompute, type Simulation } from "@ballast/sdk";
 import type { Instruction } from "@solana/kit";
 import { PROBE_ORDER, type RemedyName } from "./remedies.js";
 
@@ -24,6 +24,11 @@ export type Answer =
       readonly at: number | undefined;
       readonly reason: string;
       readonly logs: readonly string[];
+      /**
+       * It ran out of compute units, as the SDK's `ranOutOfCompute` reads a simulation run with
+       * the SDK's limit (T-87): the keeper names none.
+       */
+      readonly outOfCompute: boolean;
     };
 
 /** The answer a simulation gives. */
@@ -35,7 +40,13 @@ export function answerOf(simulation: Simulation): Answer {
   if (simulation.programError !== undefined) {
     return { kind: "refused", error: simulation.programError.name, at };
   }
-  return { kind: "failed", at, reason: describe(simulation.error), logs: simulation.logs };
+  return {
+    kind: "failed",
+    at,
+    reason: describe(simulation.error),
+    logs: simulation.logs,
+    outOfCompute: ranOutOfCompute(simulation),
+  };
 }
 
 /** What the program says an account needs, after the keeper asked it. */
@@ -55,6 +66,11 @@ export type Verdict =
   | { readonly kind: "waiting"; readonly remedy: RemedyName }
   /** The mode in force is not `Protect`. */
   | { readonly kind: "off" }
+  /**
+   * `remedy` ran out of compute units: for `reduceTrading`, books a fast move left crossed
+   * (T-87), which Phoenix's uncross crank clears.
+   */
+  | { readonly kind: "outOfCompute"; readonly remedy: RemedyName; readonly reason: string }
   /** `remedy` failed otherwise: a venue does what the program does not expect. */
   | { readonly kind: "broken"; readonly remedy: RemedyName; readonly reason: string };
 
@@ -83,7 +99,11 @@ export async function probe(input: ProbeInput): Promise<Verdict> {
       return { kind: "send", remedy, instructions, units: answer.units };
     }
     if (answer.kind === "failed") {
-      return { kind: "broken", remedy, reason: answer.reason };
+      return {
+        kind: answer.outOfCompute ? "outOfCompute" : "broken",
+        remedy,
+        reason: answer.reason,
+      };
     }
     switch (answer.error) {
       case "OtherRemedy":

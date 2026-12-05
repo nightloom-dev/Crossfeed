@@ -7,6 +7,7 @@ import {
   ASSOCIATED_TOKEN_PROGRAM_ADDRESS,
   compile,
   MAX_COMPUTE_UNITS,
+  ranOutOfCompute,
   unitLimit,
 } from "@ballast/sdk";
 import {
@@ -74,19 +75,21 @@ export const RETRY_MS = 2_000;
 
 /** What a look at the steps found. */
 export type Choice =
-  /** The first step that goes: the units of it that fit in one transaction. */
-  | {
-      readonly kind: "go";
-      readonly step: Step;
-      readonly units: readonly Unit[];
-      readonly instructions: readonly Instruction[];
-      /** The compute units its simulation used. */
-      readonly computeUnits: number;
-    }
+  | Go
   /** No step goes, and one failed in simulation, otherwise than by waiting: the first that did. */
   | Failure
   /** No step can go now. */
   | { readonly kind: "none" };
+
+/** The first step that goes: the units of it that fit in one transaction. */
+export interface Go {
+  readonly kind: "go";
+  readonly step: Step;
+  readonly units: readonly Unit[];
+  readonly instructions: readonly Instruction[];
+  /** The compute units its simulation used. */
+  readonly computeUnits: number;
+}
 
 /** A step's try that failed in simulation, otherwise than by waiting. */
 export interface Failure {
@@ -104,7 +107,8 @@ export type Looked = Choice & { readonly skipped: readonly Failure[] };
  * does, the first failure of a step that is not optional, if any. A failure does not end the
  * look: a later try of the step is another way to take it, and the planner puts after a
  * step only steps that are safe to send whatever became of it (`Plan`). A failure of the
- * payer's ends it, since every transaction would fail alike. Throws only if the RPC does.
+ * payer's ends it, since every transaction would fail alike. A try that runs out of compute
+ * is tried lighter first (`lighter`). Throws only if the RPC does.
  */
 export async function choose(
   chain: Chain,
@@ -127,8 +131,24 @@ export async function choose(
         if (refusal !== undefined && attempt.notYet?.includes(refusal)) {
           continue;
         }
-        const failure: Failure = { kind: "failed", step, units, simulated };
-        if (walletShort(simulated, instructions) !== undefined) {
+        const code = refusal === undefined ? customCode(simulated.error) : undefined;
+        if (code !== undefined && attempt.venueNotYet?.includes(code)) {
+          continue;
+        }
+        let failure: Failure = { kind: "failed", step, units, simulated };
+        if (attempt.expect === undefined && ranOutOfCompute(simulated)) {
+          const instead = await lighter(chain, payer, failure);
+          if (instead.kind === "go") {
+            return { ...instead, skipped };
+          }
+          failure = instead;
+        }
+        if (
+          walletShort(
+            failure.simulated,
+            failure.units.flatMap((unit) => unit.instructions),
+          ) !== undefined
+        ) {
           return { ...failure, skipped };
         }
         if (step.optional === true) {
@@ -155,6 +175,52 @@ export async function choose(
 }
 
 /**
+ * For a try that ran out of compute, `failure` (T-87): its first unit alone, if others were
+ * packed with it, since units that each fit may not fit together; and, if that alone runs out
+ * too, the uncross crank the planner gave it, in its place. The first of them that goes; if
+ * none does, the failure of the last one simulated. A try that must leave an account holding
+ * something is not tried lighter: its expectation is of all its units.
+ */
+async function lighter(chain: Chain, payer: Address, failure: Failure): Promise<Go | Failure> {
+  const { step, units } = failure;
+  const [first] = units;
+  if (first === undefined) {
+    return failure;
+  }
+  let last = failure;
+  if (units.length > 1) {
+    const alone = await chain.simulate(payer, first.instructions);
+    if (alone.ok) {
+      return {
+        kind: "go",
+        step,
+        units: [first],
+        instructions: first.instructions,
+        computeUnits: alone.units,
+      };
+    }
+    last = { kind: "failed", step, units: [first], simulated: alone };
+    if (!ranOutOfCompute(alone)) {
+      return last;
+    }
+  }
+  const crank = first.uncross;
+  if (crank === undefined) {
+    return last;
+  }
+  const cranked = await chain.simulate(payer, crank.instructions);
+  return cranked.ok
+    ? {
+        kind: "go",
+        step,
+        units: [crank],
+        instructions: crank.instructions,
+        computeUnits: cranked.units,
+      }
+    : { kind: "failed", step, units: [crank], simulated: cranked };
+}
+
+/**
  * What a simulation of `instructions` failed for want of, of the payer's SOL: the fee
  * (`payerCannotPay`); or rent, the payer's own, which it must keep, or that of an account a
  * `CreateIdempotent` creates, which the System program refuses with its
@@ -174,18 +240,25 @@ export function walletShort(
   if ("InsufficientFundsForRent" in error) {
     return "rent";
   }
+  const instruction = failedAt === null ? undefined : instructions[failedAt];
+  return instruction?.programAddress === ASSOCIATED_TOKEN_PROGRAM_ADDRESS &&
+    customCode(error) === SYSTEM_NEGATIVE_LAMPORTS
+    ? "rent"
+    : undefined;
+}
+
+/** The custom error code an instruction failed with, as the RPC gives it; `undefined` for any other failure. */
+export function customCode(error: unknown): number | undefined {
+  if (typeof error !== "object" || error === null) {
+    return undefined;
+  }
   const failure = (error as { readonly InstructionError?: unknown }).InstructionError;
   const reason: unknown = Array.isArray(failure) ? failure[1] : undefined;
   const custom =
     typeof reason === "object" && reason !== null
       ? (reason as { readonly Custom?: unknown }).Custom
       : undefined;
-  const instruction = failedAt === null ? undefined : instructions[failedAt];
-  return instruction?.programAddress === ASSOCIATED_TOKEN_PROGRAM_ADDRESS &&
-    (typeof custom === "number" || typeof custom === "bigint") &&
-    Number(custom) === SYSTEM_NEGATIVE_LAMPORTS
-    ? "rent"
-    : undefined;
+  return typeof custom === "number" || typeof custom === "bigint" ? Number(custom) : undefined;
 }
 
 /** What the wallet's SOL falls short of, as the CLI says it after "too little SOL". */
@@ -312,6 +385,8 @@ export async function closeAll(
   const cancelled = new Set<number>();
   /** Positions before a reduction that landed, by asset: the next reading says if it filled. */
   let reduced = new Map<number, bigint>();
+  /** Uncross cranks that landed, by asset, since a reduction of its position last did. */
+  const uncrossed = new Map<number, number>();
   for (let round = 0; ; round += 1) {
     const reading = await read(chain, signer.address, address);
     for (const [asset, before] of reduced) {
@@ -330,6 +405,7 @@ export async function closeAll(
       ...(topUp === undefined ? {} : { topUp }),
       unfilled,
       cancelled,
+      uncrossed,
     };
     const planned: Plan = plan(reading, options_);
     const choice = await choose(chain, signer.address, planned.steps);
@@ -395,14 +471,25 @@ export async function closeAll(
         failures = 0;
         waited = 0;
         for (const unit of choice.units) {
-          if (unit.market?.action === "cancel") {
-            cancelled.add(unit.market.assetId);
-          } else if (unit.market?.action === "reduce") {
-            const position = reading.phoenix?.markets.find(
-              ({ market }) => market.assetId === unit.market?.assetId,
-            )?.position.baseLots;
-            if (position !== undefined) {
-              reduced.set(unit.market.assetId, position);
+          const asset = unit.market?.assetId;
+          if (asset === undefined) {
+            continue;
+          }
+          switch (unit.market?.action) {
+            case "cancel":
+              cancelled.add(asset);
+              break;
+            case "uncross":
+              uncrossed.set(asset, (uncrossed.get(asset) ?? 0) + 1);
+              break;
+            case "reduce": {
+              uncrossed.delete(asset);
+              const position = reading.phoenix?.markets.find(
+                ({ market }) => market.assetId === asset,
+              )?.position.baseLots;
+              if (position !== undefined) {
+                reduced.set(asset, position);
+              }
             }
           }
         }

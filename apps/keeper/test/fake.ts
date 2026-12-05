@@ -21,7 +21,12 @@ import {
   JLP_RESERVE_ADDRESS,
   KLEND_PROGRAM_ADDRESS,
   OBLIGATION_DISCRIMINATOR,
+  PHOENIX_ACTIVE_TRADER_BUFFER,
   PHOENIX_ETERNAL_ADDRESS,
+  PHOENIX_GLOBAL_CONFIG,
+  PHOENIX_GLOBAL_TRADER_INDEX,
+  PHOENIX_LOG_AUTHORITY,
+  PHOENIX_PERP_ASSET_MAP,
   PHOENIX_USDC_MINT,
   phoenixSplinesAddress,
   RESERVE_DISCRIMINATOR,
@@ -48,7 +53,7 @@ import {
   verifySignature,
 } from "@solana/kit";
 import { MAX_TRANSACTION_SIZE } from "../src/executor.js";
-import { CONSUME_WITHDRAW_QUEUE, type RemedyName } from "../src/remedies.js";
+import type { RemedyName } from "../src/remedies.js";
 import type { SolanaRpc } from "../src/rpc.js";
 import { ADDRESS_LOOKUP_TABLE_PROGRAM_ADDRESS } from "../src/table.js";
 import { PROGRAM_DATA_HEAD, UPGRADEABLE_LOADER_ADDRESS } from "../src/watch.js";
@@ -83,6 +88,13 @@ const PAYOUT_WINDOW_SLOTS = 150n;
 const FINALIZED_LAG = 32n;
 /** An address lookup table's metadata: its addresses follow. */
 const TABLE_META_SIZE = 56;
+/**
+ * Phoenix's `ConsumeWithdrawQueue`, by its discriminator in Eternal's IDL: the fake knows it
+ * on its own, so that a crank the SDK builds wrong is not taken for one.
+ */
+const CONSUME_WITHDRAW_QUEUE = Uint8Array.of(228, 40, 211, 139, 39, 212, 116, 113);
+/** Phoenix's `UncrossCrank`, by its discriminator, known to the fake on its own as well. */
+const UNCROSS_CRANK = Uint8Array.of(196, 121, 94, 253, 139, 42, 252, 147);
 
 /** What the rule names for an account, as the program would decide it. */
 export type Rule = "none" | RemedyName | "reduceLending" | "noRemedy";
@@ -102,6 +114,8 @@ export interface Model {
   broken: RemedyName | null;
   /** The trader is below its minimum: `reduce_trading` runs whatever is pending. */
   urgent: boolean;
+  /** A remedy that runs out of compute units whatever the books hold. */
+  exhausts: RemedyName | null;
 }
 
 export interface AccountSpec {
@@ -113,6 +127,11 @@ export interface AccountSpec {
   readonly venues?: boolean;
   /** The splines of the market the trading venue pins: its order book's, unless given. */
   readonly splines?: Address;
+  /**
+   * How many markets the trading venue pins, 1 to 3: {@link ORDERBOOK} first, then
+   * {@link MORE_ORDERBOOKS}, each with its splines.
+   */
+  readonly markets?: number;
   readonly withdrawal?: {
     readonly amount: bigint;
     readonly slot: bigint;
@@ -123,7 +142,20 @@ export interface AccountSpec {
 
 export const TRADER = KEY(201);
 export const ORDERBOOK = KEY(202);
+/** The order books of the markets a venue pins after {@link ORDERBOOK}. */
+export const MORE_ORDERBOOKS = [KEY(212), KEY(222)] as const;
 export const OBLIGATION = KEY(204);
+
+/** How a transaction runs out of compute units, as the runtime says it (T-87). */
+export type Exhaustion =
+  /** The meter runs dry at a call: `ComputationalBudgetExceeded`. */
+  | "budget"
+  /** It runs dry inside a program: `ProgramFailedToComplete`, and the runtime's line. */
+  | "meter"
+  /** It runs dry inside a program, and the logs were cut before the runtime's line. */
+  | "truncated"
+  /** Not compute: a program's panic, `ProgramFailedToComplete` with the panic's line. */
+  | "panic";
 
 interface Stored {
   owner: Address;
@@ -185,6 +217,7 @@ export class FakeChain {
   /**
    * What an owner's instruction answers, by its name, once its signer is the account's owner:
    * an instruction error, or nothing when it runs. The fake models nothing of what it moves.
+   * `"uncross"` refuses Phoenix's uncross crank with the error given.
    */
   readonly answers = new Map<string, unknown>();
   /** RPC calls by method. */
@@ -192,6 +225,8 @@ export class FakeChain {
   landing: Landing = "now";
   /** Methods that fail, with an error the RPC would throw. */
   readonly failing = new Set<string>();
+  /** How a transaction that runs out of compute units fails. */
+  exhaustion: Exhaustion = "budget";
   /** Fees the recent blocks paid, in micro-lamports per compute unit. */
   fees: number[] = [];
   /** The transactions that named each address, oldest first. */
@@ -335,10 +370,13 @@ export class FakeChain {
     }
     this.stored.set(at, {
       owner: BALLAST_PROGRAM_ADDRESS,
-      data: ballastAccountBytes({
-        ...spec,
-        splines: spec.splines ?? (await phoenixSplinesAddress(ORDERBOOK)),
-      }),
+      data: ballastAccountBytes(
+        {
+          ...spec,
+          splines: spec.splines ?? (await phoenixSplinesAddress(ORDERBOOK)),
+        },
+        await Promise.all(MORE_ORDERBOOKS.map((book) => phoenixSplinesAddress(book))),
+      ),
       lamports: 10_000_000n,
     });
     this.models.set(at, {
@@ -349,8 +387,25 @@ export class FakeChain {
       budget: true,
       broken: null,
       urgent: false,
+      exhausts: null,
       ...model,
     });
+  }
+
+  /**
+   * Leaves `orders` resting on `orderbook` across its market makers' quotes, as a fast move
+   * does (T-87). A reduction naming the book runs out of compute until uncross cranks have
+   * matched them all: the tests cross books deeper than a transaction pays to match.
+   */
+  cross(orderbook: Address, orders: number): void {
+    const data = new Uint8Array(4);
+    new DataView(data.buffer).setUint32(0, orders, true);
+    this.stored.set(orderbook, { owner: PHOENIX_ETERNAL_ADDRESS, data, lamports: 1_000_000n });
+  }
+
+  /** The orders resting across the quotes of `orderbook`. */
+  crossed(orderbook: Address): number {
+    return crossedOn(this.stored, orderbook);
   }
 
   /** The account's model, to change what the rule names. */
@@ -605,7 +660,7 @@ export class FakeChain {
       names.push(name);
       const failure = this.step(name, accounts, data, transaction.payer, draft, models);
       if (failure !== null) {
-        logs.push(`Program ${instruction.programAddress} failed: ${JSON.stringify(failure)}`);
+        logs.push(...failureLogs(instruction.programAddress, failure, this.exhaustion));
         return { names, result: { err: { InstructionError: [i, failure] }, logs } };
       }
     }
@@ -675,6 +730,38 @@ export class FakeChain {
           const record = readRecord(draft, wallet);
           writeTokenAmount(stored, token.amount + (record?.amount ?? 0n));
           model.queued = false;
+        }
+        return null;
+      }
+      case "uncross": {
+        const refused = this.answers.get("uncross");
+        if (refused !== undefined) {
+          return refused;
+        }
+        const expected = [
+          PHOENIX_ETERNAL_ADDRESS,
+          PHOENIX_LOG_AUTHORITY,
+          PHOENIX_GLOBAL_CONFIG,
+          PHOENIX_PERP_ASSET_MAP,
+          PHOENIX_GLOBAL_TRADER_INDEX,
+          PHOENIX_ACTIVE_TRADER_BUFFER,
+        ];
+        const orderbook = accounts[6];
+        if (
+          accounts.length !== 8 ||
+          data.length !== 16 ||
+          orderbook === undefined ||
+          expected.some((address, i) => accounts[i] !== address)
+        ) {
+          return custom(3_005);
+        }
+        // It matches at most its limit of the crossed orders, and nothing on a book not crossed.
+        const limit = Number(new DataView(data.buffer, data.byteOffset).getBigUint64(8, true));
+        const crossed = crossedOn(draft, orderbook);
+        const book = draft.get(orderbook);
+        if (book !== undefined && crossed > 0) {
+          const left = crossed - Math.min(limit, crossed);
+          new DataView(book.data.buffer, book.data.byteOffset).setUint32(0, left, true);
         }
         return null;
       }
@@ -769,6 +856,14 @@ export class FakeChain {
     }
     if (model.broken === name) {
       return custom(VENUE_ERROR);
+    }
+    if (
+      model.exhausts === name ||
+      (name === "reduceTrading" && accounts.some((account) => crossedOn(draft, account) > 0))
+    ) {
+      return this.exhaustion === "budget"
+        ? "ComputationalBudgetExceeded"
+        : "ProgramFailedToComplete";
     }
     model.rule = model.after;
     if ((name === "repayLending" || name === "returnExcess") && model.queues) {
@@ -904,6 +999,35 @@ interface Gpa {
   >;
 }
 
+/** The orders resting across the quotes of the book at `at`, in `stored`: none if it is not one. */
+function crossedOn(stored: ReadonlyMap<Address, Stored>, at: Address): number {
+  const book = stored.get(at);
+  return book?.owner === PHOENIX_ETERNAL_ADDRESS && book.data.length === 4
+    ? new DataView(book.data.buffer, book.data.byteOffset).getUint32(0, true)
+    : 0;
+}
+
+/** What the runtime logs where an instruction of `program` fails with `failure`. */
+function failureLogs(program: Address, failure: unknown, exhaustion: Exhaustion): string[] {
+  if (failure !== "ProgramFailedToComplete") {
+    return [`Program ${program} failed: ${JSON.stringify(failure)}`];
+  }
+  switch (exhaustion) {
+    case "truncated":
+      return ["Log truncated"];
+    case "panic":
+      return [
+        "Program log: panicked at src/lib.rs:1:1",
+        `Program ${program} failed: Program failed to complete`,
+      ];
+    default:
+      return [
+        `Program ${PHOENIX_ETERNAL_ADDRESS} failed: exceeded CUs meter at BPF instruction`,
+        `Program ${program} failed: Program failed to complete`,
+      ];
+  }
+}
+
 /** What an instruction is, by its program and its first bytes. */
 function nameOf(program: Address, data: ArrayLike<number>): string {
   if (program === COMPUTE_BUDGET_PROGRAM_ADDRESS) {
@@ -914,6 +1038,13 @@ function nameOf(program: Address, data: ArrayLike<number>): string {
   }
   if (program === PHOENIX_ETERNAL_ADDRESS && sameBytes(data, CONSUME_WITHDRAW_QUEUE)) {
     return "crank";
+  }
+  if (
+    program === PHOENIX_ETERNAL_ADDRESS &&
+    data.length >= UNCROSS_CRANK.length &&
+    sameBytes(Array.from(data).slice(0, UNCROSS_CRANK.length), UNCROSS_CRANK)
+  ) {
+    return "uncross";
   }
   if (program === ADDRESS_LOOKUP_TABLE_PROGRAM_ADDRESS) {
     const variant = new DataView(Uint8Array.from(data).buffer).getUint32(0, true);
@@ -1045,7 +1176,10 @@ function writeRecord(
 }
 
 /** A Ballast account's bytes, as `docs/reference/accounts.md` lays them out. */
-export function ballastAccountBytes(spec: AccountSpec): Uint8Array {
+export function ballastAccountBytes(
+  spec: AccountSpec,
+  moreSplines: readonly Address[] = [],
+): Uint8Array {
   const data = new Uint8Array(ACCOUNT_SIZE);
   const view = new DataView(data.buffer);
   data.set(ACCOUNT_DISCRIMINATOR, 0);
@@ -1082,6 +1216,13 @@ export function ballastAccountBytes(spec: AccountSpec): Uint8Array {
     data.set(encoder.encode(ORDERBOOK), 437);
     data.set(encoder.encode(spec.splines ?? KEY(203)), 469);
     view.setUint32(501, 0, true);
+    // The markets after it, 68 bytes each: the book, its splines, the asset.
+    for (let i = 1; i < (spec.markets ?? 1); i += 1) {
+      const at = 437 + i * 68;
+      data.set(encoder.encode(MORE_ORDERBOOKS[i - 1] ?? KEY(250)), at);
+      data.set(encoder.encode(moreSplines[i - 1] ?? KEY(251)), at + 32);
+      view.setUint32(at + 64, i, true);
+    }
   }
   if (spec.withdrawal !== undefined) {
     view.setBigUint64(669, spec.withdrawal.amount, true);

@@ -1,23 +1,27 @@
+/**
+ * Hawkeye's views as close-all reads them: the SDK's instructions and decoders
+ * (`@ballast/sdk`, `venues/hawkeye`), on return data laid out from the reference's offsets,
+ * not the SDK's, and recorded as a simulation records it; and the CLI's own rule on the index
+ * price. What the CLI relies on is pinned here, so a change in the SDK that breaks it fails here.
+ */
 import {
+  decodeAssetView,
+  decodeBboView,
+  decodeMarginView,
   PHOENIX_ACTIVE_TRADER_BUFFER,
   PHOENIX_ETERNAL_ADDRESS,
   PHOENIX_GLOBAL_CONFIG,
   PHOENIX_GLOBAL_TRADER_INDEX,
   PHOENIX_HAWKEYE_ADDRESS,
   PHOENIX_PERP_ASSET_MAP,
-} from "@ballast/sdk";
-import { AccountRole } from "@solana/kit";
-import { describe, expect, it } from "vitest";
-import {
-  decodeAssetView,
-  decodeBboView,
-  decodeMarginView,
-  freshIndexPrice,
   VenueDataError,
   viewAssetInstruction,
   viewBboInstruction,
   viewMarginInstruction,
-} from "../src/hawkeye.js";
+} from "@ballast/sdk";
+import { AccountRole } from "@solana/kit";
+import { describe, expect, it } from "vitest";
+import { freshIndexPrice } from "../src/hawkeye.js";
 import { KEY } from "./fake.js";
 
 /** Return data laid out as the reference gives it (`docs/reference/venues.md`, "Hawkeye's views"). */
@@ -79,8 +83,8 @@ function trimmed(data: Uint8Array): Uint8Array {
 }
 
 describe("ViewMargin's return data", () => {
-  it("is read at the reference's offsets", () => {
-    expect(decodeMarginView(margin())).toEqual({
+  it("is read at the reference's offsets, in the fields the CLI uses", () => {
+    expect(decodeMarginView(margin(), true)).toMatchObject({
       positionCount: 2,
       isLiquidatable: true,
       collateral: -5_000_000n,
@@ -96,7 +100,7 @@ describe("ViewMargin's return data", () => {
     });
     const cut = trimmed(data);
     expect(cut.length).toBe(17);
-    expect(decodeMarginView(cut)).toEqual({
+    expect(decodeMarginView(cut, true)).toMatchObject({
       positionCount: 0,
       isLiquidatable: false,
       collateral: 42n,
@@ -106,33 +110,33 @@ describe("ViewMargin's return data", () => {
   });
 
   it("is refused when it is another view's, or too short to say", () => {
-    expect(() => decodeMarginView(asset(0))).toThrow(VenueDataError);
-    expect(() => decodeMarginView(margin().slice(0, 7))).toThrow(/is not ViewMargin's/);
-    expect(() => decodeMarginView(new Uint8Array(0))).toThrow(/is not ViewMargin's/);
+    expect(() => decodeMarginView(asset(0), true)).toThrow(VenueDataError);
+    expect(() => decodeMarginView(margin().slice(0, 7), true)).toThrow(/is not ViewMargin's/);
+    expect(() => decodeMarginView(new Uint8Array(0), true)).toThrow(/is not ViewMargin's/);
   });
 
   it("is refused in a version the CLI does not read, longer or not", () => {
-    expect(() => decodeMarginView(margin(2))).toThrow(/version 2; this CLI reads 1/);
-    expect(() => decodeMarginView(margin(2, 120))).toThrow(/version 2; this CLI reads 1/);
-    expect(() => decodeMarginView(margin(0))).toThrow(/version 0/);
+    expect(() => decodeMarginView(margin(2), true)).toThrow(/in version 2; version 1 is read/);
+    expect(() => decodeMarginView(margin(2, 120), true)).toThrow(/in version 2; version 1 is read/);
+    expect(() => decodeMarginView(margin(0), true)).toThrow(/version 0/);
   });
 
   it("is refused when version 1 comes longer than its layout", () => {
     const long = margin(1, 113);
     long[112] = 1;
-    expect(() => decodeMarginView(long)).toThrow(/113 bytes; version 1 has 112/);
+    expect(() => decodeMarginView(long, true)).toThrow(/113 bytes; version 1 has 112/);
   });
 
   it("is refused when a flag is neither 0 nor 1", () => {
     const data = margin();
     data[14] = 2;
-    expect(() => decodeMarginView(data)).toThrow(/holds 2 where a flag is 0 or 1/);
+    expect(() => decodeMarginView(data, true)).toThrow(/holds 2 where a flag is 0 or 1/);
   });
 });
 
 describe("ViewMarginForAsset's return data", () => {
   it("is read at the reference's offsets, for the asset asked for", () => {
-    expect(decodeAssetView(asset(1), 1)).toEqual({
+    expect(decodeAssetView(asset(1), 1, true)).toEqual({
       assetId: 1,
       hasPositionOrOrders: true,
       baseLots: -2_000n,
@@ -142,18 +146,18 @@ describe("ViewMarginForAsset's return data", () => {
   });
 
   it("is refused for another asset than the one asked for", () => {
-    expect(() => decodeAssetView(asset(2), 1)).toThrow(/answered for asset 2, not 1/);
+    expect(() => decodeAssetView(asset(2), 1, true)).toThrow(/answered for asset 2, not 1/);
   });
 
   it("is refused when its flag is neither 0 nor 1, or its magic is another's", () => {
-    expect(() => decodeAssetView(asset(0, 3), 0)).toThrow(VenueDataError);
-    expect(() => decodeAssetView(margin(), 0)).toThrow(/not ViewMarginForAsset's/);
+    expect(() => decodeAssetView(asset(0, 3), 0, true)).toThrow(VenueDataError);
+    expect(() => decodeAssetView(margin(), 0, true)).toThrow(/not ViewMarginForAsset's/);
   });
 });
 
 describe("ViewBbo's return data", () => {
   it("reads the bid and the ask only where its flags say the book has them", () => {
-    expect(decodeBboView(bbo(3))).toEqual({
+    expect(decodeBboView(bbo(3), true)).toEqual({
       bestBid: 149_950n,
       bestAsk: 150_050n,
       markPrice: 150_010n,
@@ -161,14 +165,14 @@ describe("ViewBbo's return data", () => {
       markPriceSlot: 999n,
       indexPriceSlot: 990n,
     });
-    expect(decodeBboView(bbo(1))).toMatchObject({ bestBid: 149_950n, bestAsk: null });
-    expect(decodeBboView(bbo(2))).toMatchObject({ bestBid: null, bestAsk: 150_050n });
-    expect(decodeBboView(bbo(0))).toMatchObject({ bestBid: null, bestAsk: null });
+    expect(decodeBboView(bbo(1), true)).toMatchObject({ bestBid: 149_950n, bestAsk: null });
+    expect(decodeBboView(bbo(2), true)).toMatchObject({ bestBid: null, bestAsk: 150_050n });
+    expect(decodeBboView(bbo(0), true)).toMatchObject({ bestBid: null, bestAsk: null });
   });
 
   it("is refused when its flags hold bits the layout does not define", () => {
-    expect(() => decodeBboView(bbo(4))).toThrow(/bits it does not define: 4/);
-    expect(() => decodeBboView(bbo(0x83))).toThrow(VenueDataError);
+    expect(() => decodeBboView(bbo(4), true)).toThrow(/bits it does not define: 4/);
+    expect(() => decodeBboView(bbo(0x83), true)).toThrow(VenueDataError);
   });
 });
 

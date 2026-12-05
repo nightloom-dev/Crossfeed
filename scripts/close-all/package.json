@@ -4,6 +4,11 @@
   "private": true,
   "description": "Close all from the command line (ADR 0013): the owner's way out of Ballast, step by step, with no Ballast server.",
   "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts"
+    }
+  },
   "scripts": {
     "build": "vite build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
