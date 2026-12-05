@@ -1,0 +1,16 @@
+# Updates to the GitHub Actions the workflows pin by commit (threat model T-75). A pull request
+# moves each pin and its version comment together. The cooldown keeps a release out until it is
+# two weeks old, the repository's rule for every dependency.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    groups:
+      github-actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci

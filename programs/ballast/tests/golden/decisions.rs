@@ -20,6 +20,7 @@ use ballast_program::venues::kamino::{KaminoError, PriceChecks};
 use ballast_program::venues::phoenix::{PhoenixConfig, PhoenixError, PhoenixMarket};
 use ballast_program::venues::trading::{Positions, QueuedWithdrawals};
 use klend_interface::state::PodU128;
+use phoenix_rise_ix::hawkeye::ViewAssetReturn;
 use pinocchio::program_error::ProgramError;
 use serde_json::{Value, json};
 
@@ -218,6 +219,11 @@ fn cases() -> Vec<Case> {
         unread_lending_cases(),
         trading_cases(),
         action_cases(),
+        fee_cases(),
+        reserve_cases(),
+        obligation_cases(),
+        queue_cases(),
+        view_cases(),
     ]
     .into_iter()
     .flatten()
@@ -697,6 +703,448 @@ fn action_cases() -> Vec<Case> {
             }
             .views(),
             |read| assert_eq!(read.action, Action::NoRemedy),
+        ),
+    ]
+}
+
+/// A case the program refuses with `error`, for a trader [`in_band`] with `venues`.
+fn refused(name: &'static str, venues: Venues, error: impl Into<ProgramError>) -> Case {
+    Case {
+        name,
+        venues,
+        views: in_band(),
+        expect: Err(error.into()),
+    }
+}
+
+/// A case the program refuses with `error`, for Hawkeye's `views` [`at`] a healthy obligation.
+fn refused_views(name: &'static str, views: Vec<Vec<u8>>, error: impl Into<ProgramError>) -> Case {
+    Case {
+        name,
+        venues: at(HEALTHY),
+        views,
+        expect: Err(error.into()),
+    }
+}
+
+/// [`at`] a healthy obligation, Phoenix's withdraw queue holding `requests`.
+fn queued_venues(requests: &[Request]) -> Venues {
+    Venues {
+        queue: autopilot::withdraw_queue(requests),
+        ..at(HEALTHY)
+    }
+}
+
+/// Another trader's request of $1,000, waiting.
+const OTHERS: Request = Request {
+    trader: [0x77; 32],
+    amount: 1_000_000_000,
+    state: QUEUED,
+};
+
+/// [`at`] a healthy obligation, Phoenix's withdraw queue holding `nodes`, each at its index
+/// with the request it holds and the index of the next, the deque from `head` counting
+/// `size`: a queue whose links are not its array's order.
+fn linked_queue(nodes: &[(u32, Request, u32)], head: u32, size: u64) -> Venues {
+    let mut venues = queued_venues(&[]);
+    let data = &mut venues.queue.data;
+    for &(index, request, next) in nodes {
+        let node = 144 + 104 * usize::try_from(index - 1).unwrap();
+        data[node + 4..node + 8].copy_from_slice(&next.to_le_bytes());
+        data[node + 8..node + 40].copy_from_slice(&request.trader);
+        data[node + 72..node + 80].copy_from_slice(&request.amount.to_le_bytes());
+        data[node + 98] = request.state;
+    }
+    data[120..124].copy_from_slice(&head.to_le_bytes());
+    data[128..136].copy_from_slice(&size.to_le_bytes());
+    venues
+}
+
+/// What a trader [`in_band`] reads with the account's request of $300 counted as paid: its
+/// fee of $0.50 too, so $1,099.50 of equity and one request.
+fn paid_300(read: &Read) {
+    assert_eq!(read.queued.requests, 1);
+    assert_eq!(read.queued.amount, dollars(300).unsigned_abs());
+    assert_eq!(read.before.trading.equity().micros(), 1_099_500_000);
+}
+
+/// An amount of whole dollars of USDC in klend's `_sf` units: its token units times 2^60.
+fn sf(whole: u64) -> PodU128 {
+    PodU128::from_primitive(u128::from(whole) * u128::from(USDC.unsigned_abs()) * DOLLAR)
+}
+
+/// klend's origination fee of 0.5%, as a rate times 2^60.
+const HALF_PERCENT_SF: u64 = 5_764_607_523_034_234;
+
+/// Cases of klend's origination fee in the room to borrow: its rounding, its least amount,
+/// and the borrow it refuses (B12).
+fn fee_cases() -> Vec<Case> {
+    vec![
+        allowed(
+            "a fee of 0.5% and $300.000038 of room in the reserve: a borrow of $298.507501 \
+             owes $1.492537505 of fee, which rounds half up to $1.492538, and its debt of \
+             $300.000039 exceeds the room, so $298.5075 more",
+            with_reserve(|reserve| {
+                reserve.config.fees.origination_fee_sf = HALF_PERCENT_SF;
+                reserve.config.borrow_limit = 300_000_038;
+            }),
+            |read| assert_eq!(lending(read)[2], dollars(4_000) + 298_507_500),
+        ),
+        allowed(
+            "a fee of one part in 2^60, which no borrow's fee reaches a unit at: klend charges a \
+             unit at least, so of the band's $999.999999 of room a borrow receives $999.999998",
+            with_reserve(|reserve| reserve.config.fees.origination_fee_sf = 1),
+            |read| assert_eq!(lending(read)[2], dollars(5_000) - 2),
+        ),
+        allowed(
+            "a fee of 0.5% and two units of room in the reserve: a borrow of one unit owes a \
+             unit of fee, not less than itself, which klend refuses, and a borrow of two owes \
+             three in all: no room",
+            with_reserve(|reserve| {
+                reserve.config.fees.origination_fee_sf = HALF_PERCENT_SF;
+                reserve.config.borrow_limit = 2;
+            }),
+            |read| assert_eq!(lending(read)[2], dollars(4_000)),
+        ),
+    ]
+}
+
+/// Cases of the reserve's liquidity: the fees it keeps out, what its withdrawal queue claims,
+/// and the debt withdrawal cap where klend refuses every borrow (B12).
+fn reserve_cases() -> Vec<Case> {
+    vec![
+        allowed(
+            "a reserve that lends until 80% of its liquidity is lent: $1,500 in its vault and \
+             $2,000 lent, less the fees it keeps, $300 of the protocol's, $150 of referrers' \
+             and $50 of referrers' pending, is $3,000 of liquidity, so a unit less than $400 \
+             more",
+            with_reserve(|reserve| {
+                reserve.liquidity.total_available_amount = dollars(1_500).unsigned_abs();
+                reserve.liquidity.borrowed_amount_sf = sf(2_000);
+                reserve.liquidity.accumulated_protocol_fees_sf = sf(300);
+                reserve.liquidity.accumulated_referrer_fees_sf = sf(150);
+                reserve.liquidity.pending_referrer_fees_sf = sf(50);
+                reserve.config.utilization_limit_block_borrowing_above_pct = 80;
+            }),
+            |read| assert_eq!(lending(read)[2], dollars(4_400) - 1),
+        ),
+        allowed(
+            "half the reserve's collateral tokens queued for withdrawal, its liquidity \
+             $1,399.999998 and a fraction of a unit: the liquidity rounds up to a unit and its \
+             half up again, so the queue claims $700 of the $1,000 in the vault, and $300 more",
+            with_reserve(|reserve| {
+                reserve.liquidity.total_available_amount = dollars(1_000).unsigned_abs();
+                reserve.liquidity.borrowed_amount_sf =
+                    PodU128::from_primitive(399_999_998 * DOLLAR + 1);
+                reserve.collateral.mint_total_supply = 2_000_000_000;
+                reserve.withdraw_queue.queued_collateral_amount = 1_000_000_000;
+            }),
+            |read| assert_eq!(lending(read)[2], dollars(4_300)),
+        ),
+        allowed(
+            "$100 of collateral tokens queued while none circulate: klend's first exchange \
+             rate, one for one, so the queue claims $100 of the $500 in the vault, and $400 \
+             more",
+            with_reserve(|reserve| {
+                reserve.liquidity.total_available_amount = dollars(500).unsigned_abs();
+                reserve.withdraw_queue.queued_collateral_amount = dollars(100).unsigned_abs();
+            }),
+            |read| assert_eq!(lending(read)[2], dollars(4_400)),
+        ),
+        allowed(
+            "$1,000 in the reserve's vault, nothing lent, and $1,000 of fees it keeps: no \
+             liquidity, by which klend divides to check utilization even without a limit, so \
+             no room",
+            with_reserve(|reserve| {
+                reserve.liquidity.total_available_amount = dollars(1_000).unsigned_abs();
+                reserve.liquidity.accumulated_protocol_fees_sf = sf(1_000);
+            }),
+            |read| assert_eq!(lending(read)[2], dollars(4_000)),
+        ),
+        allowed(
+            "the same vault with $1,500 of fees it keeps, more than its liquidity, which klend \
+             fails to compute: no room",
+            with_reserve(|reserve| {
+                reserve.liquidity.total_available_amount = dollars(1_000).unsigned_abs();
+                reserve.liquidity.accumulated_protocol_fees_sf = sf(1_500);
+            }),
+            |read| assert_eq!(lending(read)[2], dollars(4_000)),
+        ),
+        allowed(
+            "a debt withdrawal cap of -$100 a day, with -$500 counted in its interval for \
+             repayments: klend lends nothing under a negative cap, so no room",
+            with_reserve(|reserve| {
+                let cap = &mut reserve.config.debt_withdrawal_cap;
+                cap.config_capacity = dollars(-100);
+                cap.current_total = dollars(-500);
+                cap.last_interval_start_timestamp = (NOW - 3_600).unsigned_abs();
+                cap.config_interval_length_seconds = 86_400;
+            }),
+            |read| assert_eq!(lending(read)[2], dollars(4_000)),
+        ),
+        allowed(
+            "the cap of $600 a day, $450 of it taken, its interval starting an hour after the \
+             moment: klend lends nothing before its interval starts, so no room",
+            with_reserve(|reserve| cap(reserve, NOW + 3_600)),
+            |read| assert_eq!(lending(read)[2], dollars(4_000)),
+        ),
+    ]
+}
+
+/// Cases of the obligation's read: both accounts' price checks, the debt token's decimals and
+/// borrow factor, which limit binds, and klend's discriminators (B12).
+fn obligation_cases() -> Vec<Case> {
+    let empty = Values {
+        collateral: 0,
+        debt: 0,
+        allowed: 0,
+        liquidation: 0,
+    };
+    vec![
+        allowed(
+            "the obligation's prices pass every check and the debt reserve's only those \
+             liquidation needs: klend lends only when both pass all, so the health counts but \
+             there is no room",
+            with_reserve(|reserve| {
+                reserve.last_update.price_status = PriceChecks::LIQUIDATION.bits();
+            }),
+            |read| assert_eq!(lending(read), [10_000, 4_000, 4_000, 8_000].map(dollars)),
+        ),
+        Case {
+            name: "a debt token of 39 decimals: ten to that power exceeds what the program \
+                   computes in, which it refuses even for an obligation that holds nothing",
+            venues: Venues {
+                obligation: kamino::obligation_at(empty, |_| {}),
+                debt_reserve: autopilot::debt_reserve_with(|reserve| {
+                    reserve.liquidity.mint_decimals = 39;
+                }),
+                ..at(HEALTHY)
+            },
+            views: in_band(),
+            expect: Err(BallastError::MathOverflow.into()),
+        },
+        allowed(
+            "a borrow factor of 50%: klend weighs debt at its price at least, as at 100%",
+            with_reserve(|reserve| reserve.config.borrow_factor_pct = 50),
+            |read| {
+                assert_eq!(
+                    lending(read),
+                    [
+                        dollars(10_000),
+                        dollars(4_000),
+                        dollars(5_000) - 1,
+                        dollars(8_000)
+                    ]
+                );
+            },
+        ),
+        allowed(
+            "klend allowing $4,500 and under half a unit of debt, below the band's cap of \
+             $5,000: the obligation's own limit, rounded down, binds, so a unit less than $500 \
+             more",
+            with_obligation(|obligation| {
+                obligation.allowed_borrow_value_sf =
+                    PodU128::from_primitive(4_500 * DOLLAR + DOLLAR / 2_000_000);
+            }),
+            |read| assert_eq!(lending(read)[2], dollars(4_500) - 1),
+        ),
+        allowed(
+            "an obligation liquidated at $6,000: the band's trigger of 75% of it, $4,500, binds \
+             below the cap of $5,000, so a unit less than $500 more",
+            at(Values {
+                liquidation: 6_000,
+                ..HEALTHY
+            }),
+            |read| assert_eq!(lending(read)[2], dollars(4_500) - 1),
+        ),
+        allowed(
+            "$4,000 of debt where klend allows $3,500: no room, and the allowed debt stays \
+             klend's own, below the debt",
+            at(Values {
+                allowed: 3_500,
+                ..HEALTHY
+            }),
+            |read| assert_eq!(lending(read), [10_000, 4_000, 3_500, 8_000].map(dollars)),
+        ),
+        refused(
+            "an obligation without klend's discriminator of obligations, which the program \
+             refuses",
+            {
+                let mut venues = at(HEALTHY);
+                venues.obligation.data[0] ^= 0xFF;
+                venues
+            },
+            KaminoError::WrongKlendAccountType,
+        ),
+        refused(
+            "a debt reserve without klend's discriminator of reserves, which the program \
+             refuses",
+            {
+                let mut venues = at(HEALTHY);
+                venues.debt_reserve.data[0] ^= 0xFF;
+                venues
+            },
+            KaminoError::WrongKlendAccountType,
+        ),
+    ]
+}
+
+/// Cases of Phoenix's withdraw queue: its size and discriminant, its links, and the states
+/// that count as waiting (B12).
+fn queue_cases() -> Vec<Case> {
+    let unreadable = || PhoenixError::UnreadableWithdrawQueue;
+    vec![
+        refused(
+            "Phoenix's withdraw queue eight bytes longer than its 2,048 nodes, which the \
+             program refuses",
+            {
+                let mut venues = queued_venues(&[]);
+                venues.queue.data.extend_from_slice(&[0; 8]);
+                venues
+            },
+            unreadable(),
+        ),
+        refused(
+            "a withdraw queue that does not start with Phoenix's discriminant, which the \
+             program refuses",
+            {
+                let mut venues = queued_venues(&[]);
+                venues.queue.data[0] ^= 0xFF;
+                venues
+            },
+            unreadable(),
+        ),
+        refused(
+            "a queue that counts 2,049 requests, more than its nodes, though its one node links \
+             to itself, which the program refuses",
+            linked_queue(&[(1, OTHERS, 1)], 1, 2_049),
+            unreadable(),
+        ),
+        refused(
+            "a queue of one request whose head is node 0, which names no node, which the \
+             program refuses",
+            linked_queue(&[], 0, 1),
+            unreadable(),
+        ),
+        refused(
+            "a queue of one request whose head is node 2,049, beyond its nodes, which the \
+             program refuses",
+            linked_queue(&[], 2_049, 1),
+            unreadable(),
+        ),
+        allowed(
+            "the trader's request of $300 in state 9, which Phoenix does not name: only paid, \
+             rejected, dropped and canceled are finished, so it counts as waiting",
+            queued_venues(&[Request {
+                state: 9,
+                ..our_request(dollars(300).unsigned_abs())
+            }]),
+            paid_300,
+        ),
+        allowed(
+            "a queue of two whose head is node 2, another trader's, linking to node 5, the \
+             trader's request of $300: the walk follows the links from the head",
+            linked_queue(
+                &[
+                    (2, OTHERS, 5),
+                    (5, our_request(dollars(300).unsigned_abs()), 0),
+                ],
+                2,
+                2,
+            ),
+            paid_300,
+        ),
+    ]
+}
+
+/// Cases of Hawkeye's views: their magic, length and flags, the market each is of, what
+/// counts a market as held, and the margin's fields the health takes (B12).
+fn view_cases() -> Vec<Case> {
+    let unexpected = || PhoenixError::UnexpectedReturnData;
+    let edited = |edit: fn(&mut Vec<Vec<u8>>)| {
+        let mut views = in_band();
+        edit(&mut views);
+        views
+    };
+    let mut margin = phoenix::margin(1_400, 200, 1);
+    margin.collateral_quote_lots = dollars(1_500);
+    vec![
+        refused_views(
+            "Hawkeye's margin with a magic not the margin's, which the program refuses",
+            edited(|views| views[0][0] ^= 0xFF),
+            unexpected(),
+        ),
+        refused_views(
+            "the first market's view with a magic not an asset view's, which the program \
+             refuses",
+            edited(|views| views[1][0] ^= 0xFF),
+            unexpected(),
+        ),
+        refused_views(
+            "Hawkeye's margin, version 1, eight bytes longer than its 112, which the program \
+             refuses",
+            edited(|views| views[0].extend_from_slice(&[0; 8])),
+            unexpected(),
+        ),
+        refused_views(
+            "the first market's view, version 1, eight bytes longer than its 128, which the \
+             program refuses",
+            edited(|views| views[1].extend_from_slice(&[0; 8])),
+            unexpected(),
+        ),
+        refused_views(
+            "Hawkeye's margin whose flag of liquidation is 2, neither 0 nor 1, which the \
+             program refuses",
+            edited(|views| views[0][14] = 2),
+            unexpected(),
+        ),
+        refused_views(
+            "the first market's view whose flag of a position or orders is 2, neither 0 nor 1, \
+             which the program refuses",
+            edited(|views| views[1][14] = 2),
+            unexpected(),
+        ),
+        refused_views(
+            "the first market's place answered by a view of the second market's asset, which \
+             the program refuses",
+            edited(|views| views[1][8..12].copy_from_slice(&1_u32.to_le_bytes())),
+            PhoenixError::WrongAsset,
+        ),
+        Case {
+            name: "orders resting on the first market and no position: Hawkeye's margin counts \
+                   the market, its view says so by its flag with no lots, so nothing is left \
+                   out and nothing is held",
+            venues: at(HEALTHY),
+            views: phoenix::views(
+                &phoenix::margin(1_400, 200, 1),
+                &[ViewAssetReturn {
+                    has_position_or_orders: 1,
+                    ..phoenix::position(&phoenix::MARKETS[0], 0)
+                }],
+            ),
+            expect: Ok(|read| {
+                assert_eq!(read.positions.0, [0; 3]);
+                assert_eq!(read.before.trading.notional().micros(), 0);
+            }),
+        },
+        Case {
+            name: "$1,500 of collateral that Phoenix counts as $1,400: equity is the effective \
+                   collateral, $1,400",
+            venues: at(HEALTHY),
+            views: phoenix::views(&margin, &[phoenix::position(&phoenix::MARKETS[0], 5_000)]),
+            expect: Ok(|read| {
+                assert_eq!(read.before.trading.equity().micros(), dollars(1_400));
+            }),
+        },
+        allowed(
+            "the trader's request of $1,200 in the queue, beyond the $1,000 it may withdraw: \
+             with its fee of $0.50 counted as paid, $199.50 of equity and nothing more to \
+             withdraw, not less than nothing",
+            queued_venues(&[our_request(dollars(1_200).unsigned_abs())]),
+            |read| {
+                assert_eq!(read.before.trading.equity().micros(), 199_500_000);
+                assert_eq!(read.before.trading.withdrawable().micros(), 0);
+            },
         ),
     ]
 }

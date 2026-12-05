@@ -16,13 +16,15 @@
 //! payout the crank sent, wherever among the account's token accounts it sent it ([`Payout`]).
 //!
 //! A reduction sends one reduce-only order on each pinned market with a position
-//! ([`Trading::reduce`]), limited by the index price ([`super::reduce`]).
+//! ([`Trading::reduce`]), limited by the index price ([`super::reduce`]), which it forms from
+//! the oracles' prices in Phoenix's perp asset map ([`super::asset_map`]).
 
 use ballast_math::{Rounding, TradingHealth};
 use pinocchio::account_info::AccountInfo;
 use pinocchio::program_error::ProgramError;
 
 use super::accounts::{self, Ember, Markets, Views, WITHDRAW_QUEUE_ACCOUNT, Withdraw};
+use super::asset_map::AssetMap;
 use super::config::MAX_MARKETS;
 use super::cpi::{self, Scratch, Withdrawal};
 use super::queue::{Queue, Queued};
@@ -133,44 +135,24 @@ impl<'a> Trading<'a> {
 
     /// Closes `reduction.fraction` of each of `reduction.positions` for the Ballast account
     /// `ballast`, with `accounts`, [`Markets`]': on each pinned market with a position, the
-    /// reduce-only order of [`reduce::order`], its limit the index price Hawkeye's `ViewBbo`
-    /// reports in the slot of `reduction` ([`reduce::index_price`]). Every limit is set before
-    /// the first order is sent. Returns the orders sent, at their markets' places.
+    /// reduce-only order of [`orders`]. Every limit is set before the first order is sent.
+    /// Returns the orders sent, at their markets' places.
     ///
     /// Phoenix fills what its book allows within the limit and cancels the rest: only the
     /// positions, read again, tell what the orders did.
     ///
     /// # Errors
-    /// - an error of [`Markets::new`], before anything is sent;
-    /// - what Hawkeye or Phoenix return, an error of [`cpi::view_prices`] or [`cpi::reduce`];
-    /// - [`PhoenixError::IndexPriceUnavailable`] for a market with a position whose index price
-    ///   is missing or stale.
+    /// - an error of [`Markets::new`] or [`orders`], before anything is sent;
+    /// - what Phoenix returns, and the errors of [`cpi::reduce`].
     pub fn reduce(
         &self,
         ballast: &AccountInfo,
         accounts: &[AccountInfo],
         reduction: &Reduction,
-        env: &impl Env,
     ) -> Result<[Option<MarketOrder>; MAX_MARKETS], ProgramError> {
         let markets = Markets::new(ballast, accounts)?;
+        let orders = orders(&markets, reduction)?;
         let mut scratch = Scratch::new(ballast);
-        let mut orders = [None; MAX_MARKETS];
-        for ((order, market), &base_lots) in orders
-            .iter_mut()
-            .zip(markets.markets())
-            .zip(&reduction.positions.0)
-        {
-            let Some(market) = market.filter(|_| base_lots != 0) else {
-                continue;
-            };
-            let prices = cpi::view_prices(&self.views, market, &mut scratch.buffers(), env)?;
-            let index = reduce::index_price(&prices, reduction.slot)?;
-            *order = reduce::order(base_lots, reduction.fraction, index, reduction.max_slippage)
-                .map(|order| MarketOrder {
-                    asset_id: market.market().asset_id(),
-                    order,
-                });
-        }
         for (order, market) in orders.iter().zip(markets.markets()) {
             if let (Some(sent), Some(market)) = (order, market) {
                 cpi::reduce(
@@ -227,6 +209,45 @@ impl<'a> Trading<'a> {
             }
         }
     }
+}
+
+/// The order of `reduction` on each pinned market of `markets` with a position, at the
+/// markets' places: the reduce-only order of [`reduce::order`], its limit the market's index
+/// price in the reduction's slot ([`reduce::index_price`]), from the oracles' prices Phoenix's
+/// perp asset map keeps. The map is read, and let go, before any order is sent.
+///
+/// # Errors
+/// - an error of [`Markets::asset_map`] or [`AssetMap::new`];
+/// - [`PhoenixError::IndexPriceUnavailable`] for a market with a position that has no entry in
+///   the map, or too few prices fresh for its index.
+fn orders(
+    markets: &Markets<'_>,
+    reduction: &Reduction,
+) -> Result<[Option<MarketOrder>; MAX_MARKETS], ProgramError> {
+    let data = markets.asset_map()?;
+    let map = AssetMap::new(&data)?;
+    let mut orders = [None; MAX_MARKETS];
+    for ((order, market), &base_lots) in orders
+        .iter_mut()
+        .zip(markets.markets())
+        .zip(&reduction.positions.0)
+    {
+        let Some(market) = market.filter(|_| base_lots != 0) else {
+            continue;
+        };
+        let pinned = market.market();
+        let oracles = map
+            .oracles(&pinned.orderbook, pinned.asset_id())?
+            .ok_or(PhoenixError::IndexPriceUnavailable)?;
+        let index = reduce::index_price(&oracles, reduction.slot)?;
+        *order = reduce::order(base_lots, reduction.fraction, index, reduction.max_slippage).map(
+            |order| MarketOrder {
+                asset_id: pinned.asset_id(),
+                order,
+            },
+        );
+    }
+    Ok(orders)
 }
 
 /// The active requests in Phoenix's withdraw queue `queue` of the trader account that the

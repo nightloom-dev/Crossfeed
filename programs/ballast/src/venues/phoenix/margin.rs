@@ -1,7 +1,7 @@
-//! A trader account's health, and a market's prices, read from Hawkeye's views.
+//! A trader account's health, read from Hawkeye's views.
 //!
-//! Hawkeye's `ViewMargin` returns the trader's whole margin, `ViewMarginForAsset` its
-//! position in one asset, and `ViewBbo` a market's prices, as return data: a little-endian
+//! Hawkeye's `ViewMargin` returns the trader's whole margin, and `ViewMarginForAsset` its
+//! position in one asset, as return data: a little-endian
 //! `#[repr(C)]` record that opens with a magic number naming the view and a version. The
 //! program reads version 1, the layout of `phoenix-rise-ix` 0.15.0, at offsets of its own, and
 //! refuses anything else: return data another program set, another view's, another version's,
@@ -36,10 +36,6 @@ pub const ASSET_MAGIC: u64 = sha2_const(b"return:phoenix_hawkeye_asset");
 pub const MARGIN_RETURN_LEN: usize = size_of::<MarginLayout>();
 /// The length of `ViewMarginForAsset`'s return data, version 1.
 pub const ASSET_RETURN_LEN: usize = size_of::<AssetLayout>();
-/// The magic number of `ViewBbo`'s return data, its first eight bytes.
-pub const BBO_MAGIC: u64 = sha2_const(b"return:phoenix_hawkeye_bbo");
-/// The length of `ViewBbo`'s return data, version 1.
-pub const BBO_RETURN_LEN: usize = size_of::<BboLayout>();
 
 /// A quote lot in micro-dollars, as the fraction `numerator / denominator`.
 const QUOTE_LOT_IN_MICROS: (i128, i128) = (1, 1);
@@ -139,25 +135,6 @@ impl AssetMargin {
     }
 }
 
-/// A market's prices as Hawkeye's `ViewBbo` reports them, in the market's ticks.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Prices {
-    /// The book's best bid, if it has one.
-    pub best_bid: Option<u64>,
-    /// The book's best ask, if it has one.
-    pub best_ask: Option<u64>,
-    /// The mark price: the median of the oracle's price, the book's and an external
-    /// perpetual's, which trades can move.
-    pub mark_price: u64,
-    /// The index price: the asset's oracle price, which only Phoenix's oracle authority
-    /// updates; zero if it has none.
-    pub index_price: u64,
-    /// The slot the mark price was last updated in.
-    pub mark_price_slot: u64,
-    /// The slot the index price was last updated in.
-    pub index_price_slot: u64,
-}
-
 /// `ViewMargin`'s return data, version 1: Phoenix's `ViewMarginReturn`, 112 bytes.
 ///
 /// A field without a doc here means what [`Margin`]'s field of its name does.
@@ -223,39 +200,10 @@ struct AssetLayout {
     high_risk: PodU64,
 }
 
-/// `ViewBbo`'s return data, version 1: Phoenix's `ViewBboReturn`, 64 bytes.
-///
-/// A field without a doc here means what [`Prices`]' field of its name does.
-#[derive(Clone, Copy, Debug, Pod, Zeroable)]
-#[repr(C)]
-struct BboLayout {
-    /// [`BBO_MAGIC`]: the data is `ViewBbo`'s.
-    magic: PodU64,
-    /// The layout's version: [`RETURN_VERSION`].
-    version: PodU16,
-    /// Bit 0 set if the book has a bid, bit 1 if it has an ask; the other bits clear.
-    flags: u8,
-    /// Unused.
-    padding: [u8; 5],
-    /// The book's best bid in ticks, if bit 0 of the flags is set.
-    best_bid: PodU64,
-    /// The book's best ask in ticks, if bit 1 of the flags is set.
-    best_ask: PodU64,
-    mark_price: PodU64,
-    index_price: PodU64,
-    mark_price_slot: PodU64,
-    index_price_slot: PodU64,
-}
-
-/// `ViewBbo`'s flags: the book has a bid, the book has an ask.
-const HAS_BID: u8 = 1 << 0;
-const HAS_ASK: u8 = 1 << 1;
-
 /// Where the version sits in each view: after the magic, and after the asset id for the
 /// view of an asset.
 const MARGIN_VERSION_AT: usize = 8;
 const ASSET_VERSION_AT: usize = 12;
-const BBO_VERSION_AT: usize = 8;
 
 /// Decodes `ViewMargin`'s return data.
 ///
@@ -319,27 +267,6 @@ pub fn decode_asset(data: &[u8], asset_id: u32) -> Result<AssetMargin, PhoenixEr
     })
 }
 
-/// Decodes `ViewBbo`'s return data.
-///
-/// # Errors
-/// As [`decode_margin`]; a flag other than the book's bid and ask is refused.
-pub fn decode_prices(data: &[u8]) -> Result<Prices, PhoenixError> {
-    check_header(data, BBO_MAGIC, BBO_VERSION_AT)?;
-    let raw: &BboLayout =
-        bytemuck::try_from_bytes(data).map_err(|_| PhoenixError::UnexpectedReturnData)?;
-    if raw.flags & !(HAS_BID | HAS_ASK) != 0 {
-        return Err(PhoenixError::UnexpectedReturnData);
-    }
-    Ok(Prices {
-        best_bid: (raw.flags & HAS_BID != 0).then(|| raw.best_bid.get()),
-        best_ask: (raw.flags & HAS_ASK != 0).then(|| raw.best_ask.get()),
-        mark_price: raw.mark_price.get(),
-        index_price: raw.index_price.get(),
-        mark_price_slot: raw.mark_price_slot.get(),
-        index_price_slot: raw.index_price_slot.get(),
-    })
-}
-
 /// Checks the magic, then the version, before the length: a later version may be longer,
 /// and is then refused as a version, not as malformed data.
 fn check_header(data: &[u8], magic: u64, version_at: usize) -> Result<(), PhoenixError> {
@@ -384,14 +311,6 @@ pub fn read_margin(env: &impl Env) -> Result<Margin, PhoenixError> {
 /// As [`read_margin`], and an error of [`decode_asset`].
 pub fn read_asset(env: &impl Env, asset_id: u32) -> Result<AssetMargin, PhoenixError> {
     hawkeye_return_data(env, |data| decode_asset(data, asset_id))
-}
-
-/// A market's prices, from the return data `ViewBbo` just set.
-///
-/// # Errors
-/// As [`read_margin`], and an error of [`decode_prices`].
-pub fn read_prices(env: &impl Env) -> Result<Prices, PhoenixError> {
-    hawkeye_return_data(env, decode_prices)
 }
 
 /// `decode` of the transaction's return data, checked to be Hawkeye's. It is the latest
@@ -496,8 +415,8 @@ pub(crate) mod tests {
     use core::mem::offset_of;
 
     use phoenix_rise_ix::hawkeye::{
-        HAWKEYE_RETURN_VERSION, HawkeyeReturnData, ViewAssetReturn, ViewBboReturn,
-        ViewMarginReturn, decode_hawkeye_return_data,
+        HAWKEYE_RETURN_VERSION, HawkeyeReturnData, ViewAssetReturn, ViewMarginReturn,
+        decode_hawkeye_return_data,
     };
 
     use super::*;
@@ -552,35 +471,6 @@ pub(crate) mod tests {
             cancel_margin_quote_lots: 83_946_996,
             backstop_margin_quote_lots: 23_984_856,
             high_risk_margin_quote_lots: 11_992_428,
-        }
-    }
-
-    /// A market's prices with a book on both sides, as Hawkeye would return them: built with
-    /// Phoenix's own type, so the bytes are Phoenix's layout.
-    pub(crate) fn bbo_return() -> ViewBboReturn {
-        ViewBboReturn {
-            magic: BBO_MAGIC,
-            version: HAWKEYE_RETURN_VERSION,
-            flags: 0b11,
-            _padding: [0; 5],
-            best_bid_ticks: 16_409,
-            best_ask_ticks: 16_411,
-            mark_price_ticks: 16_410,
-            index_price_ticks: 16_405,
-            mark_price_last_updated_slot: 466_314_628,
-            index_price_last_updated_slot: 466_314_627,
-        }
-    }
-
-    /// What this module reads from `view`, field by field.
-    pub(crate) fn expected_prices(view: &ViewBboReturn) -> Prices {
-        Prices {
-            best_bid: view.best_bid_ticks(),
-            best_ask: view.best_ask_ticks(),
-            mark_price: view.mark_price_ticks,
-            index_price: view.index_price_ticks,
-            mark_price_slot: view.mark_price_last_updated_slot,
-            index_price_slot: view.index_price_last_updated_slot,
         }
     }
 
@@ -704,130 +594,16 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn the_prices_layout_is_phoenixs() {
-        assert_eq!(size_of::<BboLayout>(), size_of::<ViewBboReturn>());
-        assert_eq!(size_of::<BboLayout>(), 64);
-        assert_eq!(BBO_RETURN_LEN, 64);
-        assert_eq!(align_of::<BboLayout>(), 1);
-        assert_eq!(BBO_VERSION_AT, offset_of!(ViewBboReturn, version));
-        same_offsets!(BboLayout, ViewBboReturn,
-            magic => magic,
-            version => version,
-            flags => flags,
-            padding => _padding,
-            best_bid => best_bid_ticks,
-            best_ask => best_ask_ticks,
-            mark_price => mark_price_ticks,
-            index_price => index_price_ticks,
-            mark_price_slot => mark_price_last_updated_slot,
-            index_price_slot => index_price_last_updated_slot,
-        );
-    }
-
-    #[test]
     fn the_magics_and_version_are_phoenixs() {
         // Phoenix's decoder recognizes each view by its magic.
         let margin = decode_hawkeye_return_data(&bytes(&margin_return())).unwrap();
         assert!(matches!(margin, HawkeyeReturnData::Margin(_)));
         let asset = decode_hawkeye_return_data(&bytes(&asset_return())).unwrap();
         assert!(matches!(asset, HawkeyeReturnData::Asset(_)));
-        let bbo = decode_hawkeye_return_data(&bytes(&bbo_return())).unwrap();
-        assert_eq!(bbo, HawkeyeReturnData::Bbo(bbo_return()));
         assert_eq!(RETURN_VERSION, HAWKEYE_RETURN_VERSION);
         // The magics Hawkeye returned on the mainnet snapshot.
         assert_eq!(MARGIN_MAGIC, 10_763_422_365_346_899_263);
         assert_eq!(ASSET_MAGIC, 15_805_664_333_550_984_633);
-    }
-
-    #[test]
-    fn a_prices_view_decodes_field_by_field() {
-        let view = bbo_return();
-        let decoded = decode_prices(&bytes(&view)).unwrap();
-        assert_eq!(decoded, expected_prices(&view));
-        assert_eq!(decoded.best_bid, Some(16_409));
-        assert_eq!(decoded.best_ask, Some(16_411));
-        assert_eq!(decoded.index_price, 16_405);
-        assert_eq!(decoded.index_price_slot, 466_314_627);
-
-        // A book with one side, or none: the other side's ticks mean nothing.
-        for flags in [0b00, 0b01, 0b10] {
-            let view = ViewBboReturn {
-                flags,
-                best_bid_ticks: u64::MAX,
-                best_ask_ticks: u64::MAX,
-                ..bbo_return()
-            };
-            let decoded = decode_prices(&bytes(&view)).unwrap();
-            assert_eq!(decoded, expected_prices(&view), "{flags:#b}");
-            assert_eq!(decoded.best_bid.is_some(), flags & 1 != 0);
-            assert_eq!(decoded.best_ask.is_some(), flags & 2 != 0);
-        }
-
-        // Extremes, and an asset without an index price.
-        let extreme = ViewBboReturn {
-            mark_price_ticks: u64::MAX,
-            index_price_ticks: 0,
-            mark_price_last_updated_slot: u64::MAX,
-            index_price_last_updated_slot: 0,
-            ..bbo_return()
-        };
-        assert_eq!(
-            decode_prices(&bytes(&extreme)),
-            Ok(expected_prices(&extreme))
-        );
-    }
-
-    #[test]
-    fn a_prices_view_with_an_unknown_flag_is_refused() {
-        for flags in [0b100, 0b111, 0x80, u8::MAX] {
-            let view = ViewBboReturn {
-                flags,
-                ..bbo_return()
-            };
-            assert_eq!(
-                decode_prices(&bytes(&view)),
-                Err(PhoenixError::UnexpectedReturnData),
-                "{flags:#b}"
-            );
-        }
-    }
-
-    #[test]
-    fn a_prices_view_of_another_version_or_length_is_refused() {
-        for version in [0, 2, u16::MAX] {
-            let view = ViewBboReturn {
-                version,
-                ..bbo_return()
-            };
-            assert_eq!(
-                decode_prices(&bytes(&view)),
-                Err(PhoenixError::UnsupportedReturnVersion),
-                "{version}"
-            );
-        }
-        let data = bytes(&bbo_return());
-        for len in [0, 7, 8, 9, 10, 63] {
-            assert_eq!(
-                decode_prices(&data[..len]),
-                Err(PhoenixError::UnexpectedReturnData),
-                "{len}"
-            );
-        }
-        let mut long = data.clone();
-        long.push(0);
-        assert_eq!(
-            decode_prices(&long),
-            Err(PhoenixError::UnexpectedReturnData)
-        );
-        // Another view's data.
-        assert_eq!(
-            decode_prices(&bytes(&margin_return())),
-            Err(PhoenixError::UnexpectedReturnData)
-        );
-        assert_eq!(
-            decode_margin(&data),
-            Err(PhoenixError::UnexpectedReturnData)
-        );
     }
 
     #[test]
@@ -1010,7 +786,6 @@ pub(crate) mod tests {
         let env = crate::env::Syscalls;
         assert_eq!(read_margin(&env), Err(PhoenixError::MissingReturnData));
         assert_eq!(read_asset(&env, 2), Err(PhoenixError::MissingReturnData));
-        assert_eq!(read_prices(&env), Err(PhoenixError::MissingReturnData));
     }
 
     fn sol_long() -> AssetMargin {

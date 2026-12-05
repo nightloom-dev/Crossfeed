@@ -3,8 +3,8 @@
 //! Each operation takes accounts checked by [`super::accounts`] and buffers to encode the call
 //! in, and sends one instruction; reading the trader's health sends one view of each pinned
 //! market besides. `phoenix-rise-ix` encodes the instructions it has a CPI wrapper for. The
-//! three it has none for, `ConsumeWithdrawQueue` and Hawkeye's `ViewMarginForAsset` and
-//! `ViewBbo`, are encoded here, as `phoenix-rise-ix`'s off-chain builders encode them.
+//! two it has none for, `ConsumeWithdrawQueue` and Hawkeye's `ViewMarginForAsset`, are encoded
+//! here, as `phoenix-rise-ix`'s off-chain builders encode them.
 //!
 //! Where Phoenix asks the trader wallet to sign, the Ballast account signs with its seeds.
 //! Off-chain, Pinocchio checks a CPI's accounts and sends nothing: the host tests read the
@@ -27,7 +27,7 @@ use super::accounts::{Crank, Deposit, Ember, Market, Register, Views, Wallet, Wi
 use super::address::{MAX_POSITIONS, TRADER_PDA_INDEX, TRADER_SUBACCOUNT};
 use super::config::MAX_MARKETS;
 use super::error::PhoenixError;
-use super::margin::{self, AssetMargin, Margin, Prices};
+use super::margin::{self, AssetMargin, Margin};
 use crate::env::Env;
 use crate::token;
 
@@ -459,34 +459,6 @@ pub fn view_asset_data(asset_id: u32) -> [u8; 16] {
     [d0, d1, d2, d3, d4, d5, d6, d7, a0, a1, a2, a3, 0, 0, 0, 0]
 }
 
-/// A market's prices (Hawkeye's `ViewBbo`), for the market of `market`, with Hawkeye as
-/// `views` checked it. Hawkeye only reads the market's accounts.
-///
-/// # Errors
-/// Hawkeye's error if it refuses, or an error of [`margin::read_prices`].
-pub fn view_prices<'a>(
-    views: &Views<'a>,
-    market: &Market<'a>,
-    buffers: &mut CpiBuffers<'a, '_>,
-    env: &impl Env,
-) -> Result<Prices, ProgramError> {
-    invoke_encoded(
-        views.hawkeye.key(),
-        [
-            (market.eternal, false),
-            (market.global_config, false),
-            (market.global_trader_index, false),
-            (market.active_trader_buffer, false),
-            (market.perp_asset_map, false),
-            (market.orderbook, false),
-            (market.splines, false),
-        ],
-        &HawkeyeInstruction::ViewBbo.discriminant(),
-        buffers,
-    )?;
-    Ok(margin::read_prices(env)?)
-}
-
 /// What Hawkeye's views report of the trader account: its margin, and, when it has a
 /// position or orders anywhere, its position in each pinned market.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -629,11 +601,6 @@ mod tests {
         );
         assert_eq!(anchors("consume_withdraw_queue"), CONSUME_WITHDRAW_QUEUE);
         assert_eq!(anchors("view_margin_for_asset"), VIEW_MARGIN_FOR_ASSET);
-        // No discriminator of `view_bbo` is pinned from an IDL: it is checked against the rule.
-        assert_eq!(
-            HawkeyeInstruction::ViewBbo.discriminant(),
-            anchors("view_bbo")
-        );
         let data = view_asset_data(0x0102_0304);
         assert_eq!(data[..8], VIEW_MARGIN_FOR_ASSET);
         assert_eq!(data[8..12], [4, 3, 2, 1]);

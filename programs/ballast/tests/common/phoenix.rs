@@ -2,8 +2,12 @@
 //! Phoenix registered for the Ballast account, three markets with made-up addresses and
 //! Phoenix's layouts built by `phoenix-rise-accounts`, the exchange's accounts at their real
 //! addresses, the account's token accounts, and what Hawkeye's views return, built with
-//! `phoenix-rise-ix`'s own types: a trader's margin, its position in an asset, a market's
-//! prices.
+//! `phoenix-rise-ix`'s own types: a trader's margin, its position in an asset.
+//!
+//! Phoenix's perp asset map, where a reduction reads the markets' oracle prices, is built at
+//! the offsets `venues::phoenix::asset_map` reads, which its tests check against
+//! `phoenix-rise-accounts` ([`asset_map`]). Elsewhere the program reads nothing of the map,
+//! and a stand-in at its address serves.
 //!
 //! Off-chain a CPI does nothing, so Phoenix changes nothing here: a withdrawal reads as queued,
 //! and a test queues what each view would have returned ([`super::TestEnv::will_return`]).
@@ -16,14 +20,17 @@ use ballast_program::venues::phoenix::address::{
     PHOENIX_USDC_MINT, SPL_TOKEN, SPLINE_SEED, TRADER_PDA_INDEX, TRADER_SUBACCOUNT, USDC_MINT,
     WITHDRAW_QUEUE,
 };
+use ballast_program::venues::phoenix::asset_map::{
+    ASSET_ID_LOWER, ASSET_ID_UPPER, ASSET_MAP_DISCRIMINANT, ASSET_MAP_LEN, DIVERGENCE_SCORES_AT,
+    ENTRIES_AT, ENTRIES_USED, ENTRY_LEN, MAX_ORACLES, ORACLE_DATA_LEN, ORACLE_PRICE_LEN,
+    ORACLE_PRICES_AT, ORDERBOOK, OraclePrice, Oracles, QUORUM_AT, STALE_THRESHOLD,
+};
 use ballast_program::venues::phoenix::{MAX_MARKETS, PhoenixConfig, PhoenixMarket};
 use bytemuck::Zeroable;
 use phoenix_rise_accounts::PhoenixAccount;
 use phoenix_rise_accounts::orderbook::OrderbookHeader;
 use phoenix_rise_accounts::trader::TraderHeader;
-use phoenix_rise_ix::hawkeye::{
-    HAWKEYE_RETURN_VERSION, ViewAssetReturn, ViewBboReturn, ViewMarginReturn,
-};
+use phoenix_rise_ix::hawkeye::{HAWKEYE_RETURN_VERSION, ViewAssetReturn, ViewMarginReturn};
 use phoenix_rise_ix::sha2_const;
 use pinocchio::pubkey::Pubkey;
 use solana_address::Address;
@@ -274,22 +281,65 @@ pub fn holding(market: &Market, base_lots: i64, value: i64) -> ViewAssetReturn {
     }
 }
 
-/// A market's prices as Hawkeye's `ViewBbo` would return them, in ticks: the index price
-/// `index`, updated in `index_slot`, and a book one tick on either side of it, the mark price
-/// at the index.
-pub fn prices(index: u64, index_slot: u64) -> ViewBboReturn {
-    ViewBboReturn {
-        magic: sha2_const(b"return:phoenix_hawkeye_bbo"),
-        version: HAWKEYE_RETURN_VERSION,
-        flags: 0b11,
-        _padding: [0; 5],
-        best_bid_ticks: index.saturating_sub(1),
-        best_ask_ticks: index + 1,
-        mark_price_ticks: index,
-        index_price_ticks: index,
-        mark_price_last_updated_slot: index_slot,
-        index_price_last_updated_slot: index_slot,
+/// Phoenix's stale threshold of its oracles' prices, in slots, on the snapshot of 2026-12-03.
+pub const STALE_THRESHOLD_SLOTS: u64 = 50;
+
+/// A market's oracle prices as Phoenix's perp asset map keeps them when each of its oracles
+/// wrote `index` ticks in `slot`: none divergent, Phoenix's stale threshold, and a quorum of
+/// one, as on mainnet.
+pub fn oracles(index: u64, slot: u64) -> Oracles {
+    let price = OraclePrice {
+        slot,
+        ticks: index,
+        divergent: false,
+    };
+    Oracles {
+        prices: [price; MAX_ORACLES],
+        stale_threshold: STALE_THRESHOLD_SLOTS,
+        quorum: 1,
     }
+}
+
+/// A market of Phoenix's outside the fixtures': the first entry of [`asset_map`], as Phoenix's
+/// map lists every market it has.
+const ANOTHER_MARKET: Market = Market {
+    orderbook: [0x8F; 32],
+    asset_id: 7,
+};
+
+/// Phoenix's perp asset map with an entry for each of `entries`, a perp market and its oracle
+/// prices, in order, after an entry of another market.
+pub fn asset_map(entries: &[(&Market, Oracles)]) -> Account {
+    let mut data = vec![0; ASSET_MAP_LEN];
+    data[..8].copy_from_slice(&ASSET_MAP_DISCRIMINANT);
+    let another = (&ANOTHER_MARKET, oracles(1, 1));
+    let all: Vec<(&Market, Oracles)> = std::iter::once(another)
+        .chain(entries.iter().copied())
+        .collect();
+    let used = u32::try_from(all.len()).unwrap();
+    data[ENTRIES_USED].copy_from_slice(&used.to_le_bytes());
+    let (entries, _) = data[ENTRIES_AT..].as_chunks_mut::<ENTRY_LEN>();
+    for (entry, (market, oracles)) in entries.iter_mut().zip(&all) {
+        write_entry(entry, market, oracles);
+    }
+    Account::owned(PERP_ASSET_MAP, ETERNAL, data)
+}
+
+/// Writes `entry`, an entry's bytes, all zero: `market`'s with `oracles`. Zero is a perp
+/// market's variant, and an entry that is not a tombstone.
+fn write_entry(entry: &mut [u8], market: &Market, oracles: &Oracles) {
+    for (oracle, price) in oracles.prices.iter().enumerate() {
+        let at = ORACLE_PRICES_AT + oracle * ORACLE_PRICE_LEN;
+        entry[at..at + 8].copy_from_slice(&price.slot.to_le_bytes());
+        entry[at + 8..at + 16].copy_from_slice(&price.ticks.to_le_bytes());
+        entry[DIVERGENCE_SCORES_AT + oracle * ORACLE_DATA_LEN] = u8::from(price.divergent);
+    }
+    entry[STALE_THRESHOLD].copy_from_slice(&oracles.stale_threshold.to_le_bytes());
+    entry[QUORUM_AT] = oracles.quorum;
+    entry[ORDERBOOK].copy_from_slice(&market.orderbook);
+    let [l0, l1, u0, u1] = market.asset_id.to_le_bytes();
+    entry[ASSET_ID_LOWER].copy_from_slice(&[l0, l1]);
+    entry[ASSET_ID_UPPER].copy_from_slice(&[u0, u1]);
 }
 
 /// What Hawkeye's views of the trader return, in the order the program reads them: `margin`,

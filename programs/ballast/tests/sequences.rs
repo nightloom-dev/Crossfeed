@@ -8,7 +8,8 @@
 //! - every owner instruction but those that create the account and open its venues, and every
 //!   permissionless one. Each is signed by the owner, a keeper or a stranger, sometimes with
 //!   one account replaced by a stranger's wallet or stripped of its signature or of its
-//!   writability, a permissionless one sometimes after another program's instruction;
+//!   writability, a permissionless one sometimes after Lighthouse's instruction or another
+//!   program's;
 //! - time passing; the venues' values moving; Phoenix's crank paying the trader's request into
 //!   one of the account's token accounts, or dropping it; anyone sending the account tokens or
 //!   lamports.
@@ -32,8 +33,8 @@
 //!   owner's after their delay, and the withdrawal record only as its own; a remedy runs only
 //!   in `Protect`, as the rule decides, within the lending envelope, and leaves its venue
 //!   healthier, no position grown; `finish_withdrawal` clears a record only with the payout
-//!   or after the window; an instruction of the autopilot never runs after another program's
-//!   (the composition guard);
+//!   or after the window; an instruction of the autopilot never runs after another program's,
+//!   nor a remedy after Lighthouse's (the composition guard);
 //! - the envelope: an owner's operation that adds risk leaves its venue within the settings in
 //!   force;
 //! - invariants 6 and 9: the account's address, owner, number, bump and pinned venues never
@@ -68,7 +69,7 @@ use std::sync::LazyLock;
 use ballast_math::{Bps, DeleverageOrder, Mode, Settings};
 use ballast_program::error::BallastError;
 use ballast_program::events::Header;
-use ballast_program::guard::COMPUTE_BUDGET_ID;
+use ballast_program::guard::{COMPUTE_BUDGET_ID, LIGHTHOUSE_ID};
 use ballast_program::instruction::{AccountSpec, Tag};
 use ballast_program::instructions::finish_withdrawal::PAYOUT_WINDOW_SLOTS;
 use ballast_program::state::{
@@ -234,7 +235,7 @@ struct World {
     trader: Trader,
     /// The trader's request in Phoenix's withdraw queue, in base units of USDC, if it has one.
     queued: Option<u64>,
-    /// Slots since the markets' index prices were updated.
+    /// Slots since the markets' oracles wrote their prices.
     index_age: u64,
 }
 
@@ -516,6 +517,9 @@ impl Portion {
 enum Composition {
     Alone,
     AfterComputeBudget,
+    /// After Lighthouse's clock assertion, as a wallet adds it: only `finish_withdrawal` may
+    /// run there.
+    AfterLighthouse,
     AfterForeign,
 }
 
@@ -766,6 +770,16 @@ fn sysvar(tag: Tag, composition: Composition) -> Account {
             &[(COMPUTE_BUDGET_ID, vec![2, 0x40, 0x42, 0x0F, 0]), ours],
             1,
         ),
+        Composition::AfterLighthouse => autopilot::instructions_sysvar(
+            &[
+                (
+                    LIGHTHOUSE_ID,
+                    vec![15, 1, 4, 128, 202, 17, 107, 0, 0, 0, 0, 3],
+                ),
+                ours,
+            ],
+            1,
+        ),
         Composition::AfterForeign => {
             autopilot::instructions_sysvar(&[(FOREIGN_PROGRAM, vec![1]), ours], 1)
         }
@@ -798,8 +812,8 @@ fn queue(world: &World) -> Account {
 
 /// The accounts of `call` as the fixtures list them for its tag ([`TEMPLATES`]), with the
 /// venues as the world shows them: the caller signing; klend's obligation and debt reserve;
-/// for a permissionless instruction, the transaction it runs in and Phoenix's withdraw queue;
-/// for `finish_withdrawal`, the payout account at `payout` in [`HOLDINGS`].
+/// for a permissionless instruction, the transaction it runs in, Phoenix's withdraw queue and
+/// its perp asset map; for `finish_withdrawal`, the payout account at `payout` in [`HOLDINGS`].
 fn templated(
     world: &World,
     call: &Call,
@@ -818,6 +832,7 @@ fn templated(
                 ("debt_reserve", _) => debt_reserve(world),
                 ("instructions_sysvar", Some(composition)) => sysvar(tag, composition),
                 ("withdraw_queue", Some(_)) => queue(world),
+                ("perp_asset_map", Some(_)) => asset_map(world),
                 ("payout_account", _) => holding(world, payout.unwrap()),
                 _ => fixture.clone(),
             };
@@ -836,18 +851,11 @@ fn overlay(world: &World, accounts: &mut [Account]) {
     }
 }
 
-/// What Hawkeye's `ViewBbo` returns for each market the trader holds a position in, in order:
-/// the market's index price, as old as the world says.
-fn prices(world: &World) -> Vec<Vec<u8>> {
-    let updated = world.slot.saturating_sub(world.index_age);
-    world
-        .trader
-        .positions
-        .iter()
-        .zip(INDEX_PRICES)
-        .filter(|((lots, _), _)| *lots != 0)
-        .map(|(_, index)| bytemuck::bytes_of(&phoenix::prices(index, updated)).to_vec())
-        .collect()
+/// Phoenix's perp asset map with the markets at their index prices, as old as the world says.
+fn asset_map(world: &World) -> Account {
+    autopilot::asset_map(&autopilot::oracles_in(
+        world.slot.saturating_sub(world.index_age),
+    ))
 }
 
 /// The trader after a reduction that fills `fills` of each position, in basis points, and
@@ -1016,10 +1024,7 @@ fn run_call(world: &World, call: &Call) -> Ran {
             composition,
         } => {
             let after = reduced(&world.trader, fills, loss, grows);
-            phoenix::will_view(
-                &env,
-                &[world.trader.views(), prices(world), after.views()].concat(),
-            );
+            phoenix::will_view(&env, &[world.trader.views(), after.views()].concat());
             trader_after = Some(after);
             (
                 templated(world, call, Some(composition), None),
@@ -1188,14 +1193,19 @@ fn check_success(world: &World, call: &Call, ran: &Ran) {
     check_events(world, call, ran, &before, &after);
 }
 
-/// The composition guard (T-29): an instruction of the autopilot runs only among what a keeper
-/// needs, never after another program's instruction.
+/// The composition guard (T-29, T-86): an instruction of the autopilot runs only among what a
+/// keeper needs, never after another program's instruction; after Lighthouse's, only
+/// `finish_withdrawal` runs, never a remedy.
 fn check_composition(call: &Call) {
-    if let Some(Composition::AfterForeign) = call.instruction.composition() {
-        panic!(
-            "{} ran after another program's instruction",
-            call.instruction.tag().name()
-        );
+    let tag = call.instruction.tag();
+    match call.instruction.composition() {
+        Some(Composition::AfterForeign) => {
+            panic!("{} ran after another program's instruction", tag.name());
+        }
+        Some(Composition::AfterLighthouse) if tag != Tag::FinishWithdrawal => {
+            panic!("{} ran after Lighthouse's instruction", tag.name());
+        }
+        _ => {}
     }
 }
 
@@ -1731,6 +1741,7 @@ fn composition() -> impl Strategy<Value = Composition> {
     prop_oneof![
         8 => Just(Composition::Alone),
         1 => Just(Composition::AfterComputeBudget),
+        1 => Just(Composition::AfterLighthouse),
         1 => Just(Composition::AfterForeign),
     ]
 }

@@ -3,7 +3,9 @@ name = "ballast-math"
 version = "0.1.0"
 description = "Risk math and the autopilot decision rule for Ballast. Pure, deterministic, no chain dependencies."
 edition.workspace = true
-rust-version.workspace = true
+# Built into the program with the Rust of Solana's platform tools, not the workspace's
+# (scripts/toolchains.py: v1.57 ships 1.95.0). `make sbf` and clippy's `incompatible_msrv` hold it.
+rust-version = "1.95"
 publish.workspace = true
 
 [lints]

@@ -38,8 +38,8 @@ use phoenix_rise_ix::deposit_funds::{DepositFundsParams, create_deposit_funds_ix
 use phoenix_rise_ix::ember_deposit::{EmberDepositParams, create_ember_deposit_ix};
 use phoenix_rise_ix::ember_withdraw::{EmberWithdrawParams, create_ember_withdraw_ix};
 use phoenix_rise_ix::hawkeye::{
-    HawkeyeBboViewAccounts, HawkeyeTraderViewAccounts, create_hawkeye_view_bbo_ix,
-    create_hawkeye_view_margin_for_asset_ix, create_hawkeye_view_margin_ix,
+    HawkeyeTraderViewAccounts, create_hawkeye_view_margin_for_asset_ix,
+    create_hawkeye_view_margin_ix,
 };
 use phoenix_rise_ix::market_order::{MarketOrderParams, create_place_market_order_ix};
 use phoenix_rise_ix::register_trader::{RegisterTraderParams, create_register_trader_ix};
@@ -774,44 +774,6 @@ fn the_views_are_hawkeyes() {
     assert_sends(Op::ViewAsset, &HAWKEYE, &asset, VIEW_MARGIN_FOR_ASSET);
     // The health views the margin first, and stops there off-chain.
     assert_sends(Op::Health, &HAWKEYE, &margin, VIEW_MARGIN);
-}
-
-#[test]
-fn a_markets_prices_are_hawkeyes_view_bbo() {
-    // The views' accounts, then those of an order on ETH's market.
-    let accounts = Accounts::new(
-        &iter::once(ballast())
-            .chain(Op::ViewMargin.venue())
-            .chain(Op::Reduce.venue())
-            .collect::<Vec<_>>(),
-    );
-    let (wallet, venue) = accounts.infos().split_first().unwrap();
-    let (views, market) = venue.split_at(Views::LEN);
-    let views = Views::new(wallet, views).unwrap();
-    let market = Market::new(wallet, market).unwrap();
-    let (result, sent) = capture(wallet, |buffers| {
-        cpi::view_prices(&views, &market, buffers, &Syscalls).map(drop)
-    });
-    // Off-chain the view sets no return data.
-    assert_eq!(result, Err(PhoenixError::MissingReturnData.into()));
-    let bbo = create_hawkeye_view_bbo_ix(HawkeyeBboViewAccounts {
-        phoenix_program_id: ETERNAL.into(),
-        global_config: GLOBAL_CONFIG.into(),
-        global_trader_index: vec![GLOBAL_TRADER_INDEX.into()],
-        active_trader_buffer: vec![ACTIVE_TRADER_BUFFER.into()],
-        perp_asset_map: PERP_ASSET_MAP.into(),
-        orderbook: eth().orderbook.into(),
-        spline_collection: eth().splines.into(),
-    });
-    assert_eq!(built(&bbo), (HAWKEYE, sent.clone()));
-    // The view takes no arguments: the data is its discriminator alone. Every account is read
-    // only, the market's included, though an order on it changes them.
-    assert_eq!(sent.data.len(), 8);
-    assert!(
-        sent.accounts
-            .iter()
-            .all(|meta| !meta.writable && !meta.signer)
-    );
 }
 
 #[test]

@@ -23,6 +23,8 @@ serde_json = "1.0.154"
 sha2 = "0.10.9"
 solana-account = "4.7.0"
 solana-address = { version = "2.8.0", features = ["curve25519"] }
+# Lookup tables written into the fork as the program that owns them writes them.
+solana-address-lookup-table-interface = { version = "3.2.0", features = ["bincode", "bytemuck"] }
 solana-clock = "3.2.1"
 solana-compute-budget-interface = "3.1.0"
 solana-epoch-schedule = "3.3.0"
@@ -30,13 +32,21 @@ solana-instruction = "3.5.1"
 # klend-interface builds Solana 2.x instructions; the fork converts them.
 solana-instruction-v2 = { package = "solana-instruction", version = "2.3.3" }
 solana-keypair = "3.1.2"
+# Versioned messages, compiled with lookup tables and measured on the wire.
+solana-message = { version = "4.6.0", features = ["wincode"] }
+solana-packet = "4.5.0"
 solana-pubkey-v2 = { package = "solana-pubkey", version = "2.4.0" }
 solana-signer = "3.0.1"
-solana-transaction = "4.3.0"
+solana-transaction = { version = "4.3.0", features = ["wincode"] }
 solana-transaction-error = "3.4.0"
 thiserror = "2.0.21"
 
 [dev-dependencies]
+# The strategies of the first wave as the backtest opens them, with their default settings, and
+# JLP's measured weights: the scenarios open the same accounts on the fork (plan 3.6).
+ballast-backtest = { path = "../crates/ballast-backtest" }
+# The rule the autopilot's remedies run: a remedy's event gives it what the decision read.
+ballast-math = { path = "../crates/ballast-math" }
 # The program's host-side readers and encoders, checked against the venues' mainnet binaries.
 ballast-program = { path = "../programs/ballast", features = ["no-entrypoint"] }
 # The program's adapters run on the host (`programs/ballast/tests/phoenix/host.rs`): their

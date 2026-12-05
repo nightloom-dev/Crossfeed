@@ -10,22 +10,31 @@
 //! price keepers would. Offsets come from Phoenix's published account views
 //! (`phoenix-rise-accounts`), and each market is matched to them byte for byte before it
 //! is written.
+//!
+//! Orders match against a market's book and its market makers' splines, ladders of quotes
+//! that lapse within seconds unless their makers update them. The fork keeps each ladder
+//! with the market's price state: as old beside the mark price as it was, and moved with
+//! the price (`splines`).
 
 use std::{iter, mem::size_of, ops::Range};
 
+use bytemuck::Pod;
+use phoenix_rise_accounts::orderbook::{Orderbook, OrderbookEntryRef};
 use phoenix_rise_accounts::perp_asset_map::{
     MarkPrice as Mark, PerpAssetMap, PerpAssetMetadataEntry, PriceComponent, TicksAtSlot,
 };
 use phoenix_rise_ix::hawkeye::{
-    HawkeyeTraderViewAccounts, ViewMarginReturn, create_hawkeye_view_margin_ix,
-    decode_hawkeye_return,
+    HawkeyeBboViewAccounts, HawkeyeTraderViewAccounts, ViewBboReturn, ViewMarginReturn,
+    create_hawkeye_view_bbo_ix, create_hawkeye_view_margin_ix, decode_hawkeye_return,
 };
+use phoenix_rise_ix::types::Instruction;
 use phoenix_rise_math::Ticks;
 use solana_compute_budget_interface::ComputeBudgetInstruction;
 
 use crate::{Account, Address, Fork, ForkError, SLOT_MILLIS, Scale};
 
 mod instructions;
+mod splines;
 mod trading;
 
 pub use phoenix_rise_accounts::trader::TraderCapabilityFlags;
@@ -49,8 +58,9 @@ const MAP_LEN: usize = HEADER_LEN + ENTRY_LEN * MAX_ASSETS;
 const PRICE_AT: usize = SYMBOL_LEN;
 const PRICE_LEN: usize = size_of::<PriceComponent>();
 
-/// Hawkeye's margin view walks every position of a trader: more than the default
-/// compute budget for an active trader, within a transaction's maximum.
+/// Hawkeye's views take more than the default compute budget, within a transaction's
+/// maximum: the margin view walks every position of a trader, and the BBO view a market's
+/// book and splines.
 const VIEW_COMPUTE_UNITS: u32 = 1_400_000;
 
 /// A perp market's mark price.
@@ -80,6 +90,17 @@ pub struct PhoenixMarket {
     /// A tick in quote lots per base lot: a price of `ticks` is `ticks × tick_size` quote
     /// lots (millionths of a dollar) per base lot.
     pub tick_size: u64,
+}
+
+/// An order resting on a market's book: see [`Phoenix::resting_orders`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RestingOrder {
+    /// The side it rests on: a bid buys, an ask sells.
+    pub side: Side,
+    /// Its price, in the market's ticks.
+    pub ticks: u64,
+    /// What is left of it, in base lots.
+    pub lots: u64,
 }
 
 /// Phoenix on a [`Fork`]: see [`Fork::phoenix`].
@@ -142,8 +163,7 @@ impl<'a> Phoenix<'a> {
 
         let program = self.fork.address(ETERNAL)?;
         let orderbook = Address::new_from_array(params.market_account);
-        let (splines, _) =
-            Address::find_program_address(&[SPLINES_SEED, orderbook.as_ref()], &program);
+        let splines = splines_of(&orderbook, &program);
         for (part, address) in [("order book", orderbook), ("splines", splines)] {
             let loaded = self
                 .fork
@@ -166,14 +186,48 @@ impl<'a> Phoenix<'a> {
         })
     }
 
-    /// Moves every market's price by `scale`: its mark price and each part of it, which
-    /// [`Phoenix::restamp`] first brings to the current slot.
+    /// The orders resting on `symbol`'s book, as Phoenix's view reads them: its bids, then
+    /// its asks, each side best first. The market makers' splines quote besides them.
     ///
     /// # Errors
     ///
-    /// [`ForkError::Layout`] if the `PerpAssetMap` is not what Phoenix's views read, and
-    /// [`ForkError::OutOfRange`] if a price leaves what Phoenix represents. Either way,
-    /// nothing changes.
+    /// As [`Phoenix::market`], and [`ForkError::Layout`] if the book is not what Phoenix's
+    /// views read.
+    pub fn resting_orders(&self, symbol: &str) -> Result<Vec<RestingOrder>, ForkError> {
+        let market = self.market(symbol)?;
+        let name = format!("the {symbol} market's book");
+        let account = self
+            .fork
+            .account(&market.orderbook)
+            .ok_or_else(|| layout(&name, "the account does not exist"))?;
+        let book = Orderbook::try_from_account_bytes(&account.data)
+            .map_err(|error| layout(&name, error))?;
+        let resting = |side: Side| {
+            move |order: OrderbookEntryRef<'_>| RestingOrder {
+                side,
+                ticks: order.price_in_ticks().as_inner(),
+                lots: order.num_base_lots_remaining().as_inner(),
+            }
+        };
+        Ok(book
+            .bid_orders()
+            .map(resting(Side::Bid))
+            .chain(book.ask_orders().map(resting(Side::Ask)))
+            .collect())
+    }
+
+    /// Moves every market's price by `scale`: its mark price and each part of it, which
+    /// [`Phoenix::restamp`] first brings to the current slot, and the mid price of each of
+    /// its market makers' splines, as each market maker centres its ladder of quotes on the
+    /// moved price. The book's resting orders stay where they are: a move past them leaves
+    /// the book crossed with the moved quotes until [`Phoenix::uncross`] matches them, as
+    /// takers and Phoenix's uncross crank do on mainnet.
+    ///
+    /// # Errors
+    ///
+    /// [`ForkError::Layout`] if the `PerpAssetMap` or a market's splines are not what
+    /// Phoenix's views read, and [`ForkError::OutOfRange`] if a price leaves what Phoenix
+    /// represents. Either way, nothing changes.
     pub fn scale_mark_prices(&mut self, scale: Scale) -> Result<(), ForkError> {
         self.update(|_| true, Some(scale))
     }
@@ -192,12 +246,14 @@ impl<'a> Phoenix<'a> {
 
     /// Brings every market's price state to the current slot, keeping its prices and how
     /// much older than its mark price each part is: Phoenix's price keepers kept
-    /// publishing the same prices.
+    /// publishing the same prices. Each of its market makers' splines stays as much older
+    /// than the mark price as it was: a ladder of quotes that was live keeps quoting, as its
+    /// market maker kept updating it, and one that had lapsed stays lapsed.
     ///
     /// # Errors
     ///
-    /// [`ForkError::Layout`] if the `PerpAssetMap` is not what Phoenix's views read; then
-    /// nothing changes.
+    /// [`ForkError::Layout`] if the `PerpAssetMap` or a market's splines are not what
+    /// Phoenix's views read; then nothing changes.
     pub fn restamp(&mut self) -> Result<(), ForkError> {
         self.update(|_| true, None)
     }
@@ -217,6 +273,31 @@ impl<'a> Phoenix<'a> {
             perp_asset_map: self.fork.address("phoenix.perp_asset_map")?,
             trader,
         });
+        self.view(view, "view_margin")
+    }
+
+    /// A market's best bid and ask, mark price and index price as Phoenix reports them:
+    /// Hawkeye's `ViewBbo`, simulated. It costs about 300,000 compute units.
+    ///
+    /// # Errors
+    ///
+    /// [`ForkError::Transaction`] if the view fails, and [`ForkError::Layout`] if what it
+    /// returns is not a BBO view.
+    pub fn bbo(&self, market: &PhoenixMarket) -> Result<ViewBboReturn, ForkError> {
+        let view = create_hawkeye_view_bbo_ix(HawkeyeBboViewAccounts {
+            phoenix_program_id: self.fork.address(ETERNAL)?,
+            global_config: self.fork.address("phoenix.global_config")?,
+            global_trader_index: vec![self.fork.address("phoenix.global_trader_index")?],
+            active_trader_buffer: vec![self.fork.address("phoenix.active_trader_buffer")?],
+            perp_asset_map: self.fork.address("phoenix.perp_asset_map")?,
+            orderbook: market.orderbook,
+            spline_collection: market.splines,
+        });
+        self.view(view, "view_bbo")
+    }
+
+    /// Simulates one of Hawkeye's views, and decodes what it returns as a `kind`.
+    fn view<T: Pod>(&self, view: Instruction, kind: &'static str) -> Result<T, ForkError> {
         if view.program_id != self.fork.address("phoenix_hawkeye")? {
             return Err(layout(
                 "phoenix_hawkeye",
@@ -234,8 +315,7 @@ impl<'a> Phoenix<'a> {
                 "another program set the return data",
             ));
         }
-        decode_hawkeye_return(&data, "view_margin")
-            .map_err(|error| layout("phoenix_hawkeye", error))
+        decode_hawkeye_return(&data, kind).map_err(|error| layout("phoenix_hawkeye", error))
     }
 
     fn asset_map(&self) -> Result<(Address, Account), ForkError> {
@@ -261,20 +341,23 @@ impl<'a> Phoenix<'a> {
         })
     }
 
-    /// Restamps every market `select` picks and moves its prices by `scale`, then writes
-    /// the map once, so that an error leaves it as it was.
+    /// Restamps every market `select` picks and moves its prices by `scale`, its market
+    /// makers' splines with them where the snapshot carries them, then writes each account
+    /// once, so that an error leaves them as they were.
     fn update(
         &mut self,
         select: impl Fn(&str) -> bool,
         scale: Option<Scale>,
     ) -> Result<(), ForkError> {
         let slot = self.fork.clock().slot;
+        let program = self.fork.address(ETERNAL)?;
         let (address, mut account) = self.asset_map()?;
+        let mut quotes = Vec::new();
         for mut market in price_slots(&account.data)? {
             if !select(&market.symbol) {
                 continue;
             }
-            restamp(&mut market.price, slot).map_err(|reason| {
+            let age = restamp(&mut market.price, slot).map_err(|reason| {
                 layout(
                     "phoenix.perp_asset_map",
                     format!("{}: {reason}", market.symbol),
@@ -284,17 +367,31 @@ impl<'a> Phoenix<'a> {
                 rescale(&mut market.price.mark_price, scale, &market.symbol)?;
             }
             write_price(&mut account.data, market.start, &market.price)?;
+            let splines = splines_of(&market.orderbook, &program);
+            if let Some(mut ladders) = self
+                .fork
+                .account(&splines)
+                .filter(|ladders| ladders.owner == program)
+            {
+                splines::requote(&mut ladders.data, age, scale, &market.symbol)?;
+                quotes.push((splines, ladders));
+            }
         }
-        self.fork.set_account(address, account)
+        self.fork.set_account(address, account)?;
+        for (address, ladders) in quotes {
+            self.fork.set_account(address, ladders)?;
+        }
+        Ok(())
     }
 }
 
 /// The slot of an active perp market in the `PerpAssetMap`: its symbol, where it starts,
-/// and its price state.
+/// its price state, and its order book.
 struct PriceSlot {
     symbol: String,
     start: usize,
     price: PriceComponent,
+    orderbook: Address,
 }
 
 impl PriceSlot {
@@ -385,6 +482,7 @@ fn price_slot(
         symbol: symbol.to_owned(),
         start,
         price,
+        orderbook: Address::new_from_array(entry.metadata.static_market_params().market_account),
     })
 }
 
@@ -404,8 +502,8 @@ fn write_price(data: &mut [u8], start: usize, price: &PriceComponent) -> Result<
 /// Moves every stamp of `price` forward by the age of its mark price at `slot`: the mark
 /// price is then set at `slot`, and each part is as much older than it as it was. The
 /// oracles' answer times, in milliseconds, move at mainnet's pace. Unset stamps (zero)
-/// stay unset.
-fn restamp(price: &mut PriceComponent, slot: u64) -> Result<(), String> {
+/// stay unset. Returns the age, the slots each stamp moved.
+fn restamp(price: &mut PriceComponent, slot: u64) -> Result<u64, String> {
     let set_at = price.mark_price.price.slot;
     let slots = slot.checked_sub(set_at).ok_or_else(|| {
         format!("its mark price is set at slot {set_at}, after the clock's {slot}")
@@ -434,7 +532,13 @@ fn restamp(price: &mut PriceComponent, slot: u64) -> Result<(), String> {
     for part in parts(mark) {
         later(&mut part.slot, slots)?;
     }
-    Ok(())
+    Ok(slots)
+}
+
+/// The splines account of the market whose order book is `orderbook`: a program address of
+/// Phoenix's for the book.
+fn splines_of(orderbook: &Address, program: &Address) -> Address {
+    Address::find_program_address(&[SPLINES_SEED, orderbook.as_ref()], program).0
 }
 
 /// Moves every price of a market's price state by `scale`.

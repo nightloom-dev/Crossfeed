@@ -2,6 +2,7 @@ packages:
   - "packages/*"
   - "apps/*"
   - "services/*"
+  - "scripts/close-all"
 
 # Dependencies are at least two weeks old when they are added: a compromised release is
 # usually caught and pulled within days.

@@ -21,7 +21,7 @@
 use core::ops::Range;
 
 use phoenix_rise_ix::sha2_const;
-use pinocchio::account_info::AccountInfo;
+use pinocchio::account_info::{AccountInfo, Ref};
 use pinocchio::instruction::Seed;
 use pinocchio::program_error::ProgramError;
 use pinocchio::pubkey::Pubkey;
@@ -806,6 +806,7 @@ impl<'a> Market<'a> {
 /// 11. and 12. `[writable]` the third's, likewise.
 pub struct Markets<'a> {
     markets: [Option<Market<'a>>; MAX_MARKETS],
+    perp_asset_map: &'a AccountInfo,
 }
 
 impl<'a> Markets<'a> {
@@ -915,12 +916,29 @@ impl<'a> Markets<'a> {
                 pinned,
             });
         }
-        Ok(Self { markets })
+        Ok(Self {
+            markets,
+            perp_asset_map,
+        })
     }
 
     /// The pinned markets, at their places in the configuration; `None` where none is.
     pub fn markets(&self) -> impl Iterator<Item = Option<&Market<'a>>> {
         self.markets.iter().map(Option::as_ref)
+    }
+
+    /// The data of Phoenix's perp asset map, borrowed to read the markets' oracle prices
+    /// ([`super::asset_map`]). The account is the one at Phoenix's address, checked by
+    /// [`Self::new`], and Eternal's: only Eternal writes it.
+    ///
+    /// # Errors
+    /// [`PhoenixError::WrongExchangeAccount`] if Eternal does not own the account; a borrow
+    /// error if its data is borrowed mutably.
+    pub fn asset_map(&self) -> Result<Ref<'a, [u8]>, ProgramError> {
+        if !self.perp_asset_map.is_owned_by(&ETERNAL) {
+            return Err(PhoenixError::WrongExchangeAccount.into());
+        }
+        self.perp_asset_map.try_borrow_data()
     }
 }
 
