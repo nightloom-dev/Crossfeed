@@ -1,6 +1,6 @@
 {
   "round": 1,
-  "phase": "review",
+  "phase": "fix",
   "maxRounds": 20,
   "target": 9,
   "passesNeeded": 2,
@@ -9,5 +9,12 @@
   "excluded": [
     "/ (landing page): not captured, not scored, not changed"
   ],
-  "history": []
+  "history": [
+    {
+      "round": 1,
+      "opus": 6,
+      "fable": 6,
+      "passed": false
+    }
+  ]
 }
