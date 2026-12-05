@@ -1,0 +1,21 @@
+{
+  "name": "@ballast/preflight",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Read-only checks before a live run on mainnet: the program, the venues, the keeper and the owner's wallet.",
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "check": "vite build && node dist/main.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ballast/close-all": "workspace:*",
+    "@ballast/sdk": "workspace:*",
+    "@solana/kit": "8.6.0"
+  },
+  "devDependencies": {
+    "vite": "8.3.8"
+  }
+}

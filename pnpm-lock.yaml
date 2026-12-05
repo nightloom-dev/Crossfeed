@@ -49,6 +49,22 @@ importers:
         specifier: 8.3.8
         version: 8.3.8(@types/node@22.20.5)
 
+  apps/preflight:
+    dependencies:
+      '@ballast/close-all':
+        specifier: workspace:*
+        version: link:../../scripts/close-all
+      '@ballast/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
+      '@solana/kit':
+        specifier: 8.6.0
+        version: 8.6.0(typescript@7.0.2)
+    devDependencies:
+      vite:
+        specifier: 8.3.8
+        version: 8.3.8(@types/node@22.20.5)
+
   apps/prototype:
     dependencies:
       '@ballast/copy':
