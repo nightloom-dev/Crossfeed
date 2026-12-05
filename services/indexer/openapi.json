@@ -1,0 +1,2132 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Ballast indexer",
+    "version": "1.0.0",
+    "summary": "Ballast accounts' history and the product's metrics, from the program's events.",
+    "description": "Read only, from what the indexer keeps (docs/adr/0017-indexer.md). Every answer says its commitment: confirmed items may still be rolled back. 64-bit integers are decimal strings. Paths under /v1 change only compatibly: a field may be added, never removed or changed; anything else is /v2. The indexer is not on the safety path: nothing that protects an account reads it."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8080",
+      "description": "The default of indexer.example.json"
+    }
+  ],
+  "paths": {
+    "/v1/metrics": {
+      "get": {
+        "operationId": "globalMetrics",
+        "summary": "The product's metrics over every account",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Commitment"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The metrics as the last tick left them.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GlobalMetrics"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "503": {
+            "description": "The indexer has not finished its first tick.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/accounts": {
+      "get": {
+        "operationId": "accounts",
+        "summary": "The accounts, by address",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Commitment"
+          },
+          {
+            "name": "owner",
+            "in": "query",
+            "required": false,
+            "description": "Only the accounts this wallet created.",
+            "schema": {
+              "$ref": "#/components/schemas/Address"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "description": "Only accounts whose address sorts after this one: the next of the previous page.",
+            "schema": {
+              "$ref": "#/components/schemas/Address"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of accounts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          }
+        }
+      }
+    },
+    "/v1/accounts/{address}": {
+      "get": {
+        "operationId": "account",
+        "summary": "An account's figures",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Account"
+          },
+          {
+            "$ref": "#/components/parameters/Commitment"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The account's figures.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/v1/accounts/{address}/events": {
+      "get": {
+        "operationId": "accountEvents",
+        "summary": "An account's events",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Account"
+          },
+          {
+            "$ref": "#/components/parameters/Commitment"
+          },
+          {
+            "$ref": "#/components/parameters/Before"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of them.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/v1/accounts/{address}/protections": {
+      "get": {
+        "operationId": "accountProtections",
+        "summary": "The remedies the autopilot ran on an account",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Account"
+          },
+          {
+            "$ref": "#/components/parameters/Commitment"
+          },
+          {
+            "$ref": "#/components/parameters/Before"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of them.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProtectionPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/v1/accounts/{address}/withdrawals": {
+      "get": {
+        "operationId": "accountWithdrawals",
+        "summary": "The autopilot's withdrawals for an account, paid and unpaid",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Account"
+          },
+          {
+            "$ref": "#/components/parameters/Commitment"
+          },
+          {
+            "$ref": "#/components/parameters/Before"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of them.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WithdrawalPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/v1/accounts/{address}/settings": {
+      "get": {
+        "operationId": "accountSettings",
+        "summary": "An account's settings changes",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Account"
+          },
+          {
+            "$ref": "#/components/parameters/Commitment"
+          },
+          {
+            "$ref": "#/components/parameters/Before"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of them.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "health",
+        "summary": "Whether ingestion keeps up, for the orchestrator",
+        "tags": ["operation"],
+        "responses": {
+          "200": {
+            "description": "It keeps up.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No tick ended well for longer than staleAfter.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/metrics": {
+      "get": {
+        "operationId": "prometheus",
+        "summary": "The indexer's own metrics, for Prometheus",
+        "tags": ["operation"],
+        "responses": {
+          "200": {
+            "description": "Prometheus' text format.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Int": {
+        "type": "string",
+        "pattern": "^-?[0-9]+$",
+        "description": "A 64-bit integer, or a sum or difference of them, as a decimal string.",
+        "examples": ["-250000000"]
+      },
+      "UInt": {
+        "type": "string",
+        "pattern": "^[0-9]+$",
+        "description": "An unsigned 64-bit integer, or a sum of them, as a decimal string.",
+        "examples": ["18446744073709551615"]
+      },
+      "Byte": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 255,
+        "description": "A value this version of the indexer does not name (ADR 0005): kept as the program wrote it."
+      },
+      "U32": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 4294967295
+      },
+      "Address": {
+        "type": "string",
+        "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$",
+        "description": "A Solana address, base58."
+      },
+      "Signature": {
+        "type": "string",
+        "pattern": "^[1-9A-HJ-NP-Za-km-z]{64,88}$",
+        "description": "A transaction signature, base58."
+      },
+      "Hex": {
+        "type": "string",
+        "pattern": "^([0-9a-f]{2})*$",
+        "description": "Bytes, as lowercase hex."
+      },
+      "Commitment": {
+        "type": "string",
+        "enum": ["confirmed", "finalized"],
+        "description": "confirmed: landed, and may still be rolled back. finalized: never rolled back."
+      },
+      "Error": {
+        "type": "object",
+        "description": "Why the request was refused.",
+        "required": ["error"],
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "Ref": {
+        "type": "object",
+        "description": "Where an event landed. time is the Unix time the program's rules used.",
+        "required": ["seq", "signature", "slot", "time", "commitment"],
+        "additionalProperties": false,
+        "properties": {
+          "seq": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "signature": {
+            "$ref": "#/components/schemas/Signature"
+          },
+          "slot": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "time": {
+            "$ref": "#/components/schemas/Int"
+          },
+          "commitment": {
+            "$ref": "#/components/schemas/Commitment"
+          }
+        }
+      },
+      "LendingHealth": {
+        "type": "object",
+        "description": "The lending venue's health, in base units of USDC.",
+        "required": ["collateral", "debt", "allowedDebt", "liquidationDebt"],
+        "additionalProperties": false,
+        "properties": {
+          "collateral": {
+            "$ref": "#/components/schemas/Int"
+          },
+          "debt": {
+            "$ref": "#/components/schemas/Int"
+          },
+          "allowedDebt": {
+            "$ref": "#/components/schemas/Int"
+          },
+          "liquidationDebt": {
+            "$ref": "#/components/schemas/Int"
+          }
+        }
+      },
+      "TradingHealth": {
+        "type": "object",
+        "description": "The trading venue's health, in base units of USDC.",
+        "required": ["equity", "maintenance", "initial", "notional", "withdrawable"],
+        "additionalProperties": false,
+        "properties": {
+          "equity": {
+            "$ref": "#/components/schemas/Int"
+          },
+          "maintenance": {
+            "$ref": "#/components/schemas/Int"
+          },
+          "initial": {
+            "$ref": "#/components/schemas/Int"
+          },
+          "notional": {
+            "$ref": "#/components/schemas/Int"
+          },
+          "withdrawable": {
+            "$ref": "#/components/schemas/Int"
+          }
+        }
+      },
+      "Portfolio": {
+        "type": "object",
+        "required": ["lending", "trading"],
+        "additionalProperties": false,
+        "properties": {
+          "lending": {
+            "$ref": "#/components/schemas/LendingHealth"
+          },
+          "trading": {
+            "$ref": "#/components/schemas/TradingHealth"
+          }
+        }
+      },
+      "EventHealth": {
+        "type": "object",
+        "required": ["kind", "lending", "trading"],
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": ["none", "lending", "trading"]
+              },
+              {
+                "$ref": "#/components/schemas/Byte"
+              }
+            ]
+          },
+          "lending": {
+            "$ref": "#/components/schemas/LendingHealth"
+          },
+          "trading": {
+            "$ref": "#/components/schemas/TradingHealth"
+          }
+        }
+      },
+      "Settings": {
+        "type": "object",
+        "required": [
+          "mode",
+          "trading",
+          "lending",
+          "maxSlippage",
+          "returnThreshold",
+          "deleverageOrder"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": ["off", "warnOnly", "protect"]
+              },
+              {
+                "$ref": "#/components/schemas/Byte"
+              }
+            ]
+          },
+          "trading": {
+            "type": "object",
+            "required": ["min", "target", "max"],
+            "additionalProperties": false,
+            "properties": {
+              "min": {
+                "$ref": "#/components/schemas/U32"
+              },
+              "target": {
+                "$ref": "#/components/schemas/U32"
+              },
+              "max": {
+                "$ref": "#/components/schemas/U32"
+              }
+            }
+          },
+          "lending": {
+            "type": "object",
+            "required": ["target", "trigger", "borrowCapLtv"],
+            "additionalProperties": false,
+            "properties": {
+              "target": {
+                "$ref": "#/components/schemas/U32"
+              },
+              "trigger": {
+                "$ref": "#/components/schemas/U32"
+              },
+              "borrowCapLtv": {
+                "$ref": "#/components/schemas/U32"
+              }
+            }
+          },
+          "maxSlippage": {
+            "$ref": "#/components/schemas/U32"
+          },
+          "returnThreshold": {
+            "$ref": "#/components/schemas/Int"
+          },
+          "deleverageOrder": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": ["tradingFirst", "lendingFirst"]
+              },
+              {
+                "$ref": "#/components/schemas/Byte"
+              }
+            ]
+          }
+        }
+      },
+      "SettingsChanged": {
+        "type": "object",
+        "description": "The account's settings changed, or will once their delay has passed.",
+        "required": [
+          "name",
+          "version",
+          "account",
+          "seq",
+          "slot",
+          "unixTimestamp",
+          "change",
+          "effectiveAt",
+          "settings"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "const": "SettingsChanged"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 255
+          },
+          "account": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "seq": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "slot": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "unixTimestamp": {
+            "$ref": "#/components/schemas/Int"
+          },
+          "change": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": ["created", "applied", "scheduled", "appliedAfterDelay"]
+              },
+              {
+                "$ref": "#/components/schemas/Byte"
+              }
+            ]
+          },
+          "effectiveAt": {
+            "$ref": "#/components/schemas/Int"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/Settings"
+          },
+          "rest": {
+            "$ref": "#/components/schemas/Hex"
+          }
+        }
+      },
+      "VenueOpened": {
+        "type": "object",
+        "description": "A venue was opened, or its account created again.",
+        "required": [
+          "name",
+          "version",
+          "account",
+          "seq",
+          "slot",
+          "unixTimestamp",
+          "venue",
+          "reopened"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "const": "VenueOpened"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 255
+          },
+          "account": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "seq": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "slot": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "unixTimestamp": {
+            "$ref": "#/components/schemas/Int"
+          },
+          "venue": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": ["kamino", "phoenix"]
+              },
+              {
+                "$ref": "#/components/schemas/Byte"
+              }
+            ]
+          },
+          "reopened": {
+            "type": "boolean"
+          },
+          "rest": {
+            "$ref": "#/components/schemas/Hex"
+          }
+        }
+      },
+      "FundsMoved": {
+        "type": "object",
+        "description": "Funds moved between the account and a venue, or to its owner.",
+        "required": [
+          "name",
+          "version",
+          "account",
+          "seq",
+          "slot",
+          "unixTimestamp",
+          "operation",
+          "mint",
+          "amount",
+          "queued",
+          "health"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "const": "FundsMoved"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 255
+          },
+          "account": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "seq": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "slot": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "unixTimestamp": {
+            "$ref": "#/components/schemas/Int"
+          },
+          "operation": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "depositCollateral",
+                  "withdrawCollateral",
+                  "borrow",
+                  "repay",
+                  "depositMargin",
+                  "withdrawMargin",
+                  "claimMargin",
+                  "withdrawTokens",
+                  "closeTokenAccount",
+                  "withdrawLamports"
+                ]
+              },
+              {
+                "$ref": "#/components/schemas/Byte"
+              }
+            ]
+          },
+          "mint": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "queued": {
+            "type": "boolean"
+          },
+          "health": {
+            "$ref": "#/components/schemas/EventHealth"
+          },
+          "rest": {
+            "$ref": "#/components/schemas/Hex"
+          }
+        }
+      },
+      "OrderSent": {
+        "type": "object",
+        "description": "An order was sent to the trading venue, or its orders on a market cancelled.",
+        "required": [
+          "name",
+          "version",
+          "account",
+          "seq",
+          "slot",
+          "unixTimestamp",
+          "action",
+          "assetId",
+          "side",
+          "baseLots",
+          "priceLimit",
+          "health"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "const": "OrderSent"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 255
+          },
+          "account": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "seq": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "slot": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "unixTimestamp": {
+            "$ref": "#/components/schemas/Int"
+          },
+          "action": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": ["placed", "reduced", "cancelled"]
+              },
+              {
+                "$ref": "#/components/schemas/Byte"
+              }
+            ]
+          },
+          "assetId": {
+            "$ref": "#/components/schemas/U32"
+          },
+          "side": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": ["buy", "sell"]
+              },
+              {
+                "$ref": "#/components/schemas/Byte"
+              }
+            ]
+          },
+          "baseLots": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "priceLimit": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "health": {
+            "$ref": "#/components/schemas/EventHealth"
+          },
+          "rest": {
+            "$ref": "#/components/schemas/Hex"
+          }
+        }
+      },
+      "Protected": {
+        "type": "object",
+        "description": "The autopilot ran a remedy on the account (ADR 0009); remedy is its instruction's tag.",
+        "required": [
+          "name",
+          "version",
+          "account",
+          "seq",
+          "slot",
+          "unixTimestamp",
+          "remedy",
+          "caller",
+          "amount",
+          "fractionBps",
+          "queued",
+          "before",
+          "after"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "const": "Protected"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 255
+          },
+          "account": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "seq": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "slot": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "unixTimestamp": {
+            "$ref": "#/components/schemas/Int"
+          },
+          "remedy": {
+            "$ref": "#/components/schemas/Byte"
+          },
+          "caller": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "fractionBps": {
+            "$ref": "#/components/schemas/U32"
+          },
+          "queued": {
+            "type": "boolean"
+          },
+          "before": {
+            "$ref": "#/components/schemas/Portfolio"
+          },
+          "after": {
+            "$ref": "#/components/schemas/Portfolio"
+          },
+          "rest": {
+            "$ref": "#/components/schemas/Hex"
+          }
+        }
+      },
+      "WithdrawalFinished": {
+        "type": "object",
+        "description": "The autopilot's withdrawal was cleared: repaid, or not found in time.",
+        "required": [
+          "name",
+          "version",
+          "account",
+          "seq",
+          "slot",
+          "unixTimestamp",
+          "caller",
+          "remedy",
+          "requested",
+          "unwrapped",
+          "repaid"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "const": "WithdrawalFinished"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 255
+          },
+          "account": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "seq": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "slot": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "unixTimestamp": {
+            "$ref": "#/components/schemas/Int"
+          },
+          "caller": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "remedy": {
+            "$ref": "#/components/schemas/Byte"
+          },
+          "requested": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "unwrapped": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "repaid": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "rest": {
+            "$ref": "#/components/schemas/Hex"
+          }
+        }
+      },
+      "WithdrawalUnpaid": {
+        "type": "object",
+        "description": "The payout of the autopilot's withdrawal was first not found.",
+        "required": [
+          "name",
+          "version",
+          "account",
+          "seq",
+          "slot",
+          "unixTimestamp",
+          "caller",
+          "remedy",
+          "requested",
+          "clearableFrom"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "const": "WithdrawalUnpaid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 255
+          },
+          "account": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "seq": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "slot": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "unixTimestamp": {
+            "$ref": "#/components/schemas/Int"
+          },
+          "caller": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "remedy": {
+            "$ref": "#/components/schemas/Byte"
+          },
+          "requested": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "clearableFrom": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "rest": {
+            "$ref": "#/components/schemas/Hex"
+          }
+        }
+      },
+      "UnknownEvent": {
+        "type": "object",
+        "description": "An event of a type this version of the indexer does not know: kept, not decoded (ADR 0005).",
+        "required": ["name", "discriminator", "version", "bytes"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "const": "Unknown"
+          },
+          "discriminator": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          },
+          "bytes": {
+            "$ref": "#/components/schemas/Hex"
+          }
+        }
+      },
+      "Event": {
+        "description": "An event as the program emitted it and the SDK decoded it. A newer version than the SDK knows carries the bytes after what it knows in rest.",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/SettingsChanged"
+          },
+          {
+            "$ref": "#/components/schemas/VenueOpened"
+          },
+          {
+            "$ref": "#/components/schemas/FundsMoved"
+          },
+          {
+            "$ref": "#/components/schemas/OrderSent"
+          },
+          {
+            "$ref": "#/components/schemas/Protected"
+          },
+          {
+            "$ref": "#/components/schemas/WithdrawalFinished"
+          },
+          {
+            "$ref": "#/components/schemas/WithdrawalUnpaid"
+          },
+          {
+            "$ref": "#/components/schemas/UnknownEvent"
+          }
+        ]
+      },
+      "EventRecord": {
+        "type": "object",
+        "description": "One of the account's events, where it landed. blockTime is the node's time for the block.",
+        "required": ["seq", "signature", "slot", "blockTime", "commitment", "event"],
+        "additionalProperties": false,
+        "properties": {
+          "seq": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "signature": {
+            "$ref": "#/components/schemas/Signature"
+          },
+          "slot": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "blockTime": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Int"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "commitment": {
+            "$ref": "#/components/schemas/Commitment"
+          },
+          "event": {
+            "$ref": "#/components/schemas/Event"
+          }
+        }
+      },
+      "SettingsRecord": {
+        "type": "object",
+        "description": "A change of the account's settings.",
+        "required": [
+          "seq",
+          "signature",
+          "slot",
+          "time",
+          "commitment",
+          "change",
+          "effectiveAt",
+          "settings"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "seq": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "signature": {
+            "$ref": "#/components/schemas/Signature"
+          },
+          "slot": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "time": {
+            "$ref": "#/components/schemas/Int"
+          },
+          "commitment": {
+            "$ref": "#/components/schemas/Commitment"
+          },
+          "change": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": ["created", "applied", "scheduled", "appliedAfterDelay"]
+              },
+              {
+                "$ref": "#/components/schemas/Byte"
+              }
+            ]
+          },
+          "effectiveAt": {
+            "$ref": "#/components/schemas/Int"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/Settings"
+          }
+        }
+      },
+      "ProtectionRecord": {
+        "type": "object",
+        "description": "A remedy the autopilot ran on the account.",
+        "required": [
+          "seq",
+          "signature",
+          "slot",
+          "time",
+          "commitment",
+          "remedy",
+          "caller",
+          "amount",
+          "fractionBps",
+          "queued",
+          "before",
+          "after"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "seq": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "signature": {
+            "$ref": "#/components/schemas/Signature"
+          },
+          "slot": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "time": {
+            "$ref": "#/components/schemas/Int"
+          },
+          "commitment": {
+            "$ref": "#/components/schemas/Commitment"
+          },
+          "remedy": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": ["topUpTrading", "repayLending", "returnExcess", "reduceTrading"]
+              },
+              {
+                "$ref": "#/components/schemas/Byte"
+              }
+            ],
+            "description": "The remedy, by name; another instruction's tag as a number."
+          },
+          "caller": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "fractionBps": {
+            "$ref": "#/components/schemas/U32"
+          },
+          "queued": {
+            "type": "boolean"
+          },
+          "before": {
+            "$ref": "#/components/schemas/Portfolio"
+          },
+          "after": {
+            "$ref": "#/components/schemas/Portfolio"
+          }
+        }
+      },
+      "WithdrawalRecord": {
+        "type": "object",
+        "description": "A withdrawal of the autopilot's from the trading venue, and where it stands. request is null when its remedy's event is not indexed.",
+        "required": [
+          "seq",
+          "remedy",
+          "requested",
+          "status",
+          "queued",
+          "request",
+          "missed",
+          "finished",
+          "repaid"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "seq": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "remedy": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": ["topUpTrading", "repayLending", "returnExcess", "reduceTrading"]
+              },
+              {
+                "$ref": "#/components/schemas/Byte"
+              }
+            ],
+            "description": "The remedy, by name; another instruction's tag as a number."
+          },
+          "requested": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "missed", "paid", "unpaid"],
+            "description": "pending: Phoenix holds it in its queue. missed: its payout was first not found. paid: repaid, or paid at once. unpaid: the window passed without it."
+          },
+          "queued": {
+            "type": "boolean"
+          },
+          "request": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "missed": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": ["seq", "signature", "slot", "time", "commitment", "clearableFrom"],
+                "additionalProperties": false,
+                "properties": {
+                  "seq": {
+                    "$ref": "#/components/schemas/UInt"
+                  },
+                  "signature": {
+                    "$ref": "#/components/schemas/Signature"
+                  },
+                  "slot": {
+                    "$ref": "#/components/schemas/UInt"
+                  },
+                  "time": {
+                    "$ref": "#/components/schemas/Int"
+                  },
+                  "commitment": {
+                    "$ref": "#/components/schemas/Commitment"
+                  },
+                  "clearableFrom": {
+                    "$ref": "#/components/schemas/UInt"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "finished": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": ["seq", "signature", "slot", "time", "commitment", "unwrapped"],
+                "additionalProperties": false,
+                "properties": {
+                  "seq": {
+                    "$ref": "#/components/schemas/UInt"
+                  },
+                  "signature": {
+                    "$ref": "#/components/schemas/Signature"
+                  },
+                  "slot": {
+                    "$ref": "#/components/schemas/UInt"
+                  },
+                  "time": {
+                    "$ref": "#/components/schemas/Int"
+                  },
+                  "commitment": {
+                    "$ref": "#/components/schemas/Commitment"
+                  },
+                  "unwrapped": {
+                    "$ref": "#/components/schemas/UInt"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repaid": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UInt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "Collateral": {
+        "type": "object",
+        "description": "The owner's collateral of one mint, in its base units.",
+        "required": ["mint", "deposited", "withdrawn", "net"],
+        "additionalProperties": false,
+        "properties": {
+          "mint": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "deposited": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "withdrawn": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "net": {
+            "$ref": "#/components/schemas/Int"
+          }
+        }
+      },
+      "Margin": {
+        "type": "object",
+        "description": "The owner's margin, in base units of USDC. counter is ADR 0015's net deposits: deposits add, paid withdrawals and claims subtract, never below zero.",
+        "required": ["deposited", "withdrawn", "queued", "counter"],
+        "additionalProperties": false,
+        "properties": {
+          "deposited": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "withdrawn": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "queued": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "counter": {
+            "$ref": "#/components/schemas/UInt"
+          }
+        }
+      },
+      "AutopilotMargin": {
+        "type": "object",
+        "description": "Margin the autopilot borrowed and deposited, and took back, in base units of USDC.",
+        "required": ["toppedUp", "withdrawn"],
+        "additionalProperties": false,
+        "properties": {
+          "toppedUp": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "withdrawn": {
+            "$ref": "#/components/schemas/UInt"
+          }
+        }
+      },
+      "Autopilot": {
+        "type": "object",
+        "description": "The autopilot's work. An episode is a run of protective remedies no more than an hour apart; it prevented a liquidation if its last remedy left both venues above their liquidation lines, and is unresolved otherwise. protectedValue is the endangered venue's value before each prevented episode: exposure, not the loss avoided (ADR 0017, A1 and A2).",
+        "required": [
+          "protections",
+          "byRemedy",
+          "episodes",
+          "preventedLiquidations",
+          "unresolved",
+          "protectedValue",
+          "moved"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "protections": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "byRemedy": {
+            "type": "object",
+            "required": ["topUpTrading", "repayLending", "returnExcess", "reduceTrading", "other"],
+            "additionalProperties": false,
+            "properties": {
+              "topUpTrading": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "repayLending": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "returnExcess": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "reduceTrading": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "other": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "episodes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "preventedLiquidations": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unresolved": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "protectedValue": {
+            "$ref": "#/components/schemas/UInt"
+          },
+          "moved": {
+            "$ref": "#/components/schemas/UInt"
+          }
+        }
+      },
+      "Withdrawals": {
+        "type": "object",
+        "required": ["pending", "missed", "paid", "unpaid"],
+        "additionalProperties": false,
+        "properties": {
+          "pending": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "missed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "paid": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unpaid": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "Orders": {
+        "type": "object",
+        "required": ["placed", "reduced", "cancelled", "other"],
+        "additionalProperties": false,
+        "properties": {
+          "placed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "reduced": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cancelled": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "other": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "AccountSummary": {
+        "type": "object",
+        "description": "An account's history folded into its figures, in one view. owner is null when the account's creation is not indexed.",
+        "required": [
+          "address",
+          "commitment",
+          "owner",
+          "created",
+          "events",
+          "settings",
+          "venues",
+          "flows",
+          "autopilot",
+          "withdrawals",
+          "orders",
+          "lastKnown"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "commitment": {
+            "$ref": "#/components/schemas/Commitment"
+          },
+          "owner": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Address"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "events": {
+            "type": "object",
+            "description": "missing counts the seqs below the last that the indexer has no event for: the figures are partial while it is not zero. conflicts counts seqs with more than one event, a rollback not yet settled.",
+            "required": [
+              "count",
+              "lastSeq",
+              "missing",
+              "firstMissing",
+              "conflicts",
+              "unknown",
+              "newer"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "lastSeq": {
+                "$ref": "#/components/schemas/UInt"
+              },
+              "missing": {
+                "$ref": "#/components/schemas/UInt"
+              },
+              "firstMissing": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/UInt"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "conflicts": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "unknown": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "newer": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "settings": {
+            "type": "object",
+            "required": ["inForce", "pending"],
+            "additionalProperties": false,
+            "properties": {
+              "inForce": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Settings"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "pending": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": ["settings", "effectiveAt"],
+                    "additionalProperties": false,
+                    "properties": {
+                      "settings": {
+                        "$ref": "#/components/schemas/Settings"
+                      },
+                      "effectiveAt": {
+                        "$ref": "#/components/schemas/Int"
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "venues": {
+            "type": "object",
+            "required": ["kamino", "phoenix", "reopened"],
+            "additionalProperties": false,
+            "properties": {
+              "kamino": {
+                "type": "boolean"
+              },
+              "phoenix": {
+                "type": "boolean"
+              },
+              "reopened": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "flows": {
+            "type": "object",
+            "required": ["collateral", "margin", "borrowed", "repaid", "autopilot"],
+            "additionalProperties": false,
+            "properties": {
+              "collateral": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Collateral"
+                }
+              },
+              "margin": {
+                "$ref": "#/components/schemas/Margin"
+              },
+              "borrowed": {
+                "$ref": "#/components/schemas/UInt"
+              },
+              "repaid": {
+                "$ref": "#/components/schemas/UInt"
+              },
+              "autopilot": {
+                "$ref": "#/components/schemas/AutopilotMargin"
+              }
+            }
+          },
+          "autopilot": {
+            "$ref": "#/components/schemas/Autopilot"
+          },
+          "withdrawals": {
+            "$ref": "#/components/schemas/Withdrawals"
+          },
+          "orders": {
+            "$ref": "#/components/schemas/Orders"
+          },
+          "lastKnown": {
+            "type": "object",
+            "description": "The last health an event carried for each venue, as the program read it then: not the venue's health now.",
+            "required": ["lending", "trading"],
+            "additionalProperties": false,
+            "properties": {
+              "lending": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": ["seq", "signature", "slot", "time", "commitment", "health"],
+                    "additionalProperties": false,
+                    "properties": {
+                      "seq": {
+                        "$ref": "#/components/schemas/UInt"
+                      },
+                      "signature": {
+                        "$ref": "#/components/schemas/Signature"
+                      },
+                      "slot": {
+                        "$ref": "#/components/schemas/UInt"
+                      },
+                      "time": {
+                        "$ref": "#/components/schemas/Int"
+                      },
+                      "commitment": {
+                        "$ref": "#/components/schemas/Commitment"
+                      },
+                      "health": {
+                        "$ref": "#/components/schemas/LendingHealth"
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "trading": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": ["seq", "signature", "slot", "time", "commitment", "health"],
+                    "additionalProperties": false,
+                    "properties": {
+                      "seq": {
+                        "$ref": "#/components/schemas/UInt"
+                      },
+                      "signature": {
+                        "$ref": "#/components/schemas/Signature"
+                      },
+                      "slot": {
+                        "$ref": "#/components/schemas/UInt"
+                      },
+                      "time": {
+                        "$ref": "#/components/schemas/Int"
+                      },
+                      "commitment": {
+                        "$ref": "#/components/schemas/Commitment"
+                      },
+                      "health": {
+                        "$ref": "#/components/schemas/TradingHealth"
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "GlobalMetrics": {
+        "type": "object",
+        "description": "The product's metrics over every account (ballast.md section 11).",
+        "required": [
+          "commitment",
+          "indexed",
+          "accounts",
+          "autopilot",
+          "withdrawals",
+          "flows",
+          "orders",
+          "notComputable"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "commitment": {
+            "$ref": "#/components/schemas/Commitment"
+          },
+          "indexed": {
+            "type": "object",
+            "description": "What the view holds: its newest slot, and the program's transactions and events in it.",
+            "required": ["slot", "transactions", "events"],
+            "additionalProperties": false,
+            "properties": {
+              "slot": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/UInt"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "transactions": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "events": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "accounts": {
+            "type": "object",
+            "required": ["total", "owners", "byMode", "withKamino", "withPhoenix", "incomplete"],
+            "additionalProperties": false,
+            "properties": {
+              "total": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "owners": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "byMode": {
+                "type": "object",
+                "required": ["off", "warnOnly", "protect", "other"],
+                "additionalProperties": false,
+                "properties": {
+                  "off": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "warnOnly": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "protect": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "other": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              },
+              "withKamino": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "withPhoenix": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "incomplete": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "autopilot": {
+            "$ref": "#/components/schemas/Autopilot"
+          },
+          "withdrawals": {
+            "$ref": "#/components/schemas/Withdrawals"
+          },
+          "flows": {
+            "type": "object",
+            "required": ["collateral", "margin", "autopilot"],
+            "additionalProperties": false,
+            "properties": {
+              "collateral": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Collateral"
+                }
+              },
+              "margin": {
+                "$ref": "#/components/schemas/Margin"
+              },
+              "autopilot": {
+                "$ref": "#/components/schemas/AutopilotMargin"
+              }
+            }
+          },
+          "orders": {
+            "$ref": "#/components/schemas/Orders"
+          },
+          "notComputable": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["metric", "reason"],
+              "additionalProperties": false,
+              "properties": {
+                "metric": {
+                  "type": "string",
+                  "enum": [
+                    "amountSaved",
+                    "flightVolume",
+                    "capital",
+                    "kaminoJlpShare",
+                    "yieldingCapitalShare"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The metrics of ballast.md section 11 the program's events cannot give, and why."
+          }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "description": "Whether ingestion keeps up. ok is false when no tick ended well for longer than staleAfter.",
+        "required": ["ok", "lastTick", "finalizedSlot", "unsettled", "quarantined", "missing"],
+        "additionalProperties": false,
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "lastTick": {
+            "type": ["string", "null"],
+            "description": "When a tick last ended well, ISO 8601."
+          },
+          "finalizedSlot": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UInt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unsettled": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "quarantined": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "missing": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "AccountPage": {
+        "type": "object",
+        "description": "Accounts by address. next is null on the last page; otherwise pass it as after.",
+        "required": ["items", "next"],
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountSummary"
+            }
+          },
+          "next": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Address"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "EventPage": {
+        "type": "object",
+        "description": "Newest first, by seq. next is null on the last page; otherwise pass it as before.",
+        "required": ["items", "next"],
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventRecord"
+            }
+          },
+          "next": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UInt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ProtectionPage": {
+        "type": "object",
+        "description": "Newest first, by seq. next is null on the last page; otherwise pass it as before.",
+        "required": ["items", "next"],
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProtectionRecord"
+            }
+          },
+          "next": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UInt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "WithdrawalPage": {
+        "type": "object",
+        "description": "Newest first, by seq. next is null on the last page; otherwise pass it as before.",
+        "required": ["items", "next"],
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WithdrawalRecord"
+            }
+          },
+          "next": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UInt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "SettingsPage": {
+        "type": "object",
+        "description": "Newest first, by seq. next is null on the last page; otherwise pass it as before.",
+        "required": ["items", "next"],
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SettingsRecord"
+            }
+          },
+          "next": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UInt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "parameters": {
+      "Commitment": {
+        "name": "commitment",
+        "in": "query",
+        "required": false,
+        "description": "confirmed (the default): every event landed, each saying whether it is finalized. finalized: only what can no longer be rolled back.",
+        "schema": {
+          "type": "string",
+          "enum": ["confirmed", "finalized"],
+          "default": "confirmed"
+        }
+      },
+      "Limit": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 50
+        }
+      },
+      "Before": {
+        "name": "before",
+        "in": "query",
+        "required": false,
+        "description": "Only items with a seq below this one: the next of the previous page.",
+        "schema": {
+          "$ref": "#/components/schemas/UInt"
+        }
+      },
+      "Account": {
+        "name": "address",
+        "in": "path",
+        "required": true,
+        "description": "The Ballast account.",
+        "schema": {
+          "$ref": "#/components/schemas/Address"
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "A parameter is unknown, repeated or out of range.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "No such path, or no event of this account is indexed in this view.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    }
+  }
+}
