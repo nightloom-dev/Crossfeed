@@ -68,6 +68,76 @@ export const operations = {
     en: "This doesn’t fit in one transaction: {count, plural, one {it needs # signature} other {it needs # signatures}}. After each one your account is in a safe state.",
   },
   "strategy.result.title": { ru: "Стратегия открыта", en: "Strategy opened" },
+  "strategy.result.body": {
+    ru: "Обзор показывает счёт таким, какой он сейчас в сети.",
+    en: "The overview shows the account as the chain has it now.",
+  },
+  "strategy.hedgedJlp.once.note": {
+    ru: "Шаблон открывается на 1×: ваш JLP становится залогом, а заём идёт только на маржу хеджа. 2× не предлагаем: ему нужен обмен, которого программа пока не делает.",
+    en: "The template opens at 1×: your JLP becomes the collateral, and the loan is only the hedge’s margin. 2× is not offered: it needs a swap the program does not do yet.",
+  },
+  "strategy.hedgedJlp.hedgeCut.body": {
+    ru: "Долгий рост цен может заставить автопилот закрыть часть хеджа. Тогда счёт растёт и падает вместе с криптой, пока вы не восстановите хедж.",
+    en: "A long rally can make the autopilot close part of the hedge. The account then rises and falls with crypto prices until you restore the hedge.",
+  },
+  "strategy.hedgedJlp.borrowCap.body": {
+    ru: "На маржу хеджа автопилот занимает не больше {cap} от стоимости залога. Дальше он сокращает хедж.",
+    en: "For the hedge’s margin the autopilot borrows up to {cap} of the collateral’s value. Beyond that it reduces the hedge.",
+  },
+  "strategy.hedgedJlp.backtest.body": {
+    ru: "На истории цен эта стратегия на 1× дала по медиане 6,6 % годовых в окнах, начавшихся в 2026 году, 16,8 % в 2025 и 42,3 % в 2024. Два окна из 30 закончились в минусе, худшее — на 41,7 % годовых. Прошлое ничего не обещает.",
+    en: "On past prices this strategy at 1× made a median of 6.6% a year in the windows that started in 2026, 16.8% in 2025 and 42.3% in 2024. Two windows of 30 lost money, the worst 41.7% a year. The past promises nothing.",
+  },
+  "strategy.open.notEmpty.body": {
+    ru: "На счёте уже есть средства. Шаблон открывается на пустом счёте, а этот пополняется в разделах «Средства» и «Заём».",
+    en: "The account already holds funds. The template opens on an empty account; add to this one from Funds and Loan.",
+  },
+  "strategy.open.resume.note": {
+    ru: "Если уйти посередине, сделанное останется на счёте. Довести можно в разделах «Средства» и «Заём», а выйти — через «Закрыть всё».",
+    en: "If you leave midway, what is done stays in the account. Finish from Funds and Loan, or leave with Close everything.",
+  },
+  "strategy.step.settings.label": {
+    ru: "Поставить пороги автопилота для этой стратегии",
+    en: "Set the autopilot’s thresholds for this strategy",
+  },
+  "strategy.step.collateral.label": {
+    ru: "Внести {amount} в Kamino как залог",
+    en: "Add {amount} to Kamino as collateral",
+  },
+  "strategy.step.loan.label": { ru: "Занять {amount} в Kamino", en: "Borrow {amount} on Kamino" },
+  "strategy.step.margin.label": {
+    ru: "Внести {amount} на Phoenix как маржу",
+    en: "Add {amount} to Phoenix as margin",
+  },
+  "strategy.step.short.label": {
+    ru: "Открыть шорт {amount} на Phoenix",
+    en: "Short {amount} on Phoenix",
+  },
+  "strategy.step.partial.body": {
+    ru: "Phoenix исполнил ордер не целиком: цена ушла дальше проскальзывания. Подпишите ещё раз, чтобы выставить остаток.",
+    en: "Phoenix did not fill the whole order within the slippage. Sign again to place the rest.",
+  },
+  "strategy.short.notPinned.body": {
+    ru: "Счёт не закрепил рынок {asset} на Phoenix, поэтому шаблон не может открыть этот шорт.",
+    en: "The account does not pin Phoenix’s {asset} market, so the template cannot open this short.",
+  },
+  "strategy.short.noMarket.body": {
+    ru: "Phoenix не ответил про рынок {asset}. Попробуйте ещё раз чуть позже.",
+    en: "Phoenix did not answer about the {asset} market. Try again in a moment.",
+  },
+  "strategy.short.notFresh.body": {
+    ru: "Цена {asset} на Phoenix устарела, и у ордера не было бы безопасного предела. Попробуйте ещё раз чуть позже.",
+    en: "Phoenix’s price for {asset} is out of date, so the order would have no safe limit. Try again in a moment.",
+  },
+  "strategy.short.unreadable.body": {
+    ru: "Не удалось прочитать рынок {asset} на Phoenix. Попробуйте ещё раз чуть позже.",
+    en: "Couldn’t read Phoenix’s {asset} market. Try again in a moment.",
+  },
+  "strategy.short.crossed.body": {
+    ru: "После резкого движения цены в книге заявок Phoenix остались заявки по старым ценам, и ордер не помещается в одну транзакцию. Уберите эти заявки отдельной транзакцией, затем подпишите шорт ещё раз.",
+    en: "After a fast price move, Phoenix’s order book holds orders at old prices, and the order doesn’t fit in one transaction. Clear these orders in a transaction of their own, then sign the short again.",
+  },
+  "strategy.short.uncross.button": { ru: "Убрать старые заявки", en: "Clear old orders" },
   "strategy.hedgeDrift.body": {
     ru: "Хедж разошёлся с составом JLP на {drift}. Пересоберите его одной транзакцией.",
     en: "The hedge is {drift} off JLP’s mix. Rebalance it in one transaction.",
@@ -355,9 +425,24 @@ export const operations = {
     en: "You can close everything without our website too, via the CLI. Help explains how.",
   },
   "closeAll.start.button": { ru: "Начать закрытие", en: "Start closing" },
-  "closeAll.start.notYet": {
-    ru: "Пока сайт только показывает оценку. Отправлять шаги он начнёт, когда программа появится в основной сети.",
-    en: "For now the site only shows the estimate. It will send the steps once the program is on mainnet.",
+  "closeAll.resume.button": { ru: "Продолжить закрытие", en: "Continue closing" },
+  "closeAll.start.connect": {
+    ru: "Подключите кошелёк владельца, чтобы начать.",
+    en: "Connect the owner’s wallet to start.",
+  },
+  "closeAll.run.title": { ru: "Ход закрытия", en: "Closing progress" },
+  "closeAll.run.note": {
+    ru: "Страница запускает тот же инструмент закрытия, что и командная строка, и показывает его сообщения, на английском. Перед каждой транзакцией он спрашивает вас, а затем спрашивает кошелёк.",
+    en: "This page runs the same close-all tool as the command line and shows its messages. It asks you before every transaction, and then your wallet asks.",
+  },
+  "closeAll.run.working": { ru: "Идёт закрытие", en: "Closing in progress" },
+  "closeAll.run.yes.button": { ru: "Да", en: "Yes" },
+  "closeAll.run.no.button": { ru: "Нет, остановить", en: "No, stop" },
+  "closeAll.run.stopped.title": { ru: "Закрытие остановлено", en: "Closing stopped" },
+  "closeAll.run.failed.title": { ru: "Закрытие не удалось", en: "Closing failed" },
+  "closeAll.run.resume.body": {
+    ru: "Что уже сделано, остаётся сделанным. Закрытие продолжится с того, что сейчас в сети.",
+    en: "What is done stays done. Closing resumes from what the chain shows now.",
   },
   "closeAll.start.example": {
     ru: "Это пример: закрывать нечего.",
@@ -396,6 +481,10 @@ export const operations = {
   "closeAll.sellCollateral.body": {
     ru: "На погашение не хватает USDC, поэтому продадим часть залога. Проскальзывание — не больше {slippage}.",
     en: "There isn’t enough USDC to repay, so part of the collateral will be sold, with slippage of at most {slippage}.",
+  },
+  "closeAll.topUp.body": {
+    ru: "USDC на счёте не хватает на весь долг. Залог при закрытии не продаётся: инструмент спросит, отправить ли недостающие USDC с вашего кошелька, и тогда весь залог вернётся вам. Оценка выше посчитана так, будто эта часть залога продана.",
+    en: "The account’s USDC does not cover its debt. Closing sells no collateral: the tool asks whether to send the missing USDC from your wallet, and then all the collateral returns to you. The estimate above counts as if that part of the collateral were sold.",
   },
   "closeAll.done.title": { ru: "Всё закрыто", en: "Everything is closed" },
   "closeAll.done.body": {

@@ -9,7 +9,14 @@ import {
   stateOf,
 } from "@ballast/sdk/risk";
 import { describe, expect, it } from "vitest";
-import { eventMessage, exampleMessages, notable, standingMessage } from "../src/words.js";
+import {
+  eventMessage,
+  exampleMessages,
+  keeperMessage,
+  notable,
+  standingMessage,
+  uncrossMessage,
+} from "../src/words.js";
 
 const ACCOUNT = "JEKNVnkbo3jma5nREBBJCDoXFVeKkD56V3xKrvRmWxFG";
 const health = (equity: bigint, debt: bigint) => ({
@@ -134,5 +141,39 @@ describe("how an account stands", () => {
     expect(standingMessage(ACCOUNT, one, true, null)).not.toBe(
       standingMessage(ACCOUNT, one, false, null),
     );
+  });
+});
+
+describe("the keeper clearing a crossed book", () => {
+  it("is told as a delay of the reduction, with what still works", () => {
+    expect(uncrossMessage(ACCOUNT, "https://crossfeed.example").split("\n")).toEqual([
+      "<b>Reducing positions on Phoenix is delayed</b>",
+      "After a fast price move, Phoenix’s order book holds orders at old prices. While they are there, the autopilot’s reduction doesn’t fit in one transaction. Crossfeed’s bot is clearing these orders, and the autopilot reduces positions after that.",
+      "Until then positions on Phoenix stay as they are. “Close everything” still works: it clears these orders itself.",
+      "",
+      "Account JEKN…WxFG",
+      `<a href="https://crossfeed.example/account/${ACCOUNT}">The account’s overview</a>`,
+    ]);
+  });
+});
+
+describe("what only the keeper knows", () => {
+  it("is told in the site's words, with what the owner can do", () => {
+    expect(keeperMessage("noInstruction", ACCOUNT, null).split("\n")).toEqual([
+      "<b>The autopilot needs your help</b>",
+      "A venue is at risk, and the autopilot can’t fix it alone: neither a transfer nor a reduction within your settings helps. Add funds or reduce positions.",
+      "",
+      "Account JEKN…WxFG",
+    ]);
+    expect(keeperMessage("waiting", ACCOUNT, null)).toContain(
+      "<b>The autopilot is waiting for a Phoenix withdrawal</b>",
+    );
+    expect(keeperMessage("broken", ACCOUNT, null)).toContain(
+      "<b>The autopilot can’t complete an action</b>",
+    );
+  });
+
+  it("tells a crossed book as the delay it is", () => {
+    expect(keeperMessage("uncross", ACCOUNT, null)).toBe(uncrossMessage(ACCOUNT, null));
   });
 });

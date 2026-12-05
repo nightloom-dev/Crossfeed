@@ -28,11 +28,17 @@ describe("what the notifier keeps", () => {
     store.follow(2, "b");
     store.setCursor("a", "s1");
     store.setCursor("b", null);
+    store.tell("a", "e1", "uncross");
     store.forget(2);
     expect(store.cursor("a")).toBe("s1");
     expect(store.cursor("b")).toBeUndefined();
     store.unfollow(1, "a");
-    expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({ chats: {}, cursors: {}, health: {} });
+    expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({
+      chats: {},
+      cursors: {},
+      health: {},
+      told: {},
+    });
   });
 
   it("tells an account without transactions from one never read", () => {

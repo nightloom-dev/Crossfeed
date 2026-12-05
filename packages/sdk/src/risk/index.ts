@@ -10,3 +10,4 @@ export * from "./market.js";
 export * from "./num.js";
 export * from "./run.js";
 export * from "./state.js";
+export * from "./strategy.js";

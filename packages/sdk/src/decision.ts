@@ -16,6 +16,7 @@ import type { Action, BallastMath, LendingBand, Portfolio, Settings } from "@bal
 import type { Address } from "@solana/kit";
 import { ByteReader } from "./core.js";
 import type { ProgramErrorName } from "./errors.js";
+import { hawkeyeView, readWithdrawQueue, VenueDataError } from "./venues/hawkeye.js";
 import { OBLIGATION_DISCRIMINATOR, RESERVE_DISCRIMINATOR } from "./venues/kamino.js";
 
 /** The program would refuse the decision's read with this error, and so every remedy. */
@@ -276,65 +277,22 @@ function klendAccount(data: Uint8Array, discriminator: Uint8Array): ByteReader {
   return new ByteReader(data);
 }
 
-const QUEUE_LEN = 213_136;
-const QUEUE_DISCRIMINANT = [0x7d, 0x3b, 0x5e, 0x6c, 0xab, 0x10, 0x2b, 0xe4];
-const QUEUE_CAPACITY = 2_048;
-const NODES_AT = 144;
-const NODE_LEN = 104;
-
 /** The trader's active requests in Phoenix's withdraw queue, and the fees of paying them. */
 function queuedFor(data: Uint8Array, trader: Address) {
-  if (data.length !== QUEUE_LEN || QUEUE_DISCRIMINANT.some((byte, at) => data[at] !== byte)) {
-    refuse("UnreadableWithdrawQueue");
-  }
-  const queue = new ByteReader(data);
-  const size = queue.u64(128);
-  if (size > BigInt(QUEUE_CAPACITY)) {
-    refuse("UnreadableWithdrawQueue");
-  }
-  const fee = queue.u64(72);
-  let requests = 0;
-  let amount = 0n;
-  let fees = 0n;
-  for (let walked = 0n, index = queue.u32(120); walked < size; walked += 1n) {
-    if (index < 1 || index > QUEUE_CAPACITY) {
-      refuse("UnreadableWithdrawQueue");
-    }
-    const node = NODES_AT + NODE_LEN * (index - 1);
-    const state = queue.u8(node + 98);
-    // States 4 to 7 are the ones Phoenix has finished with.
-    if (queue.address(node + 8) === trader && (state < 4 || state > 7)) {
-      requests += 1;
-      amount += queue.u64(node + 72);
-      fees += fee;
-    }
-    index = queue.u32(node + 4);
-  }
+  const { requests, amount, enqueueingFee } = readWithdrawQueue(data, trader);
+  const fees = enqueueingFee * BigInt(requests);
   if (amount > U64_MAX || fees > U64_MAX || amount + fees > U64_MAX) {
     refuse("ValueOutOfRange");
   }
   return { requests, amount, fees };
 }
 
-const MARGIN_MAGIC = 0x955f_5b9d_3dff_253fn;
-const ASSET_MAGIC = 0xdb58_fff8_285e_1db9n;
-
-/** One of Hawkeye's views, version 1: its magic, then its version, then its length. */
-function view(data: Uint8Array | undefined, magic: bigint, versionAt: number, length: number) {
+/** One of Hawkeye's views as the program has it, at its full length. */
+function view(data: Uint8Array | undefined, kind: "margin" | "asset") {
   if (data === undefined) {
     throw new RangeError("a view the program reads is missing");
   }
-  if (data.length < 8 || new ByteReader(data).u64(0) !== magic || data.length < versionAt + 2) {
-    refuse("UnexpectedReturnData");
-  }
-  const read = new ByteReader(data);
-  if (read.u16(versionAt) !== 1) {
-    refuse("UnsupportedReturnVersion");
-  }
-  if (data.length !== length) {
-    refuse("UnexpectedReturnData");
-  }
-  return read;
+  return hawkeyeView(data, kind);
 }
 
 const flag = (byte: number) => (byte > 1 ? refuse("UnexpectedReturnData") : byte === 1);
@@ -349,6 +307,15 @@ const usd = (quoteLots: bigint) => (quoteLots > I64_MAX ? refuse("ValueOutOfRang
  * @throws {RangeError} if a view the program would read is missing, or data is cut short.
  */
 export function readDecision(input: DecisionInput, math: Pick<BallastMath, "decide">): Decision {
+  try {
+    return decision(input, math);
+  } catch (error) {
+    // What the venues' readers refuse, the program refuses by the error they name.
+    throw error instanceof VenueDataError ? new DecisionRefused(error.program) : error;
+  }
+}
+
+function decision(input: DecisionInput, math: Pick<BallastMath, "decide">): Decision {
   const { settings, markets } = input;
   if (settings.mode !== "protect") {
     refuse("AutopilotOff");
@@ -356,7 +323,7 @@ export function readDecision(input: DecisionInput, math: Pick<BallastMath, "deci
   const lending = lendingHealth(input.obligation, input.debtReserve, input.now, settings.lending);
   const queued = queuedFor(input.queue, input.trader);
 
-  const margin = view(input.views[0], MARGIN_MAGIC, 8, 112);
+  const margin = view(input.views[0], "margin");
   flag(margin.u8(14));
   const positionCount = margin.u16(10);
   const positions = Array.from({ length: MAX_MARKETS }, () => 0n);
@@ -364,7 +331,7 @@ export function readDecision(input: DecisionInput, math: Pick<BallastMath, "deci
   let notional = 0n;
   if (positionCount > 0) {
     markets.forEach((market, place) => {
-      const asset = view(input.views[place + 1], ASSET_MAGIC, 12, 128);
+      const asset = view(input.views[place + 1], "asset");
       if (asset.u32(8) !== market) {
         refuse("WrongAsset");
       }

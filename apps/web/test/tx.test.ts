@@ -1,9 +1,14 @@
 /**
  * A transaction's way from the click to its landing, with the RPC and the wallet faked.
  */
-import { applySettingsInstruction, findProgramError, unitLimit } from "@ballast/sdk";
+import {
+  applySettingsInstruction,
+  COMPUTE_BUDGET_PROGRAM_ADDRESS,
+  findProgramError,
+  unitLimit,
+} from "@ballast/sdk";
 import { createI18n } from "@ballast/ui";
-import { address } from "@solana/kit";
+import { address, getAddressEncoder } from "@solana/kit";
 import { describe, expect, it, vi } from "vitest";
 
 vi.stubGlobal("location", { origin: "https://app.example" });
@@ -101,6 +106,23 @@ describe("run", () => {
     expect(sent).toEqual([]);
   });
 
+  it("tells a simulation that ran out of compute units apart: a crossed book can be cleared", async () => {
+    const { rpc, sent } = rpcSaying({
+      err: { InstructionError: [2, "ComputationalBudgetExceeded"] },
+      logs: [],
+      unitsConsumed: 1_400_000n,
+    });
+    const signing = vi.fn(sign);
+    expect(await run({ rpc, sign: signing }, PAYER, INSTRUCTIONS, () => {})).toEqual({
+      phase: "failed",
+      busy: false,
+      landed: false,
+      problem: { kind: "compute" },
+    });
+    expect(signing).not.toHaveBeenCalled();
+    expect(sent).toEqual([]);
+  });
+
   it("keeps what the chain said when the error is not the program's", async () => {
     const missing = rpcSaying({ err: "ProgramAccountNotFound", logs: [] });
     expect(await run({ rpc: missing.rpc, sign }, PAYER, INSTRUCTIONS, () => {})).toMatchObject({
@@ -123,6 +145,39 @@ describe("run", () => {
       busy: false,
     });
     expect(sent).toEqual([]);
+  });
+
+  it("hands a transaction to its co-signer as the instructions alone, and the RPC sends nothing", async () => {
+    const { rpc, sent } = rpcSaying(OK);
+    const handed: Uint8Array[] = [];
+    const fees: (bigint | undefined)[] = [];
+    const submit = async (signed: Uint8Array) => {
+      handed.push(signed);
+      return SIGNATURE as never;
+    };
+    const end = await run({ rpc, sign, submit }, PAYER, INSTRUCTIONS, (state) =>
+      fees.push(state.fee),
+    );
+    expect(end).toEqual({ phase: "confirmed", busy: false, signature: SIGNATURE });
+    expect(sent).toEqual([]);
+    expect(handed).toHaveLength(1);
+    // No compute budget: its program's address is nowhere in the transaction.
+    expect(Buffer.from(handed[0] ?? []).toString("hex")).not.toContain(
+      Buffer.from(getAddressEncoder().encode(COMPUTE_BUDGET_PROGRAM_ADDRESS)).toString("hex"),
+    );
+    // One signature, the payer's: 5,000 lamports and no priority fee.
+    expect(fees[0]).toBe(5_000n);
+  });
+
+  it("says why a co-signer did not take the transaction", async () => {
+    const { rpc } = rpcSaying(OK);
+    const submit = async () => Promise.reject(new Error("Phoenix API /send: HTTP 403"));
+    expect(await run({ rpc, sign, submit }, PAYER, INSTRUCTIONS, () => {})).toEqual({
+      phase: "failed",
+      busy: false,
+      landed: false,
+      problem: { kind: "chain", code: "Phoenix API /send: HTTP 403" },
+    });
   });
 
   it("tells a transaction that failed on the chain from one that never landed", async () => {

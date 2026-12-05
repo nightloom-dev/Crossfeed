@@ -298,6 +298,19 @@ export const entry = {
     ru: "На ренту и комиссии не хватает {amount}. Пополните кошелёк SOL.",
     en: "You need {amount} more for rent and fees. Top up your wallet with SOL.",
   },
+  "create.register.title": { ru: "Регистрация на Phoenix", en: "Register on Phoenix" },
+  "create.register.body": {
+    ru: "Счёт создан, и Kamino уже доступен. Теперь Phoenix регистрирует для счёта торговый аккаунт и активирует его. Транзакцию собирает Phoenix: вы подписываете её и платите ренту аккаунта, а Phoenix добавляет свою подпись и отправляет её сам.",
+    en: "Your account exists, and Kamino already works. Next, Phoenix registers a trading account for it and activates it. Phoenix builds the transaction: you sign it and pay the account’s rent, and Phoenix adds its own signature and sends it.",
+  },
+  "create.register.button": { ru: "Зарегистрировать", en: "Register" },
+  "create.pin.title": { ru: "Открытие Phoenix", en: "Open Phoenix" },
+  "create.pin.body": {
+    ru: "Торговый аккаунт на Phoenix готов. Последний шаг закрепляет за счётом его и рынки SOL, BTC и ETH. Изменить их потом нельзя.",
+    en: "Your Phoenix trading account is ready. The last step pins it and the SOL, BTC and ETH markets to your account. They can’t be changed later.",
+  },
+  "create.pin.button": { ru: "Открыть Phoenix", en: "Open Phoenix" },
+  "create.resume.button": { ru: "Завершить создание счёта", en: "Finish creating the account" },
   "create.activating.title": {
     ru: "Phoenix активирует торговый аккаунт",
     en: "Phoenix is activating your trading account",

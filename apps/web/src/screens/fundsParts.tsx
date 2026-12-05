@@ -251,3 +251,15 @@ export function Sending({ state }: { readonly state: ReturnType<typeof useTransa
     </>
   );
 }
+
+/** What went wrong with the owner's transaction, in a line under the form it belongs to. */
+export function Problem({ state }: { readonly state: ReturnType<typeof useTransaction>["state"] }) {
+  const i18n = useI18n();
+  return state.problem === undefined ? null : (
+    <p className="field-error tone-critical" role="alert">
+      {state.landed
+        ? i18n.t("tx.failed.body", { reason: problemText(i18n, state.problem) })
+        : problemText(i18n, state.problem)}
+    </p>
+  );
+}

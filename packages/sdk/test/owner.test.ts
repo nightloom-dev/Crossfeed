@@ -41,7 +41,12 @@ import {
   kaminoRefreshGroup,
   openKaminoInstruction,
   openPhoenixInstruction,
+  PHOENIX_ACTIVE_TRADER_BUFFER,
   PHOENIX_ETERNAL_ADDRESS,
+  PHOENIX_GLOBAL_CONFIG,
+  PHOENIX_GLOBAL_TRADER_INDEX,
+  PHOENIX_LOG_AUTHORITY,
+  PHOENIX_PERP_ASSET_MAP,
   PHOENIX_USDC_MINT,
   PHOENIX_WITHDRAW_QUEUE,
   phoenixDepositGroup,
@@ -63,6 +68,7 @@ import {
   TOKEN_PROGRAM_ADDRESS,
   topUpTradingInstruction,
   transferInstruction,
+  uncrossCrankInstruction,
   withdrawCollateralInstruction,
   withdrawLamportsInstruction,
   withdrawMarginInstruction,
@@ -154,6 +160,29 @@ describe("account groups (ADR 0008, group sizes)", () => {
       { address: ACCOUNT, role: AccountRole.READONLY },
       { address: phoenix.phoenixUsdcTokenAccount, role: AccountRole.WRITABLE },
       { address: phoenix.traderAccount, role: AccountRole.WRITABLE },
+    ]);
+  });
+
+  it("uncrosses a market's book with the bytes and the eight accounts the fork pins", () => {
+    const crank = uncrossCrankInstruction(market);
+    expect(crank.programAddress).toBe(PHOENIX_ETERNAL_ADDRESS);
+    // `the_uncross_crank_is_what_the_keeper_and_the_cli_send` in `fork/src/phoenix/trading.rs`:
+    // Phoenix's discriminant, then how many crossed orders to match.
+    expect([...(crank.data ?? [])]).toEqual([
+      196, 121, 94, 253, 139, 42, 252, 147, 32, 0, 0, 0, 0, 0, 0, 0,
+    ]);
+    expect(crank.accounts).toEqual([
+      { address: PHOENIX_ETERNAL_ADDRESS, role: AccountRole.READONLY },
+      { address: PHOENIX_LOG_AUTHORITY, role: AccountRole.READONLY },
+      { address: PHOENIX_GLOBAL_CONFIG, role: AccountRole.WRITABLE },
+      { address: PHOENIX_PERP_ASSET_MAP, role: AccountRole.WRITABLE },
+      { address: PHOENIX_GLOBAL_TRADER_INDEX, role: AccountRole.WRITABLE },
+      { address: PHOENIX_ACTIVE_TRADER_BUFFER, role: AccountRole.WRITABLE },
+      { address: market.orderbook, role: AccountRole.WRITABLE },
+      { address: market.splines, role: AccountRole.WRITABLE },
+    ]);
+    expect([...(uncrossCrankInstruction(market, 5n).data ?? [])].slice(8)).toEqual([
+      5, 0, 0, 0, 0, 0, 0, 0,
     ]);
   });
 

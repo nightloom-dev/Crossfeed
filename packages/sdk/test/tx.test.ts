@@ -22,6 +22,7 @@ import {
   MAX_COMPUTE_UNITS,
   MAX_PRIORITY_PRICE,
   priorityPrice,
+  ranOutOfCompute,
   simulate,
   type TransactionPlan,
   transactionFee,
@@ -176,12 +177,46 @@ describe("simulate", () => {
       error: err,
       programError: { name: "MissingSignature" },
       logs: [],
+      units: 900,
     });
   });
 
   it("keeps an error that is not the program's as the RPC gave it", async () => {
     const refused = await simulate(rpcSaying({ err: "AccountNotFound", logs: [] }), plan);
     expect(refused).toMatchObject({ ok: false, error: "AccountNotFound", programError: undefined });
+  });
+});
+
+describe("ranOutOfCompute", () => {
+  const failed = (reason: unknown, logs: readonly string[] = [], units = 300_000) => ({
+    error: { InstructionError: [2, reason] },
+    logs,
+    units,
+  });
+
+  it("knows the meter running dry at a call, and inside a program by the runtime's line", () => {
+    expect(ranOutOfCompute(failed("ComputationalBudgetExceeded"))).toBe(true);
+    expect(
+      ranOutOfCompute(
+        failed("ProgramFailedToComplete", [
+          "Program 111 failed: exceeded CUs meter at BPF instruction",
+        ]),
+      ),
+    ).toBe(true);
+  });
+
+  it("takes cut logs, or every unit of the limit used, for the same", () => {
+    expect(ranOutOfCompute(failed("ProgramFailedToComplete", ["Log truncated"]))).toBe(true);
+    expect(ranOutOfCompute(failed("ProgramFailedToComplete", [], 1_400_000))).toBe(true);
+    expect(ranOutOfCompute(failed("ProgramFailedToComplete", [], 900_000), 900_000)).toBe(true);
+  });
+
+  it("does not take a panic with its logs whole, or another failure, for want of compute", () => {
+    expect(
+      ranOutOfCompute(failed("ProgramFailedToComplete", ["Program log: panicked at src/lib.rs"])),
+    ).toBe(false);
+    expect(ranOutOfCompute(failed({ Custom: 0xba110101 }))).toBe(false);
+    expect(ranOutOfCompute({ error: "AccountNotFound", logs: [] })).toBe(false);
   });
 });
 

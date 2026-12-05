@@ -119,11 +119,16 @@ export interface TransactionPlan {
   readonly price?: bigint;
   /** Address lookup tables to shorten the account list with, each with its addresses. */
   readonly lookupTables?: AddressesByLookupTableAddress;
+  /**
+   * The instructions alone, without the compute budget: a transaction another party checks
+   * and co-signs as it built it (Phoenix's registration).
+   */
+  readonly bare?: boolean;
 }
 
 /**
  * The plan as the unsigned transaction a wallet signs, in wire bytes: the compute budget
- * first, then the instructions in order.
+ * first, then the instructions in order; a bare plan's instructions alone.
  */
 export function compile(plan: TransactionPlan): Uint8Array {
   const message = pipe(
@@ -132,11 +137,13 @@ export function compile(plan: TransactionPlan): Uint8Array {
     (m) => setTransactionMessageLifetimeUsingBlockhash(plan.lifetime, m),
     (m) =>
       appendTransactionMessageInstructions(
-        [
-          computeUnitLimitInstruction(plan.units ?? MAX_COMPUTE_UNITS),
-          ...(plan.price === undefined ? [] : [computeUnitPriceInstruction(plan.price)]),
-          ...plan.instructions,
-        ],
+        plan.bare
+          ? plan.instructions
+          : [
+              computeUnitLimitInstruction(plan.units ?? MAX_COMPUTE_UNITS),
+              ...(plan.price === undefined ? [] : [computeUnitPriceInstruction(plan.price)]),
+              ...plan.instructions,
+            ],
         m,
       ),
     (m) =>
@@ -164,6 +171,11 @@ export type Simulation =
       /** The program's error, if it was the program that refused. */
       readonly programError: ProgramError | undefined;
       readonly logs: readonly string[];
+      /**
+       * The compute units it used before it failed. {@link simulate} always says; one who
+       * writes a refusal by hand may leave it out.
+       */
+      readonly units?: number;
     };
 
 /**
@@ -196,7 +208,50 @@ export async function simulate(
         error: value.err,
         programError: findProgramError(value.err) ?? findProgramError(logs),
         logs,
+        units: Number(value.unitsConsumed ?? 0n),
       };
+}
+
+/** The line the runtime logs where a program runs out of compute units inside its own code. */
+const EXCEEDED = "exceeded CUs meter at BPF instruction";
+/** The line the runtime logs where it stops keeping a transaction's logs: 10,000 bytes. */
+const TRUNCATED = "Log truncated";
+
+/**
+ * Whether a simulation failed for want of compute units (T-87): the runtime's
+ * `ComputationalBudgetExceeded`, where the meter runs dry at a call; or
+ * `ProgramFailedToComplete`, where it runs dry inside a program, with every unit of `limit`
+ * used, or the runtime's line saying so, or the logs cut before that line could be kept. Both
+ * errors were seen on the fork, for reductions on crossed books (`ran_out_of_compute` in
+ * `fork/tests/deployed/autopilot.rs`).
+ *
+ * A program's panic also fails with `ProgramFailedToComplete`, and a cut log hides which it
+ * was: one who takes it for want of compute and answers with a crank should bound the cranks.
+ *
+ * `limit`: the compute unit limit the simulation ran with; {@link MAX_COMPUTE_UNITS} is what
+ * {@link compile} gives a plan that names none.
+ */
+export function ranOutOfCompute(
+  failed: {
+    readonly error: unknown;
+    readonly logs: readonly string[];
+    readonly units?: number | undefined;
+  },
+  limit: number = MAX_COMPUTE_UNITS,
+): boolean {
+  const { error, logs, units = 0 } = failed;
+  if (typeof error !== "object" || error === null || !("InstructionError" in error)) {
+    return false;
+  }
+  const failure = (error as { readonly InstructionError: unknown }).InstructionError;
+  const reason: unknown = Array.isArray(failure) ? failure[1] : undefined;
+  if (reason === "ComputationalBudgetExceeded") {
+    return true;
+  }
+  return (
+    reason === "ProgramFailedToComplete" &&
+    (units >= limit || logs.some((log) => log.endsWith(EXCEEDED) || log === TRUNCATED))
+  );
 }
 
 /**

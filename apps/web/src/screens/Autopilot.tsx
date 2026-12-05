@@ -28,10 +28,11 @@ import { useState } from "react";
 import { forgetAccounts, useAccount, useStaleReason } from "../account.js";
 import { type Funds, settledMode, stateFor, useFunds } from "../funds.js";
 import { EXAMPLE } from "../rpc.js";
-import { problemText, useTransaction } from "../tx.js";
+import { useTransaction } from "../tx.js";
 import { useWallet } from "../wallet.js";
-import { SigningNote } from "./fundsParts.js";
+import { Problem, SigningNote } from "./fundsParts.js";
 import { type Go, ReadError, Reading, Title } from "./parts.js";
+import { SettingsEditor } from "./SettingsEditor.js";
 
 const MODES = ["protect", "warnOnly", "off"] as const satisfies readonly Mode[];
 
@@ -99,6 +100,7 @@ function Read({
           <PendingCard funds={funds} wallet={wallet} owner={owner} again={again} />
           <ModeCard funds={funds} owner={owner} again={again} />
           <SettingsCard settings={funds.settings} slippageCeiling={SLIPPAGE_CEILING} />
+          {owner === null ? null : <SettingsEditor funds={funds} owner={owner} again={again} />}
           <NotifyCard account={account} />
         </div>
       );
@@ -367,16 +369,5 @@ function PendingCard({
       <SigningNote state={state} />
       <Problem state={state} />
     </Card>
-  );
-}
-
-function Problem({ state }: { readonly state: ReturnType<typeof useTransaction>["state"] }) {
-  const i18n = useI18n();
-  return state.problem === undefined ? null : (
-    <p className="field-error tone-critical" role="alert">
-      {state.landed
-        ? i18n.t("tx.failed.body", { reason: problemText(i18n, state.problem) })
-        : problemText(i18n, state.problem)}
-    </p>
   );
 }

@@ -22,11 +22,13 @@ plain HTTP proxy.
 | `account`, `settings` | A Ballast account's address and its bytes |
 | `read` | An account from the chain, with what it holds on both venues, as the model's account |
 | `check` | What a wallet holds on Kamino's JLP market and on Phoenix, and where each venue liquidates it |
-| `venues/kamino`, `venues/phoenix` | The venues' accounts: decoders, derived addresses, the adapter's account groups |
+| `venues/kamino`, `venues/phoenix` | The venues' accounts: decoders, derived addresses, the adapter's account groups; Phoenix's two cranks anyone may send (the withdraw queue's and the uncross of a crossed book) |
+| `venues/hawkeye` | Phoenix's data as the program reads it: Hawkeye's view instructions and their return data, the trader's requests in the withdraw queue |
+| `decision` | The autopilot's decision read from those bytes, as the program takes it |
 | `instructions`, `owner`, `token` | Builders of every instruction: the owner's and the autopilot's |
 | `events`, `history` | The program's events in a transaction, and an account's history without an indexer |
 | `errors` | The program's error codes as typed errors |
-| `tx` | One transaction: compile, simulate, priority fee, send, wait for its landing |
+| `tx` | One transaction: compile, simulate (a failed one says the compute units it used, and `ranOutOfCompute` tells one that ran out of them), priority fee, send, wait for its landing |
 | `risk` | The account over time, the decision rule, headroom and "what if", "close everything" |
 
 Builders, decoders and events are checked byte for byte against the program's vectors

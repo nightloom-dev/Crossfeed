@@ -741,6 +741,95 @@ main {
 }
 
 /* The steps down one line, each numbered on it: the order is the point. */
+/* The run: the tool's own lines, kept as it writes them, indentation included. */
+.close-log {
+  font-family: var(--font-mono);
+  font-size: var(--text-small-size);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.close-log p {
+  margin: 0;
+}
+
+.close-ask {
+  min-width: 0;
+  margin: var(--space-4) 0 0;
+  padding: var(--space-2) 0 0;
+  border: 0;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.close-ask legend {
+  padding: 0 var(--space-2) 0 0;
+  font-weight: 600;
+}
+
+/* The autopilot's thresholds as a form: a group a row, its fields side by side. */
+.settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.settings-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.settings-group legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.settings-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: var(--space-2) 0;
+}
+
+.settings-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 9rem;
+}
+
+.settings-field .field {
+  width: 100%;
+}
+
+.settings-alone .settings-field {
+  width: auto;
+  max-width: 16rem;
+  margin-bottom: var(--space-2);
+}
+
+.settings-alone label {
+  font-weight: 600;
+}
+
+.settings-alone .field {
+  width: 9rem;
+}
+
+.settings-changes {
+  margin: var(--space-2) 0 var(--space-4);
+  padding-inline-start: var(--space-5);
+}
+
+.close-reason {
+  overflow-wrap: anywhere;
+}
+
 .close-steps {
   display: flex;
   flex-direction: column;

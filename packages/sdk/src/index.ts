@@ -40,5 +40,6 @@ export * from "./read.js";
 export { isKnownSettings, SETTINGS_SIZE, type StoredSettings } from "./settings.js";
 export * from "./token.js";
 export * from "./tx.js";
+export * from "./venues/hawkeye.js";
 export * from "./venues/kamino.js";
 export * from "./venues/phoenix.js";

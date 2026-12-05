@@ -165,6 +165,42 @@ export const channels = {
     ru: "Здоровье счёта изменилось: было «{before}», стало «{after}».",
     en: "The account’s health changed from “{before}” to “{after}”.",
   },
+  "notify.message.noInstruction.title": {
+    ru: "Автопилоту нужна ваша помощь",
+    en: "The autopilot needs your help",
+  },
+  "notify.message.noInstruction.body": {
+    ru: "Одна из площадок в опасности, и автопилот не может исправить это сам: ни перенос, ни сокращение по вашим настройкам не помогают. Пополните счёт или сократите позиции.",
+    en: "A venue is at risk, and the autopilot can’t fix it alone: neither a transfer nor a reduction within your settings helps. Add funds or reduce positions.",
+  },
+  "notify.message.waiting.title": {
+    ru: "Автопилот ждёт вывод с Phoenix",
+    en: "The autopilot is waiting for a Phoenix withdrawal",
+  },
+  "notify.message.waiting.body": {
+    ru: "Автопилоту нужно действие, но он ждёт выплату по своему прошлому выводу с Phoenix: она ещё в очереди. Когда выплата придёт, он продолжит. Если ждать не хотите, пополните счёт или сократите позиции сами.",
+    en: "The autopilot needs to act, but it is waiting for the payout of its earlier Phoenix withdrawal, which is still in Phoenix’s queue. It goes on when the payout arrives. If you’d rather not wait, add funds or reduce positions yourself.",
+  },
+  "notify.message.broken.title": {
+    ru: "Автопилот не может выполнить действие",
+    en: "The autopilot can’t complete an action",
+  },
+  "notify.message.broken.body": {
+    ru: "Площадка отклоняет транзакцию автопилота, и он повторяет попытки. Пока она не пройдёт, счёт остаётся как есть. Проверьте его: если риск растёт, пополните счёт или сократите позиции.",
+    en: "A venue is refusing the autopilot’s transaction, and it keeps retrying. Until it goes through, the account stays as it is. Check it: if risk is rising, add funds or reduce positions.",
+  },
+  "notify.message.uncross.title": {
+    ru: "Сокращение позиций на Phoenix задерживается",
+    en: "Reducing positions on Phoenix is delayed",
+  },
+  "notify.message.uncross.body": {
+    ru: "После резкого движения цены в книге заявок Phoenix остались заявки по старым ценам. Пока они там, сокращение не помещается в одну транзакцию автопилота. Бот Crossfeed убирает эти заявки, после этого автопилот сократит позиции.",
+    en: "After a fast price move, Phoenix’s order book holds orders at old prices. While they are there, the autopilot’s reduction doesn’t fit in one transaction. Crossfeed’s bot is clearing these orders, and the autopilot reduces positions after that.",
+  },
+  "notify.message.uncross.note": {
+    ru: "До тех пор позиции на Phoenix остаются как есть. «Закрыть всё» работает: оно само убирает эти заявки.",
+    en: "Until then positions on Phoenix stay as they are. “Close everything” still works: it clears these orders itself.",
+  },
 
   "status.title": { ru: "Состояние системы", en: "System status" },
   "status.ok": { ru: "Работает", en: "Working" },

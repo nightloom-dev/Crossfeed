@@ -165,9 +165,18 @@ export interface MessageArgs {
   readonly "status.venue.incompatible": { readonly ago: string; readonly venue: string };
   readonly "stepper.progress": { readonly current: string; readonly total: string };
   readonly "strategy.hedgeDrift.body": { readonly drift: string };
+  readonly "strategy.hedgedJlp.borrowCap.body": { readonly cap: string };
   readonly "strategy.preview.loan": { readonly amount: string };
   readonly "strategy.preview.multiTx.body": { readonly count: number };
   readonly "strategy.preview.negativeYield.body": { readonly rate: string };
+  readonly "strategy.short.noMarket.body": { readonly asset: string };
+  readonly "strategy.short.notFresh.body": { readonly asset: string };
+  readonly "strategy.short.notPinned.body": { readonly asset: string };
+  readonly "strategy.short.unreadable.body": { readonly asset: string };
+  readonly "strategy.step.collateral.label": { readonly amount: string };
+  readonly "strategy.step.loan.label": { readonly amount: string };
+  readonly "strategy.step.margin.label": { readonly amount: string };
+  readonly "strategy.step.short.label": { readonly amount: string };
   readonly "trade.borrow.button": { readonly amount: string };
   readonly "trade.impact.headroomDrop": { readonly after: string; readonly before: string };
   readonly "trade.marginShort.body": { readonly amount: string };
