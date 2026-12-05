@@ -10,5 +10,12 @@ const RPC_URL = import.meta.env.VITE_RPC_URL ?? new URL("/rpc", location.origin)
 
 export const rpc = createSolanaRpc(RPC_URL);
 
+/**
+ * Phoenix is read from the chain alone, never from its API (`VITE_PHOENIX=chain`): the RPC is
+ * a fork or a local validator (`make fork-rpc`), whose state the API does not know and would
+ * answer for with mainnet's. Without it the chain is read only when the API fails.
+ */
+export const CHAIN_ONLY = import.meta.env.VITE_PHOENIX === "chain";
+
 /** In place of an address in `/check/{wallet}` and `/account/{id}`: the example, which reads nothing. */
 export const EXAMPLE = "example";

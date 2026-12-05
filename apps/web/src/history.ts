@@ -4,7 +4,6 @@
  * events in words.
  */
 import {
-  fetchPhoenixMarkets,
   type HistoryTransaction,
   INSTRUCTION_TAG,
   JLP_MINT,
@@ -15,7 +14,7 @@ import {
 import { portfolio } from "@ballast/sdk/risk";
 import type { Address, Signature } from "@solana/kit";
 import { useCallback, useEffect, useState } from "react";
-import { exampleAccount } from "./account.js";
+import { accountReading, exampleAccount } from "./account.js";
 import { EXAMPLE, rpc } from "./rpc.js";
 
 export type HistoryState =
@@ -50,10 +49,13 @@ export function useHistory(account: Address | typeof EXAMPLE): [HistoryState, ()
     const markets =
       account === EXAMPLE
         ? null
-        : fetchPhoenixMarkets().catch((error: unknown) => {
-            console.error("reading Phoenix's markets failed", error);
-            return null;
-          });
+        : accountReading(account).then(
+            (reading) => reading?.positions.markets ?? null,
+            (error: unknown) => {
+              console.error("reading Phoenix's markets failed", error);
+              return null;
+            },
+          );
     Promise.all([page, markets]).then(
       ([read, known]) => {
         if (current) {

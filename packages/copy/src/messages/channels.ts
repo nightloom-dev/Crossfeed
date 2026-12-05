@@ -337,7 +337,7 @@ export const channels = {
     en: "JLP’s mix changes, so the hedge drifts over time. Crossfeed will offer to rebalance it but never grows it on its own.",
   },
   "disclosure.upgrades": {
-    ru: "Обновления программы вступают в силу с задержкой, чтобы вы успели выйти.",
-    en: "Program upgrades take effect after a delay, so you have time to exit.",
+    ru: "Сегодня программу может обновить один ключ команды, сразу и без задержки. Обновление может изменить то, что программа делает с вашими позициями, поэтому пока вы доверяете владельцу этого ключа.",
+    en: "Today one team key can upgrade the program at once, with no delay. An upgrade can change what the program does with your positions, so for now you trust that key’s holder.",
   },
 } satisfies Messages;

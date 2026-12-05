@@ -50,6 +50,7 @@ import {
   type PhoenixMarketInfo,
   type PhoenixTrader,
 } from "./venues/phoenix.js";
+import { type PhoenixChainApi, readPhoenix } from "./venues/phoenix-chain.js";
 
 /** Phoenix's symbols for the assets JLP holds. */
 const SYMBOLS: PerAsset<string> = { sol: "SOL", eth: "ETH", btc: "BTC" };
@@ -75,16 +76,51 @@ export interface WalletPositions {
   readonly jlp: Jlp;
 }
 
+/** Where Phoenix's side of a wallet is read: its API, or the chain (`readPhoenix`). */
+export interface PhoenixSource extends PhoenixApi {
+  /**
+   * A funded system account to simulate Hawkeye's views as; it signs and pays nothing. With
+   * it the chain is read when the API fails.
+   */
+  readonly payer?: Address;
+  /**
+   * Never ask the API: a fork or a local validator, whose state the API does not know and
+   * would answer for with mainnet's. Needs `payer`.
+   */
+  readonly chainOnly?: boolean;
+}
+
+async function readPhoenixSide(
+  rpc: PhoenixChainApi,
+  wallet: Address,
+  { payer, chainOnly, ...api }: PhoenixSource,
+) {
+  const fromApi = async () => {
+    const [trader, markets] = await Promise.all([
+      fetchPhoenixTrader(wallet, api),
+      fetchPhoenixMarkets(api),
+    ]);
+    return { trader, markets };
+  };
+  if (payer === undefined) {
+    if (chainOnly === true) {
+      throw new TypeError("reading Phoenix from the chain needs a payer");
+    }
+    return fromApi();
+  }
+  const fromChain = () => readPhoenix(rpc, payer, wallet);
+  return chainOnly === true ? fromChain() : fromApi().catch(fromChain);
+}
+
 /** Reads `wallet`'s obligations in the JLP market and its Phoenix account. */
 export async function readWallet(
-  rpc: Rpc<GetProgramAccountsApi & GetMultipleAccountsApi>,
+  rpc: Rpc<GetProgramAccountsApi & GetMultipleAccountsApi> & PhoenixChainApi,
   wallet: Address,
-  phoenixApi: PhoenixApi = {},
+  phoenix: PhoenixSource = {},
 ): Promise<WalletPositions> {
-  const [obligations, phoenix, markets] = await Promise.all([
+  const [obligations, { trader, markets }] = await Promise.all([
     findKaminoObligations(rpc, wallet, JLP_MARKET_ADDRESS),
-    fetchPhoenixTrader(wallet, phoenixApi),
-    fetchPhoenixMarkets(phoenixApi),
+    readPhoenixSide(rpc, wallet, phoenix),
   ]);
   const reserves = await fetchReserves(rpc, [
     JLP_RESERVE_ADDRESS,
@@ -106,7 +142,7 @@ export async function readWallet(
     kamino: obligations
       .map(({ address, obligation }) => holding(address, obligation, reserves))
       .filter((h) => h.collateralValue > 0n || h.debt > 0n),
-    phoenix,
+    phoenix: trader,
     markets,
     prices,
     jlp: jlpBasket(prices, sfToMicroUsd(jlpReserve.marketPriceSf, "down"), JLP_WEIGHTS),

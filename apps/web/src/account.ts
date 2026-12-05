@@ -22,7 +22,7 @@ import {
 import type { I18n } from "@ballast/ui";
 import type { Address } from "@solana/kit";
 import { useEffect, useReducer, useState, useSyncExternalStore } from "react";
-import { EXAMPLE, rpc } from "./rpc.js";
+import { CHAIN_ONLY, EXAMPLE, rpc } from "./rpc.js";
 
 /** What the overview shows of an account. */
 export interface AccountShown {
@@ -128,7 +128,7 @@ export function accountReading(address: Address): Promise<AccountReading | null>
   if (kept !== undefined && Date.now() - kept.at < READ_FOR) {
     return kept.reading;
   }
-  const reading = readAccount(rpc, address);
+  const reading = readAccount(rpc, address, { phoenix: { chainOnly: CHAIN_ONLY } });
   readings.set(address, { at: Date.now(), reading });
   reading.catch(() => {
     if (readings.get(address)?.reading === reading) {

@@ -314,7 +314,10 @@ export interface PhoenixPosition {
   readonly baseLots: bigint;
   /** Average entry price, in micro-dollars. */
   readonly entryPrice: bigint;
-  /** Where Phoenix liquidates if nothing else moves, in micro-dollars; `null` if nowhere. */
+  /**
+   * Where Phoenix liquidates if nothing else moves, in micro-dollars; `null` if nowhere, and
+   * always from the chain (`readPhoenix`), whose views do not say.
+   */
   readonly liquidationPrice: bigint | null;
 }
 

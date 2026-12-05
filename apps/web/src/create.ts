@@ -31,7 +31,7 @@ import {
 import { DEFAULT_SETTINGS } from "@ballast/sdk/risk";
 import { type Address, getBase64Encoder, type Instruction } from "@solana/kit";
 import { useEffect, useState } from "react";
-import { rpc } from "./rpc.js";
+import { CHAIN_ONLY, rpc } from "./rpc.js";
 import type { Submit } from "./tx.js";
 
 /**
@@ -121,6 +121,10 @@ export async function planCreation(owner: Address): Promise<Creation> {
       }),
     ];
   } else {
+    if (CHAIN_ONLY) {
+      // Phoenix's API registers on mainnet; a fork's node does it itself.
+      throw new Error(`on a fork the node registers the trader: fork_onboardTrader ["${account}"]`);
+    }
     // Not registered, or registered and not activated: Phoenix's API builds what is missing.
     const who = { authority: account, payer: owner };
     step = "register";
