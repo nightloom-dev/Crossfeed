@@ -1,9 +1,9 @@
 //! What the study compares: two ways to hold the strategy, six Phoenix bands and four
 //! check intervals, each also without the autopilot.
 
-use ballast_backtest::Opening;
 use ballast_backtest::engine::Policy;
 use ballast_backtest::study::Config;
+use ballast_backtest::{Book, Opening};
 use ballast_math::{Bps, DeleverageOrder, LendingBand, Mode, Settings, TradingBand, Usd};
 
 /// A Phoenix band, as `equity / maintenance` in basis points.
@@ -63,7 +63,7 @@ pub(crate) struct Strategy {
     /// Its name on the command line.
     pub(crate) key: &'static str,
     pub(crate) name: &'static str,
-    pub(crate) jlp_leverage: u32,
+    pub(crate) leverage: u32,
     /// The owner's borrow cap, as LTV. It must leave room above the opening LTV
     /// (up to 64% for 2× with the widest band), or the autopilot can hardly top up.
     pub(crate) borrow_cap: u32,
@@ -73,13 +73,13 @@ pub(crate) static STRATEGIES: [Strategy; 2] = [
     Strategy {
         key: "1x",
         name: "JLP 1× (no loop)",
-        jlp_leverage: 10_000,
+        leverage: 10_000,
         borrow_cap: 5_000,
     },
     Strategy {
         key: "2x",
         name: "JLP 2× (Multiply)",
-        jlp_leverage: 20_000,
+        leverage: 20_000,
         borrow_cap: 7_500,
     },
 ];
@@ -113,8 +113,8 @@ impl Case {
     ) -> Self {
         let opening = Opening {
             capital: CAPITAL,
-            jlp_leverage: Bps::new(strategy.jlp_leverage),
-            hedge: Bps::ONE,
+            leverage: Bps::new(strategy.leverage),
+            book: Book::Hedge(Bps::ONE),
             margin_ratio: Bps::new(band.target),
         };
         let policy = interval.map_or(Policy::Plain, |interval| Policy::Autopilot {
@@ -185,14 +185,19 @@ pub(crate) fn band(name: &str) -> Result<&'static Band, String> {
         .ok_or_else(|| format!("unknown band {name}; use A to F"))
 }
 
+/// The band as the decision rule takes it.
+pub(crate) const fn trading_band(band: &Band) -> TradingBand {
+    TradingBand {
+        min: Bps::new(band.min),
+        target: Bps::new(band.target),
+        max: Bps::new(band.max),
+    }
+}
+
 fn settings(strategy: &Strategy, band: &Band) -> Settings {
     Settings {
         mode: Mode::Protect,
-        trading: TradingBand {
-            min: Bps::new(band.min),
-            target: Bps::new(band.target),
-            max: Bps::new(band.max),
-        },
+        trading: trading_band(band),
         lending: LendingBand {
             target: LENDING_TARGET,
             trigger: LENDING_TRIGGER,
@@ -245,7 +250,7 @@ mod tests {
             Case::new(&STRATEGIES[0], &BANDS[5], Some(1)).checks(),
             "every minute"
         );
-        assert_eq!(times(case.strategy.jlp_leverage), "2×");
+        assert_eq!(times(case.strategy.leverage), "2×");
         assert!(strategy("3x").is_err());
         assert!(band("G").is_err());
     }

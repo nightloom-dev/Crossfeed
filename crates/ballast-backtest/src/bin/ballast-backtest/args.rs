@@ -50,8 +50,24 @@ impl Flags {
 
     /// The directory of the fetched prices: `--data`, or this crate's `data/`.
     pub(crate) fn data(&self) -> PathBuf {
-        self.text("data").map_or_else(
-            || PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data"),
+        self.directory("data", "data")
+    }
+
+    /// The directory of the older prices: `--history`, or this crate's
+    /// `data-history/`.
+    pub(crate) fn history(&self) -> PathBuf {
+        self.directory("history", "data-history")
+    }
+
+    /// The directory of the fetched rates: `--rates`, or this crate's `data-rates/`.
+    pub(crate) fn rates(&self) -> PathBuf {
+        self.directory("rates", "data-rates")
+    }
+
+    /// The directory `--name`, or `default` in this crate.
+    fn directory(&self, name: &str, default: &str) -> PathBuf {
+        self.text(name).map_or_else(
+            || PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(default),
             PathBuf::from,
         )
     }
