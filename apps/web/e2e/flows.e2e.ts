@@ -257,7 +257,7 @@ test("the first screen stays within its budget of code", async ({ page }) => {
   await page.waitForLoadState("networkidle");
   // Compressed, in kB: what a visitor's browser fetches before the home page works. The UI
   // text of both languages is part of it.
-  expect(Math.round(sizes.script / 1_000)).toBeLessThanOrEqual(244);
+  expect(Math.round(sizes.script / 1_000)).toBeLessThanOrEqual(245);
   expect(Math.round(sizes.style / 1_000)).toBeLessThanOrEqual(20);
   expect(sizes.script).toBeGreaterThan(0);
 });

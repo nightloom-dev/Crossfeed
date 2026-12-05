@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "ux-check": "playwright test"
+    "ux-check": "playwright test",
+    "vercel:stage": "vite build && rm -rf vercel/public && cp -r dist vercel/public"
   },
   "dependencies": {
     "@ballast/close-all": "workspace:*",

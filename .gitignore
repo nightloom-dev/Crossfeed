@@ -48,3 +48,7 @@ id.json
 /crates/ballast-backtest/data/
 # A fetch that was killed before it finished leaves its temporary directory.
 /crates/ballast-backtest/data-*/
+
+# Vercel: the staged build and the CLI link (apps/web/vercel/README.md)
+/apps/web/vercel/public/
+/apps/web/vercel/.vercel/

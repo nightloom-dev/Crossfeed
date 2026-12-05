@@ -304,6 +304,10 @@ export const channels = {
     ru: "Программа Crossfeed ещё не развёрнута в основной сети Solana: все счета, включая ваш, пока живут в тестовой сети.",
     en: "The Crossfeed program isn’t on Solana’s mainnet yet: every account so far, yours included, lives on a test network.",
   },
+  "help.whatIsReal.program.live.body": {
+    ru: "The Crossfeed program runs on Solana’s mainnet. Its official address is further down this page, with the program.",
+    en: "The Crossfeed program runs on Solana’s mainnet. Its official address is further down this page, with the program.",
+  },
   "help.whatIsReal.check.body": {
     ru: "Проверка кошелька читает из сети ваши настоящие позиции на Kamino и Phoenix. Подпись для неё не нужна.",
     en: "The wallet check reads your real positions on Kamino and Phoenix from the chain. It needs no signature.",
@@ -323,6 +327,10 @@ export const channels = {
   "help.closeWithoutUs.needs.body": {
     ru: "Ей нужны RPC Solana и файл ключа вашего кошелька; наши серверы не участвуют. Ledger она пока не умеет, а у браузерного кошелька файла ключа нет: экспорт приватного ключа в файл рискован. Делайте это только на компьютере, которому доверяете, и удалите файл после закрытия.",
     en: "It needs a Solana RPC and your wallet’s keypair file; no server of ours is involved. It can’t use a Ledger yet, and a browser wallet has no keypair file: exporting your private key to a file is risky. Do it only on a computer you trust, and delete the file once closing is done.",
+  },
+  "help.program.live.body": {
+    ru: "The program’s official address is the one below. Check that your wallet names it before you sign. The steps to check its build against the source will appear here once the build is verified.",
+    en: "The program’s official address is the one below. Check that your wallet names it before you sign. The steps to check its build against the source will appear here once the build is verified.",
   },
   "help.program.pending.body": {
     ru: "Адрес программы и шаги, которыми сборку можно сверить с исходным кодом, появятся здесь, когда программа будет развёрнута. До этого ни один адрес не официальный.",
