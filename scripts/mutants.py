@@ -5,9 +5,15 @@ Run from the repository's root, `make mutants`, or with names to run only those:
 
     python3 -I scripts/mutants.py apply-early cap-unchecked
 
+With `--fork`, `make mutants-fork`, each mutation is built for SBF (`make sbf`) and the fork's
+sequences run against the build instead (ADR 0011; they need the mainnet snapshot): fewer
+cases, the program as mainnet runs it. The build is made again from the source as it was at the
+end, so `target/deploy` holds no mutation.
+
 Each mutation edits one source file; the file is written back as it was after the run, and so
 is the sequences' file of failing seeds, which a caught mutation would otherwise fill. The
-script refuses to start if a file it edits has uncommitted changes.
+script refuses to start if a file it edits has uncommitted changes. Each run's output is kept
+in `target/mutants/NAME.log`.
 
 Exit status: 0 if every mutation was caught; 1 if one survived; 2 if one no longer applies or
 does not compile, which means this list needs updating.
@@ -22,7 +28,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = "programs/ballast/src/"
 SEEDS = ROOT / "programs/ballast/tests/sequences.proptest-regressions"
+# Each mutation's run, kept for reading what caught it.
+LOGS = ROOT / "target/mutants"
 CASES = "1000"
+# The fork's sequences for each mutation, about 35 seconds of them: each runs 32 steps, two
+# exits and every check.
+FORK_SEQUENCES = "64"
 
 # (name, file, text, replacement): the text must occur exactly once in the file.
 MUTATIONS = [
@@ -146,26 +157,43 @@ def dirty(path):
     return run.returncode != 0
 
 
-def run_sequences():
-    """Runs the sequences; returns the verdict."""
-    run = subprocess.run(
-        ["cargo", "test", "--package", "ballast-program", "--release", "--locked",
-         "--test", "sequences"],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        env={**os.environ, "PROPTEST_CASES": CASES},
-    )
+def build_sbf():
+    """Builds the program for SBF; returns its output if the build failed."""
+    run = subprocess.run(["make", "sbf"], cwd=ROOT, capture_output=True, text=True)
+    return None if run.returncode == 0 else run.stdout + run.stderr
+
+
+def run_sequences(name, fork):
+    """Runs the sequences, on the host or on the fork against the SBF build; returns the
+    verdict. The run's output goes to `target/mutants/NAME.log`."""
+    if fork:
+        if build_sbf() is not None:
+            return "does not compile"
+        command = ["cargo", "test", "--package", "ballast-fork", "--locked", "--test",
+                   "deployed", "sequences", "--", "--include-ignored"]
+        env = {**os.environ, "BALLAST_FORK_SEQUENCES": FORK_SEQUENCES}
+    else:
+        command = ["cargo", "test", "--package", "ballast-program", "--release", "--locked",
+                   "--test", "sequences"]
+        env = {**os.environ, "PROPTEST_CASES": CASES}
+    run = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, env=env)
     output = run.stdout + run.stderr
+    LOGS.mkdir(parents=True, exist_ok=True)
+    (LOGS / f"{name}.log").write_text(output)
     if "error: could not compile" in output:
         return "does not compile"
     if run.returncode == 0:
         return "survived"
+    # proptest prints the shrunk case's failure last; on the fork, the first failure is the
+    # step that broke, and later ones may follow from it.
     messages = re.findall(r"panicked at [^\n]*\n([^\n]*)", output)
-    return "caught: " + (messages[-1][:160] if messages else "the run failed")
+    message = (messages[0] if fork else messages[-1]) if messages else "the run failed"
+    return "caught: " + message[:160]
 
 
-def main(names):
+def main(arguments):
+    fork = "--fork" in arguments
+    names = [name for name in arguments if name != "--fork"]
     unknown = set(names) - {name for name, *_ in MUTATIONS}
     if unknown:
         sys.exit(f"no such mutation: {', '.join(sorted(unknown))}")
@@ -185,7 +213,7 @@ def main(names):
             continue
         source.write_text(original.replace(text, replacement))
         try:
-            verdict = run_sequences()
+            verdict = run_sequences(name, fork)
         finally:
             source.write_text(original)
             if seeds is None:
@@ -197,6 +225,10 @@ def main(names):
             status = max(status, 1)
         elif not verdict.startswith("caught"):
             status = 2
+    if fork:
+        failed = build_sbf()
+        if failed is not None:
+            sys.exit(f"the build of the unmutated source failed:\n{failed}")
     sys.exit(status)
 
 

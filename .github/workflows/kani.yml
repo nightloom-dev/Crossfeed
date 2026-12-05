@@ -1,0 +1,51 @@
+name: Proofs
+
+# The Kani proofs of ballast-math (ADR 0016, plan 1.5): no panic and no overflow for every
+# input, and the bounds of the decision rule, model checked rather than sampled. They take
+# about 23 minutes on a 4-CPU machine, so they run when what they check can change, not on
+# every push.
+on:
+  pull_request:
+    paths:
+      - "crates/ballast-math/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - "scripts/toolchains.py"
+      - ".github/workflows/kani.yml"
+  push:
+    branches: [main]
+    paths:
+      - "crates/ballast-math/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - "scripts/toolchains.py"
+      - ".github/workflows/kani.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kani-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kani:
+    name: Kani proofs (ballast-math)
+    runs-on: ubuntu-latest
+    # 23 minutes of proofs, measured on a shared 4-CPU container, and up to 10 to install
+    # Kani. A solver's times move by a factor of two between spellings of the same harness
+    # (ADR 0016), and a runner is not that container: room for both.
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      # `cargo install kani-verifier` builds with the toolchain rust-toolchain.toml pins; Kani's
+      # setup then adds its own nightly beside it.
+      - name: Install the pinned toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+      # Keeps the installed driver (`cargo-kani`) and the crates; Kani's bundle is downloaded
+      # and checked again each run, since its nightly lives outside .cache/.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: make kani

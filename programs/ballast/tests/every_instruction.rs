@@ -29,7 +29,9 @@ use ballast_program::state::{BallastAccount, PendingSettings, SETTINGS_DELAY_SEC
 use ballast_program::venues::kamino::{self, JLP_MARKET, JLP_RESERVE, KaminoError, USDC_RESERVE};
 use ballast_program::venues::phoenix::PhoenixError;
 use ballast_program::venues::phoenix::accounts::{Ember, Market};
-use ballast_program::venues::phoenix::address::{EMBER, ETERNAL, HAWKEYE, SPL_TOKEN};
+use ballast_program::venues::phoenix::address::{
+    EMBER, ETERNAL, HAWKEYE, SPL_TOKEN, WITHDRAW_QUEUE,
+};
 use ballast_program::venues::phoenix::ops;
 use common::autopilot;
 use common::fixtures::{
@@ -119,6 +121,22 @@ fn trading_call(specs: &[AccountSpec]) -> Vec<Account> {
     owner_call(false, &common::phoenix::opened(fresh()), venue)
 }
 
+/// `accounts` of a withdrawal of `amount`, with Phoenix's queue holding the trader's request
+/// for it, as Phoenix queues one: off-chain its withdrawal pays nothing, so the program reads
+/// the queue.
+fn queued(mut accounts: Vec<Account>, amount: u64) -> Vec<Account> {
+    if let Some(queue) = accounts
+        .iter_mut()
+        .find(|account| account.key == WITHDRAW_QUEUE)
+    {
+        *queue = Account {
+            writable: queue.writable,
+            ..autopilot::withdraw_queue(&[autopilot::our_request(amount)])
+        };
+    }
+    accounts
+}
+
 /// An instruction on the account's own funds, which its PDA signs for: the account at its
 /// own address, then `accounts`; the owner writable if `paying`.
 fn funds_call(paying: bool, accounts: Vec<Account>) -> Vec<Account> {
@@ -197,7 +215,7 @@ fn valid(tag: Tag) -> Call {
             NOW,
         ),
         Tag::WithdrawMargin => (
-            trading_call(&ops::WITHDRAW_MARGIN),
+            queued(trading_call(&ops::WITHDRAW_MARGIN), 1_000_000),
             amount(tag, 1_000_000),
             NOW,
         ),

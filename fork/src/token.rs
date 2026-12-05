@@ -60,6 +60,21 @@ impl Fork {
         })
     }
 
+    /// How much the token account at `address` holds, whoever owns it and whatever its mint:
+    /// a venue's vault, say.
+    ///
+    /// # Errors
+    ///
+    /// [`ForkError::Layout`] if no initialized token account of SPL Token or Token-2022 is
+    /// there.
+    pub fn token_amount(&self, address: &Address) -> Result<u64, ForkError> {
+        let account = self.account(address).ok_or_else(|| ForkError::Layout {
+            account: address.to_string(),
+            reason: "does not exist".to_owned(),
+        })?;
+        token_amount(address, &account)
+    }
+
     /// Sets how much of `mint` `owner` holds in its associated token account, which is
     /// created if missing. The mint's supply changes by the difference, as if the tokens
     /// were minted or burned.
@@ -222,6 +237,24 @@ fn check_token_account(
     Ok(())
 }
 
+/// The amount of the token account `account` at `address`, frozen or not.
+fn token_amount(address: &Address, account: &Account) -> Result<u64, ForkError> {
+    let wrong = |reason: &str| ForkError::Layout {
+        account: address.to_string(),
+        reason: reason.to_owned(),
+    };
+    if account.owner != TOKEN_PROGRAM && account.owner != TOKEN_2022_PROGRAM {
+        return Err(wrong("not owned by SPL Token or Token-2022"));
+    }
+    if account.data.len() < ACCOUNT_LEN {
+        return Err(wrong("too short for a token account"));
+    }
+    if account.data.get(STATE_AT).is_none_or(|state| *state == 0) {
+        return Err(wrong("not an initialized token account"));
+    }
+    read_u64(address, &account.data, AMOUNT)
+}
+
 fn read_u64(address: &Address, data: &[u8], field: Range<usize>) -> Result<u64, ForkError> {
     data.get(field)
         .and_then(|bytes| bytes.try_into().ok())
@@ -289,6 +322,28 @@ mod tests {
         ] {
             assert!(matches!(
                 check_token_account(&address, &account, &program, &mint, &owner),
+                Err(ForkError::Layout { .. })
+            ));
+        }
+    }
+
+    #[test]
+    fn any_token_accounts_amount_reads_and_anything_else_is_refused() {
+        let address = Address::new_from_array([9; 32]);
+        let mut frozen = token_account(7);
+        frozen.data[STATE_AT] = 2;
+        for account in [token_account(7), frozen] {
+            assert_eq!(token_amount(&address, &account).unwrap(), 7);
+        }
+        let mut uninitialized = token_account(7);
+        uninitialized.data[STATE_AT] = 0;
+        let mut short = token_account(7);
+        short.data.truncate(ACCOUNT_LEN - 1);
+        let mut foreign = token_account(7);
+        foreign.owner = OWNER;
+        for account in [uninitialized, short, foreign] {
+            assert!(matches!(
+                token_amount(&address, &account),
                 Err(ForkError::Layout { .. })
             ));
         }

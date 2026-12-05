@@ -180,5 +180,5 @@
   - Part B's review of the contract changes, then the program's part with its tests.
   - The human's values, and the key (OD-20).
   - The receipts' rate, measured on the fork.
-  - The SBF build (P-3.6), for the beta itself.
+  - The program deployed to mainnet, for the beta itself: it builds for SBF and runs on the fork since 2026-12-05, and its deployment is the human's (ADR 0014).
 - **Revisit** at 11.4 with the beta's metrics, and remove the gate and the limits at the public launch (11.5).

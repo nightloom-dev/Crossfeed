@@ -31,6 +31,7 @@ use ballast_program::venues::phoenix::accounts::{Ember, Market as MarketAccounts
 use ballast_program::venues::phoenix::address::{ETERNAL, HAWKEYE, PHOENIX_USDC_MINT, USDC_MINT};
 use ballast_program::venues::phoenix::{MAX_MARKETS, PhoenixError, ops};
 use bytemuck::Pod;
+use common::autopilot::{PROCESSED, Request, our_request, withdraw_queue};
 use common::fixtures::{
     ACCOUNT, amount, ballast_with, emitting, event, order, owner, read, settings, state,
     without_arguments,
@@ -183,6 +184,9 @@ struct Call {
     /// order the instruction reads them. Queued for every call; only an operation that adds
     /// risk reads it.
     views: Vec<(Pubkey, Vec<u8>)>,
+    /// What Phoenix's withdraw queue holds after a withdrawal's CPI, which off-chain moves
+    /// nothing: `None` for the trader's one request for the amount asked, as Phoenix queues it.
+    queue: Option<Vec<Request>>,
 }
 
 impl Call {
@@ -203,6 +207,7 @@ impl Call {
             market: MARKETS[0],
             data,
             views: HEALTHY.views(),
+            queue: None,
         }
     }
 
@@ -229,6 +234,19 @@ impl Call {
         Self { views, ..self }
     }
 
+    fn with_queue(self, requests: Vec<Request>) -> Self {
+        Self {
+            queue: Some(requests),
+            ..self
+        }
+    }
+
+    /// The amount a margin operation's data asks for: its last eight bytes.
+    fn requested(&self) -> u64 {
+        let (_, amount) = self.data.split_last_chunk::<8>().unwrap();
+        u64::from_le_bytes(*amount)
+    }
+
     /// The venue's accounts of the call, by name, in the order the instruction takes them.
     fn specs(&self) -> &'static [AccountSpec] {
         match self.tag {
@@ -243,6 +261,17 @@ impl Call {
     /// Runs the call with the venue's accounts that `change` makes.
     fn run_with(&self, change: impl FnOnce(&mut Vec<Account>)) -> Outcome {
         let mut venue = phoenix::accounts(self.specs(), &self.market);
+        if self.tag == Tag::WithdrawMargin {
+            let requests = self
+                .queue
+                .clone()
+                .unwrap_or_else(|| vec![our_request(self.requested())]);
+            let at = self.place("withdraw_queue");
+            venue[at] = Account {
+                writable: venue[at].writable,
+                ..withdraw_queue(&requests)
+            };
+        }
         change(&mut venue);
         let accounts = [vec![owner(), ballast_with(&self.state)], venue].concat();
         let entries = emitting(accounts.into_iter().map(Entry::from));
@@ -257,14 +286,18 @@ impl Call {
         self.run_with(|_| {})
     }
 
+    /// Where the call takes the venue's account `name`.
+    fn place(&self, name: &str) -> usize {
+        self.specs()
+            .iter()
+            .position(|spec| spec.name == name)
+            .unwrap()
+    }
+
     /// Runs the call with `account` in the place of the venue's account `name`, as writable
     /// as the call takes that place.
     fn run_replacing(&self, name: &str, account: Account) -> Outcome {
-        let at = self
-            .specs()
-            .iter()
-            .position(|spec| spec.name == name)
-            .unwrap();
+        let at = self.place(name);
         self.run_with(|venue| {
             venue[at] = Account {
                 writable: venue[at].writable,
@@ -383,6 +416,40 @@ fn a_queued_withdrawal_records_the_amount_requested_and_the_health_after_it() {
     // Phoenix paid nothing, so the request waits for the crank. Hawkeye still reports the
     // $10,000, and the program counts the dollar as gone.
     let call = Call::new(Tag::WithdrawMargin);
+    let after = dollars(9_999, 1_000, 2_000, 20_000, 7_999);
+    call.assert_moved(&call.run(), &queued(DOLLAR, &after));
+}
+
+/// Phoenix paid nothing, and its queue does not hold the trader's one active request for the
+/// amount asked: whatever Phoenix did, the withdrawal is refused, as the autopilot's is, before
+/// any view is read (review B-1).
+///
+/// Threat: T-42.
+#[test]
+fn a_withdrawal_phoenix_neither_paid_nor_queued_is_refused() {
+    let another_traders = Request {
+        trader: [7; 32],
+        ..our_request(DOLLAR)
+    };
+    let paid = Request {
+        state: PROCESSED,
+        ..our_request(DOLLAR)
+    };
+    for requests in [
+        vec![],
+        vec![another_traders],
+        vec![our_request(DOLLAR - 1)],
+        vec![paid],
+        vec![our_request(DOLLAR), our_request(DOLLAR)],
+    ] {
+        let call = Call::new(Tag::WithdrawMargin).with_queue(requests.clone());
+        let outcome = call.run();
+        call.assert_refused(&outcome, PhoenixError::WithdrawalNotQueued);
+        assert_eq!(outcome.unread_return_data, call.views.len(), "{requests:?}");
+    }
+    // Behind another trader's request, the trader's own is queued.
+    let call =
+        Call::new(Tag::WithdrawMargin).with_queue(vec![another_traders, our_request(DOLLAR)]);
     let after = dollars(9_999, 1_000, 2_000, 20_000, 7_999);
     call.assert_moved(&call.run(), &queued(DOLLAR, &after));
 }

@@ -1,6 +1,6 @@
 """The third-party toolchains this repository builds and checks with: downloaded once, checked.
 
-- `sbf` is Solana's, to build the program for SBF (P-3.6, ADR 0004):
+- `sbf` is Solana's, to build the program for SBF (ADR 0004), which the fork runs:
   - Agave's release: `cargo-build-sbf`, `solana`, `solana-test-validator`;
   - the platform tools `cargo-build-sbf` compiles with: Solana's fork of Rust and LLVM.
 - `kani` is the Kani model checker, for the proofs of `ballast-math` (plan 1.5):
@@ -300,6 +300,11 @@ def set_up_kani(tarball: Path, into: Path) -> None:
 def install_kani() -> None:
     if kani_driver_version() != KANI_VERSION:
         run(["cargo", "install", "--locked", "kani-verifier", "--version", KANI_VERSION])
+    # Kani's setup links the bundle's `toolchain` to a nightly Rust that rustup keeps outside
+    # .cache/: a bundle left without it (the toolchain removed, .cache/ restored alone) is set
+    # up again, not taken for whole.
+    if not (KANI_INSTALLED / "toolchain").is_dir():
+        stamp(KANI_INSTALLED).unlink(missing_ok=True)
     install(KANI_BUNDLE, KANI_INSTALLED, set_up_kani)
 
 

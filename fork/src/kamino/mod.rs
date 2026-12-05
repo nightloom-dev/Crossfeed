@@ -118,6 +118,19 @@ impl<'a> Kamino<'a> {
         })
     }
 
+    /// The liquidity in a reserve's vault, which its borrowers may take
+    /// (`liquidity.total_available_amount`), in base units of its token.
+    ///
+    /// # Errors
+    ///
+    /// [`ForkError::Layout`] if the reserve account is not what Kamino's interface reads.
+    pub fn liquidity(&self, reserve: KaminoReserve) -> Result<u64, ForkError> {
+        let account = self.reserve_account(reserve)?;
+        Ok(decode_reserve(reserve.name(), &account)?
+            .liquidity
+            .total_available_amount)
+    }
+
     /// The Scope entry a reserve's price starts from: what the oracle publishes now.
     ///
     /// # Errors

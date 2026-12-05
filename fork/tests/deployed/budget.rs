@@ -19,8 +19,10 @@ use std::fmt::Write as _;
 use std::path::PathBuf;
 
 use ballast_fork::{MAX_TRANSACTION_SIZE, Provenance, Receipt};
+use ballast_program::events::TAG;
 use ballast_program::instruction::Tag;
 
+use crate::client::{self, TRUNCATED, program};
 use crate::{autopilot, deployed, lifecycle, trading};
 
 /// Rewrites the reference when set.
@@ -29,6 +31,12 @@ const UPDATE_VAR: &str = "BALLAST_UPDATE_REFERENCE";
 const REFERENCE: &str = "docs/reference/compute.md";
 /// A kibibyte, for the account data a transaction loads.
 const KIB: u32 = 1_024;
+/// The bytes of a transaction's logs a validator keeps.
+const LOG_LIMIT: usize = 10_000;
+/// What a CPI costs on entry, and the bytes of its data per compute unit after (ADR 0005,
+/// "Cost").
+const CPI_ENTRY: u64 = 946;
+const CPI_BYTES_PER_UNIT: u64 = 250;
 
 /// Every scenario of this binary that sends Ballast's instructions, in the order an account
 /// lives: the owner's, then the autopilot's.
@@ -59,7 +67,7 @@ const SCENARIOS: [fn(); 12] = [
     clippy::match_same_arms,
     reason = "each instruction has a ceiling of its own; two are equal only by rounding"
 )]
-const fn ceiling(tag: Tag) -> u64 {
+pub(crate) const fn ceiling(tag: Tag) -> u64 {
     match tag {
         Tag::CreateAccount => 30_000,
         Tag::OpenKamino => 200_000,
@@ -114,6 +122,11 @@ pub(crate) struct Measured {
     bare: Option<usize>,
     /// The bytes of account data it loaded.
     loaded: u32,
+    /// The program's events: how many it emitted, and what their calls cost ([`events`]);
+    /// `None` where the runtime truncated the logs.
+    events: Option<(usize, u64)>,
+    /// The bytes of the transaction's logs, of the [`LOG_LIMIT`] a validator keeps.
+    log_bytes: usize,
 }
 
 impl Measured {
@@ -126,6 +139,8 @@ impl Measured {
             size: receipt.size,
             bare,
             loaded: receipt.loaded_bytes,
+            events: events(receipt),
+            log_bytes: receipt.logs.iter().map(String::len).sum(),
         }
     }
 
@@ -138,8 +153,43 @@ impl Measured {
             size: self.size.max(other.size),
             bare: self.bare.max(other.bare),
             loaded: self.loaded.max(other.loaded),
+            events: self.events.max(other.events),
+            log_bytes: self.log_bytes.max(other.log_bytes),
         }
     }
+}
+
+/// The program's events in `receipt`: how many, and what their calls cost together, each
+/// [`CPI_ENTRY`] on entry, one compute unit per [`CPI_BYTES_PER_UNIT`] bytes of its data, and
+/// its handler as the runtime logged it (ADR 0005, "Cost"). What the caller spends encoding an
+/// event is not in it. `None` if the runtime truncated the logs, which may then lack a
+/// handler's line.
+fn events(receipt: &Receipt) -> Option<(usize, u64)> {
+    if receipt.logs.iter().any(|log| log == TRUNCATED) {
+        return None;
+    }
+    let emitted = client::events(receipt);
+    let invoked = format!("Program {} invoke [2]", program());
+    let consumed = format!("Program {} consumed ", program());
+    let handlers: Vec<u64> = receipt
+        .logs
+        .windows(2)
+        .filter(|pair| pair[0] == invoked)
+        .map(|pair| {
+            let rest = pair[1].strip_prefix(&consumed).unwrap();
+            rest.split_once(' ').unwrap().0.parse().unwrap()
+        })
+        .collect();
+    assert_eq!(handlers.len(), emitted.len(), "{:#?}", receipt.logs);
+    let cost = emitted
+        .iter()
+        .zip(handlers)
+        .map(|(event, handler)| {
+            let data = (TAG.len() + event.len()) as u64;
+            CPI_ENTRY + data / CPI_BYTES_PER_UNIT + handler
+        })
+        .sum();
+    Some((emitted.len(), cost))
 }
 
 thread_local! {
@@ -170,7 +220,7 @@ fn measure(run: impl FnOnce()) -> BTreeMap<&'static str, Measured> {
         .unwrap_or_default()
 }
 
-/// Threat: T-77.
+/// Threat: T-76, T-77.
 #[test]
 #[ignore = "needs the mainnet snapshot and the SBF build: make fork-test"]
 fn every_instruction_runs_within_its_budget() {
@@ -256,15 +306,24 @@ fn reference(measured: &BTreeMap<&str, Measured>, snapshot: &Provenance) -> Stri
          not sent. For a keeper's transaction, also without the table.\n\
          - **Account data.** What the transaction loaded, in KiB, as the runtime counts it \
          against a transaction's limit of 64 MiB.\n\
+         - **Events.** How many the instruction emitted, and their calls' compute units, which \
+         the instruction's include: each call's {} on entry, one per {} bytes of its data, and \
+         its handler as the runtime logged it (ADR 0005). What the program spends encoding an \
+         event is not in it.\n\
+         - **Logs.** The bytes of the transaction's logs, of the {} a validator keeps. Events \
+         are calls, not logs, and survive a cut.\n\
          - `finish_withdrawal` is measured in the keeper's largest transaction: it creates the \
          account's two token accounts again, after the owner closed them, then runs Phoenix's \
          crank, which pays the request, then the finish.\n\n\
          | Instruction | Sent by | Compute units | Of the transaction | Bytes | Without the \
-         table | Account data, KiB |\n\
-         |---|---|--:|--:|--:|--:|--:|",
+         table | Account data, KiB | Events, compute units | Logs, bytes |\n\
+         |---|---|--:|--:|--:|--:|--:|--:|--:|",
         grouped(snapshot.slot),
         snapshot.fetched_at,
         grouped(MAX_TRANSACTION_SIZE as u64),
+        grouped(CPI_ENTRY),
+        CPI_BYTES_PER_UNIT,
+        grouped(LOG_LIMIT as u64),
     )
     .unwrap();
     for &tag in Tag::ALL {
@@ -283,14 +342,20 @@ fn reference(measured: &BTreeMap<&str, Measured>, snapshot: &Provenance) -> Stri
                 }
             },
         );
+        let events = match cost.events {
+            None => "— (logs cut)".to_owned(),
+            Some((0, _)) => "—".to_owned(),
+            Some((count, units)) => format!("{count}: {}", grouped(units)),
+        };
         writeln!(
             line,
-            "| `{}` | {sender} | {} | {} | {} | {bare} | {} |",
+            "| `{}` | {sender} | {} | {} | {} | {bare} | {} | {events} | {} |",
             tag.name(),
             grouped(cost.units),
             grouped(cost.total),
             grouped(cost.size as u64),
             grouped(u64::from(cost.loaded.div_ceil(KIB))),
+            grouped(cost.log_bytes as u64),
         )
         .unwrap();
     }

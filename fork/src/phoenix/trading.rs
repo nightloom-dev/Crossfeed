@@ -12,7 +12,7 @@
 //! ([`Phoenix::activate`], [`Phoenix::set_capabilities`]).
 
 use phoenix_rise_accounts::{
-    trader::{Trader, TraderCapabilityFlags, TraderHeader},
+    trader::{Trader, TraderCapabilityFlags, TraderHeader, TraderPosition},
     withdraw_queue::{WithdrawQueue, WithdrawQueueHeader},
 };
 use phoenix_rise_ix::{
@@ -28,9 +28,9 @@ use phoenix_rise_ix::{
 use solana_compute_budget_interface::ComputeBudgetInstruction;
 
 use super::{
-    ETERNAL, Phoenix,
+    ETERNAL, GLOBAL_CONFIG, Phoenix,
     instructions::{self, Book, Crank, liquidate_via_market_order, liquidation_transfer},
-    layout,
+    layout, write_u64,
 };
 use crate::{Account, Address, ForkError, Instruction, Keypair, Receipt, Signer as _};
 
@@ -38,6 +38,8 @@ const EMBER: &str = "phoenix_ember";
 /// Phoenix's collateral token, which Ember mints one for one for USDC.
 const COLLATERAL_MINT: &str = "phoenix.collateral_mint";
 const USDC_MINT: &str = "tokens.usdc_mint";
+/// Phoenix's withdraw queue, in `fork/accounts.toml`.
+pub(super) const WITHDRAW_QUEUE: &str = "phoenix.withdraw_queue";
 
 /// A trader account's seeds: "trader", its authority, its PDA index and its subaccount.
 const TRADER_SEED: &[u8] = b"trader";
@@ -50,7 +52,9 @@ const MAX_POSITIONS: u64 = 128;
 /// transaction's maximum leaves room for any.
 const MATCH_COMPUTE_UNITS: u32 = 1_400_000;
 /// The crossed orders each uncross crank matches. One costs about 12,000 compute units on the
-/// snapshot's SOL market, so a crank of this many leaves room in a transaction.
+/// snapshot's SOL market, over about 100,000 for the crank itself, so a crank of this many
+/// leaves room in a transaction. The keeper and the close-all CLI send the same, the SDK's
+/// (`uncrossCrankInstruction` in `packages/sdk/src/venues/phoenix.ts`).
 const UNCROSS_MATCHES: u64 = 32;
 /// The most uncross cranks [`Phoenix::uncross`] sends before it gives up on a book that keeps
 /// changing.
@@ -247,6 +251,32 @@ impl Phoenix<'_> {
     /// As [`Phoenix::market`], and [`ForkError::Layout`] if there is no Phoenix trader
     /// account at the trader's address.
     pub fn position(&self, trader: &PhoenixTrader, symbol: &str) -> Result<i64, ForkError> {
+        Ok(self
+            .position_entry(trader, symbol)?
+            .map_or(0, |position| position.base_lot_position.as_inner()))
+    }
+
+    /// The quote lots a trader's position in the market `symbol` carries: what its sells
+    /// brought in less what its buys paid, at the prices they filled at
+    /// (`virtual_quote_lot_position`); zero if it has none. A fill of `b` base lots at `p`
+    /// quote lots each moves it by `p · b`, down for a buy, up for a sell; Phoenix takes its
+    /// fees from the collateral.
+    ///
+    /// # Errors
+    ///
+    /// As [`Phoenix::position`].
+    pub fn position_quote(&self, trader: &PhoenixTrader, symbol: &str) -> Result<i64, ForkError> {
+        Ok(self
+            .position_entry(trader, symbol)?
+            .map_or(0, |position| position.virtual_quote_lot_position.as_inner()))
+    }
+
+    /// A trader's position in the market `symbol`, if it has one.
+    fn position_entry(
+        &self,
+        trader: &PhoenixTrader,
+        symbol: &str,
+    ) -> Result<Option<TraderPosition>, ForkError> {
         let asset = u64::from(self.market(symbol)?.asset_id);
         let (account, _) = self.header(trader.address)?;
         let name = trader.address.to_string();
@@ -255,8 +285,8 @@ impl Phoenix<'_> {
         let mut positions = view
             .positions()
             .filter(|(asset_id, _)| *asset_id == asset)
-            .map(|(_, position)| position.base_lot_position().as_inner());
-        let position = positions.next().unwrap_or(0);
+            .map(|(_, position)| position.to_position());
+        let position = positions.next();
         if positions.next().is_some() {
             return Err(layout(&name, format!("two positions in {symbol}")));
         }
@@ -358,7 +388,7 @@ impl Phoenix<'_> {
             .trader_token_account(destination)
             .global_trader_index(vec![exchange.global_trader_index])
             .active_trader_buffer(vec![exchange.active_trader_buffer])
-            .withdraw_queue(self.fork.address("phoenix.withdraw_queue")?)
+            .withdraw_queue(self.fork.address(WITHDRAW_QUEUE)?)
             .amount(amount)
             .build()?;
         let withdraw = self.eternal(create_withdraw_funds_ix(params)?)?;
@@ -389,11 +419,11 @@ impl Phoenix<'_> {
     pub fn queued_withdrawal(&self, trader: &PhoenixTrader) -> Result<Option<u64>, ForkError> {
         let (_, account) = self.withdraw_queue()?;
         let queue = WithdrawQueue::try_from_account_bytes(&account.data)
-            .map_err(|error| layout("phoenix.withdraw_queue", error))?;
+            .map_err(|error| layout(WITHDRAW_QUEUE, error))?;
         let mut requests = Vec::new();
         for entry in queue.iter() {
             let request = entry
-                .map_err(|error| layout("phoenix.withdraw_queue", error))?
+                .map_err(|error| layout(WITHDRAW_QUEUE, error))?
                 .request;
             if request.is_active() && request.trader_key() == trader.address.to_bytes() {
                 requests.push(request.amount().as_inner());
@@ -453,7 +483,7 @@ impl Phoenix<'_> {
     ) -> Result<Instruction, ForkError> {
         let crank = Crank {
             global_vault: self.fork.address("phoenix.global_vault")?,
-            withdraw_queue: self.fork.address("phoenix.withdraw_queue")?,
+            withdraw_queue: self.fork.address(WITHDRAW_QUEUE)?,
             token_program: self.fork.address("spl_token")?,
             wallet: trader.authority,
             destination,
@@ -493,8 +523,13 @@ impl Phoenix<'_> {
             )));
         }
         let slot = self.fork.clock().slot;
-        write_u64(&mut account.data, BUDGET_REMAINING_AT, remaining)?;
-        write_u64(&mut account.data, BUDGET_UPDATED_AT, slot)?;
+        write_u64(
+            &mut account.data,
+            BUDGET_REMAINING_AT,
+            remaining,
+            WITHDRAW_QUEUE,
+        )?;
+        write_u64(&mut account.data, BUDGET_UPDATED_AT, slot, WITHDRAW_QUEUE)?;
         let after = limits(&queue_header(&account)?);
         let expected = WithdrawalLimits {
             remaining_budget: remaining,
@@ -503,7 +538,7 @@ impl Phoenix<'_> {
         };
         if after != expected {
             return Err(layout(
-                "phoenix.withdraw_queue",
+                WITHDRAW_QUEUE,
                 "the budget is not at the expected offsets",
             ));
         }
@@ -627,6 +662,36 @@ impl Phoenix<'_> {
     /// Phoenix refuses a crank, and [`ForkError::Unexpected`] if the book still changes after
     /// 64 cranks.
     pub fn uncross(&mut self, symbol: &str) -> Result<Vec<Receipt>, ForkError> {
+        let mut resting = self.resting_orders(symbol)?;
+        let mut receipts = Vec::new();
+        while receipts.len() < MAX_UNCROSS_CRANKS {
+            receipts.push(self.crank_uncross(symbol)?);
+            let now = self.resting_orders(symbol)?;
+            if now == resting {
+                return Ok(receipts);
+            }
+            resting = now;
+        }
+        Err(ForkError::Unexpected(format!(
+            "the {symbol} book still changed after {MAX_UNCROSS_CRANKS} uncross cranks"
+        )))
+    }
+
+    /// Sends Phoenix's uncross crank for `symbol`'s book once, in a transaction of its own,
+    /// as a keeper does (ADR 0012, "a crossed book"): it matches at most 32 of the orders
+    /// resting across the market makers' quotes, and nothing on a book that is not crossed.
+    ///
+    /// # Errors
+    ///
+    /// As [`Phoenix::market`], and [`ForkError::Transaction`] if Phoenix refuses the crank.
+    pub fn crank_uncross(&mut self, symbol: &str) -> Result<Receipt, ForkError> {
+        let crank = self.uncross_crank(symbol)?;
+        self.fork.send(&[match_budget(), crank])
+    }
+
+    /// Phoenix's uncross crank for `symbol`'s book, matching at most [`UNCROSS_MATCHES`]
+    /// orders, checked to call the fork's Eternal.
+    fn uncross_crank(&self, symbol: &str) -> Result<Instruction, ForkError> {
         let market = self.market(symbol)?;
         let exchange = self.exchange()?;
         let params = UncrossCrankParams::builder()
@@ -637,20 +702,7 @@ impl Phoenix<'_> {
             .active_trader_buffer(vec![exchange.active_trader_buffer])
             .match_limit(UNCROSS_MATCHES)
             .build()?;
-        let crank = self.eternal(create_uncross_crank_ix(params)?)?;
-        let mut resting = self.resting_orders(symbol)?;
-        let mut receipts = Vec::new();
-        while receipts.len() < MAX_UNCROSS_CRANKS {
-            receipts.push(self.fork.send(&[match_budget(), crank.clone()])?);
-            let now = self.resting_orders(symbol)?;
-            if now == resting {
-                return Ok(receipts);
-            }
-            resting = now;
-        }
-        Err(ForkError::Unexpected(format!(
-            "the {symbol} book still changed after {MAX_UNCROSS_CRANKS} uncross cranks"
-        )))
+        self.eternal(create_uncross_crank_ix(params)?)
     }
 
     /// The trader account at `address` and its header, checked to be Phoenix's.
@@ -732,7 +784,7 @@ impl Phoenix<'_> {
         &self,
         instruction: phoenix_rise_ix::types::Instruction,
     ) -> Result<Instruction, ForkError> {
-        self.checked(instruction.into(), ETERNAL, &["phoenix.global_config"])
+        self.checked(instruction.into(), ETERNAL, &[GLOBAL_CONFIG])
     }
 
     /// An SDK instruction for Ember, checked to call the fork's Ember with the fork's
@@ -777,14 +829,14 @@ impl Phoenix<'_> {
         Ok(instruction)
     }
 
-    fn withdraw_queue(&self) -> Result<(Address, Account), ForkError> {
-        let address = self.fork.address("phoenix.withdraw_queue")?;
+    pub(super) fn withdraw_queue(&self) -> Result<(Address, Account), ForkError> {
+        let address = self.fork.address(WITHDRAW_QUEUE)?;
         let account = self
             .fork
             .account(&address)
-            .ok_or_else(|| layout("phoenix.withdraw_queue", "the account does not exist"))?;
+            .ok_or_else(|| layout(WITHDRAW_QUEUE, "the account does not exist"))?;
         if account.owner != self.fork.address(ETERNAL)? {
-            return Err(layout("phoenix.withdraw_queue", "not owned by Phoenix"));
+            return Err(layout(WITHDRAW_QUEUE, "not owned by Phoenix"));
         }
         Ok((address, account))
     }
@@ -801,7 +853,7 @@ enum Wrapping {
 
 fn queue_header(account: &Account) -> Result<WithdrawQueueHeader, ForkError> {
     WithdrawQueueHeader::try_from_account_bytes(&account.data)
-        .map_err(|error| layout("phoenix.withdraw_queue", error))
+        .map_err(|error| layout(WITHDRAW_QUEUE, error))
 }
 
 fn limits(header: &WithdrawQueueHeader) -> WithdrawalLimits {
@@ -815,14 +867,6 @@ fn limits(header: &WithdrawQueueHeader) -> WithdrawalLimits {
         withdrawal_fee: header.withdrawal_fee().as_inner(),
         enqueueing_fee: header.enqueueing_fee().as_inner(),
     }
-}
-
-fn write_u64(data: &mut [u8], at: usize, value: u64) -> Result<(), ForkError> {
-    at.checked_add(size_of::<u64>())
-        .and_then(|end| data.get_mut(at..end))
-        .ok_or_else(|| layout("phoenix.withdraw_queue", "shorter than its header"))?
-        .copy_from_slice(&value.to_le_bytes());
-    Ok(())
 }
 
 fn match_budget() -> Instruction {
@@ -841,6 +885,59 @@ mod tests {
         assert_eq!(BUDGET_REMAINING_AT, 8 + 16 + 8);
         assert_eq!(BUDGET_UPDATED_AT, 8 + 16 + 24);
         assert_eq!(TRADER_HEADER_LEN, 224);
+    }
+
+    /// The uncross crank's bytes as the keeper and the close-all CLI send them, the SDK's from
+    /// these literals (`uncrossCrankInstruction` in `packages/sdk/src/venues/phoenix.ts`):
+    /// Phoenix's discriminant, the match limit, and the accounts in this order and these roles.
+    #[test]
+    fn the_uncross_crank_is_what_the_keeper_and_the_cli_send() {
+        let [
+            perp_asset_map,
+            orderbook,
+            splines,
+            trader_index,
+            trader_buffer,
+        ] = [1, 2, 3, 4, 5].map(|byte| Address::new_from_array([byte; 32]));
+        let params = UncrossCrankParams::builder()
+            .perp_asset_map(perp_asset_map)
+            .orderbook(orderbook)
+            .spline_collection(splines)
+            .global_trader_index(vec![trader_index])
+            .active_trader_buffer(vec![trader_buffer])
+            .match_limit(UNCROSS_MATCHES)
+            .build()
+            .unwrap();
+        let crank = create_uncross_crank_ix(params).unwrap();
+        let mut data = vec![196, 121, 94, 253, 139, 42, 252, 147];
+        data.extend_from_slice(&32_u64.to_le_bytes());
+        assert_eq!(crank.data, data);
+        let accounts: Vec<_> = crank
+            .accounts
+            .iter()
+            .map(|meta| (meta.pubkey, meta.is_writable, meta.is_signer))
+            .collect();
+        assert_eq!(
+            accounts,
+            [
+                (*phoenix_rise_ix::PHOENIX_PROGRAM_ID, false, false),
+                (
+                    *phoenix_rise_ix::constants::PHOENIX_LOG_AUTHORITY,
+                    false,
+                    false
+                ),
+                (
+                    *phoenix_rise_ix::constants::PHOENIX_GLOBAL_CONFIGURATION,
+                    true,
+                    false
+                ),
+                (perp_asset_map, true, false),
+                (trader_index, true, false),
+                (trader_buffer, true, false),
+                (orderbook, true, false),
+                (splines, true, false),
+            ]
+        );
     }
 
     #[test]

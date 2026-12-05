@@ -277,9 +277,14 @@ impl Ballast {
     /// Opens Kamino: klend creates the account's user metadata, its obligation in the JLP
     /// market and the obligation's accounts in the reserves' farms.
     pub(crate) fn open_kamino(&mut self) -> Result<Receipt, ForkError> {
+        self.open_kamino_with(&Places::new())
+    }
+
+    /// Opens Kamino as [`Ballast::open_kamino`] does, with `more` over the places it names.
+    pub(crate) fn open_kamino_with(&mut self, more: &Places) -> Result<Receipt, ForkError> {
         let kamino = kamino_places(&self.fork, self.account);
         self.places.extend(&kamino);
-        self.send(Tag::OpenKamino, &Places::new(), &[])
+        self.send(Tag::OpenKamino, more, &[])
     }
 
     /// Has Phoenix register and activate the account's trader account, as the owner's client

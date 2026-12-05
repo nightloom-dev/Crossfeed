@@ -79,7 +79,9 @@ use ballast_program::state::{
 use ballast_program::token::{self, ASSOCIATED_TOKEN_ID};
 use ballast_program::venues::kamino::PriceChecks;
 use ballast_program::venues::phoenix::accounts::{Ember, Market as MarketAccounts};
-use ballast_program::venues::phoenix::address::{PHOENIX_USDC_MINT, SPL_TOKEN, USDC_MINT};
+use ballast_program::venues::phoenix::address::{
+    PHOENIX_USDC_MINT, SPL_TOKEN, USDC_MINT, WITHDRAW_QUEUE,
+};
 use ballast_program::venues::phoenix::{MAX_MARKETS, ops};
 use common::autopilot::{self, INDEX_PRICES, KEEPER, Trader, Venues};
 use common::fixtures::{
@@ -793,19 +795,20 @@ thread_local! {
 
 /// Phoenix's withdraw queue, holding the trader's request if it has one.
 fn queue(world: &World) -> Account {
+    queue_holding(world.queued)
+}
+
+/// Phoenix's withdraw queue, holding the trader's request for `queued` if given.
+fn queue_holding(queued: Option<u64>) -> Account {
     QUEUE.with_borrow_mut(|cached| {
         if let Some((holds, queue)) = cached
-            && *holds == world.queued
+            && *holds == queued
         {
             return queue.clone();
         }
-        let requests: Vec<_> = world
-            .queued
-            .map(autopilot::our_request)
-            .into_iter()
-            .collect();
+        let requests: Vec<_> = queued.map(autopilot::our_request).into_iter().collect();
         let queue = autopilot::withdraw_queue(&requests);
-        *cached = Some((world.queued, queue.clone()));
+        *cached = Some((queued, queue.clone()));
         queue
     })
 }
@@ -931,10 +934,17 @@ fn owners_call(world: &World, call: &Call) -> (Vec<Account>, Vec<u8>) {
             trading_accounts(world, call, &ops::DEPOSIT_MARGIN, 0),
             amount(tag, asked),
         ),
-        Instruction::WithdrawMargin(asked) => (
-            trading_accounts(world, call, &ops::WITHDRAW_MARGIN, 0),
-            amount(tag, asked),
-        ),
+        Instruction::WithdrawMargin(asked) => {
+            // On the host the trading venue pays no withdrawal: its queue shows the trader's
+            // request as Phoenix leaves it when it queues one, in place of any before.
+            let mut accounts = trading_accounts(world, call, &ops::WITHDRAW_MARGIN, 0);
+            for account in &mut accounts {
+                if account.key == WITHDRAW_QUEUE {
+                    *account = as_in(queue_holding(Some(asked)), account);
+                }
+            }
+            (accounts, amount(tag, asked))
+        }
         Instruction::ClaimMargin => (
             trading_accounts(world, call, &Ember::ACCOUNTS, 0),
             without_arguments(tag),

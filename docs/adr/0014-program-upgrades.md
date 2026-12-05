@@ -34,7 +34,7 @@
   - never less than 24 hours.
 - **Why these numbers:**
   - *Notice.* When an upgrade is approved, the notifier tells every subscribed owner its due time and how to exit; the web shows a banner; the status page lists it (asked of part B below). An owner who looks once a day sees it within a day.
-  - *Exit.* Five transactions take minutes. Phoenix's queue may take longer (T-42), and 72 hours leave two days for it. The worst exit is to be measured on the fork once the program builds (P-3.6). The time lock is revisited then.
+  - *Exit.* Measured on the fork (Refinements, "the exit on the fork"): five transactions, each confirmed in seconds, when Phoenix pays the margin at once; one more, and a few slots, when the margin waits in Phoenix's queue. Behind other requests it waits longer: a run that queued all of Phoenix's vault drains in 5.3 hours on the snapshot, under a quarter of the shortest time lock. 72 hours leave the rest for notice.
   - *Fixes wait as long.* No bug is fixed faster than the time lock. Against that: limits in the beta (11.1), the audit (10.3), and a pause if a guardian is ever adopted (OD-2).
 
 ### Verifiable build
@@ -87,6 +87,28 @@ The keepers do it (`apps/keeper/README.md`, "Watch"), and Prometheus pages on it
   - the web shows a banner while one is pending;
   - the status page lists pending and executed upgrades (11.2).
 - **Waiting.**
-  - The verifiable build, its CI job and the fork's measure of the worst exit. The SBF build they need exists since 2026-12-05.
+  - The verifiable build and its CI job. The SBF build it needs exists since 2026-12-05.
   - The human decides the keys, the members, the threshold and the time lock (OD-10).
-- **Revisit** the time lock after the fork's exit measurements and before the public launch (11.5). Revisit immutability once the venues' interfaces stop changing.
+- **Revisit** the time lock before the public launch (11.5), and whenever a fresh snapshot breaks the bound on Phoenix's queue (Refinements, "the exit on the fork"). Revisit immutability once the venues' interfaces stop changing.
+
+## Refinements
+
+### 2026-12-05, the exit on the fork
+
+The time lock was to be revisited once the fork measured the worst exit (T-60). `fork/tests/deployed/exit.rs` runs close-all's steps (ADR 0013) as the owner's transactions through the program's SBF build, from an account with 17,500 USDC of debt against 10,000 JLP and shorts on three of Phoenix's markets, to everything in the owner's wallet.
+
+| Case | Transactions | Waited for Phoenix |
+|---|---|---|
+| Phoenix pays the margin at once | 5 | none |
+| The same after a crash of 30% | 5 | none |
+| Phoenix's budget spent: the margin queues | 6 | 6 slots, 2.4 s |
+| Another trader's request ahead in the queue | 6, and someone's crank of the one ahead | until that crank |
+| A run that queued Phoenix's whole vault | | 48,160 slots, 5.3 hours |
+| Phoenix froze the trader | 4, the margin left on Phoenix | until Phoenix lifts it |
+
+- **The bound comes from Phoenix's pace.** Its budget pays 2 million USDC at once and refills at 450 USDC a slot, and it pays its queue in order. Its vault held 23.7 million USDC on the snapshot of 2026-12-03, so a run that queued all of it drains in 5.3 hours, if someone cranks each request in turn. The test reads the vault and the pace from the snapshot and fails on one that breaks 24 hours, the shortest time lock.
+- **What no time lock covers:**
+  - a trader Phoenix froze keeps its margin until Phoenix lifts the freeze. Its positions still close, since the orders only reduce risk, and the collateral leaves once the owner's USDC repays the debt;
+  - an owner without the USDC to repay keeps the collateral in, as without an upgrade;
+  - a request ahead that no one cranks holds ours: Phoenix's crank pays only the head's request. Until close-all and the keeper crank the requests ahead themselves (proposed, ADR 0013 Refinements), the exit waits on Phoenix's crankers and the other traders.
+- **So the proposal stands:** 24 hours in the closed beta and 72 from the public launch, never less than 24. The worst exit the venues bound is under a quarter of the shortest, and the rest of the 72 hours is for an owner to notice. The human still decides the length (OD-10).

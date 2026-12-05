@@ -26,6 +26,7 @@ use ballast_program::venues::kamino::KaminoError;
 use ballast_program::venues::phoenix::address::{PHOENIX_USDC_MINT, USDC_MINT};
 use ballast_program::venues::phoenix::reduce::price_limit;
 use ballast_program::venues::trading::OrderSide;
+use solana_compute_budget_interface::ComputeBudgetInstruction;
 use solana_instruction::error::InstructionError;
 use solana_transaction_error::TransactionError;
 
@@ -33,29 +34,35 @@ use crate::account::{Ballast, SYMBOLS, address, compute_limit, compute_price, se
 use crate::client::{Places, TOKEN, amount, code, decode, events, refused, units};
 
 /// The JLP an account deposits on Kamino: 10,000 JLP, about $36,000 on the snapshot.
-const COLLATERAL: u64 = 10_000 * TOKEN;
+pub(crate) const COLLATERAL: u64 = 10_000 * TOKEN;
 /// An order's side: sell.
 const SELL: u8 = 1;
 /// A ratio's unit: basis points.
 const BPS: i64 = 10_000;
 
 /// The keeper that calls the remedies.
-fn keeper() -> Keypair {
+pub(crate) fn keeper() -> Keypair {
     keypair("autopilot: keeper")
 }
 
 /// How an owner sets up an account: [`COLLATERAL`] on Kamino, `debt` of USDC borrowed against
 /// it, `margin` of that on Phoenix and the rest sent to the owner's wallet, and a short of
 /// each market's `notional`, in base units of USDC.
-struct Plan {
-    debt: u64,
-    margin: u64,
-    shorts: &'static [(&'static str, u64)],
+pub(crate) struct Plan {
+    pub(crate) debt: u64,
+    pub(crate) margin: u64,
+    pub(crate) shorts: &'static [(&'static str, u64)],
 }
 
 /// `name`'s account, set up as `plan` says through the owner's instructions.
-fn set_up(name: &str, plan: &Plan) -> Ballast {
+pub(crate) fn set_up(name: &str, plan: &Plan) -> Ballast {
     let mut ballast = Ballast::opened(name);
+    follow(&mut ballast, plan);
+    ballast
+}
+
+/// Sets up an opened account as `plan` says, through the owner's instructions.
+pub(crate) fn follow(ballast: &mut Ballast, plan: &Plan) {
     let jlp = ballast
         .places
         .get("collateral_liquidity_mint")
@@ -86,9 +93,8 @@ fn set_up(name: &str, plan: &Plan) -> Ballast {
             .unwrap();
     }
     for &(symbol, notional) in plan.shorts {
-        short(&mut ballast, symbol, notional);
+        short(ballast, symbol, notional);
     }
-    ballast
 }
 
 /// Sells `notional` of `symbol`'s market at its mark price, filled no worse than 10% under it.
@@ -109,7 +115,7 @@ pub(crate) fn short(ballast: &mut Ballast, symbol: &str, notional: u64) {
 }
 
 /// The account's position on each of its pinned markets, in base lots.
-fn positions(ballast: &mut Ballast) -> Vec<i64> {
+pub(crate) fn positions(ballast: &mut Ballast) -> Vec<i64> {
     let trader = ballast.trader();
     SYMBOLS
         .iter()
@@ -117,15 +123,19 @@ fn positions(ballast: &mut Ballast) -> Vec<i64> {
         .collect()
 }
 
-/// The USDC the account owes Kamino, interest included.
-fn debt(ballast: &mut Ballast) -> u64 {
+/// The USDC the account owes Kamino, interest included: none once klend closed the
+/// obligation.
+pub(crate) fn debt(ballast: &mut Ballast) -> u64 {
     let address = ballast.places.get("obligation").unwrap();
+    if ballast.fork.account(&address).is_none() {
+        return 0;
+    }
     let obligation = ballast.fork.kamino().obligation(address).unwrap();
     ballast.fork.kamino().health(&obligation).unwrap().usdc_debt
 }
 
 /// The margin the account holds on Phoenix, in base units of USDC.
-fn margin(ballast: &mut Ballast) -> i64 {
+pub(crate) fn margin(ballast: &mut Ballast) -> i64 {
     let trader = ballast.trader();
     ballast.fork.phoenix().collateral(&trader).unwrap()
 }
@@ -143,7 +153,7 @@ fn utilization(lending: &LendingHealthData) -> i64 {
 
 /// What the rule decides on the health a remedy read, with `settings` in force. The event
 /// claims it is the remedy's own action.
-fn decided(health: &DecisionHealth, settings: &SettingsData) -> Action {
+pub(crate) fn decided(health: &DecisionHealth, settings: &SettingsData) -> Action {
     let usd = |value: PodI64| Usd::from_micros(value.get());
     let (lending, trading) = (&health.lending, &health.trading);
     let portfolio = Portfolio {
@@ -168,7 +178,7 @@ fn decided(health: &DecisionHealth, settings: &SettingsData) -> Action {
 
 /// The events a remedy emitted: the orders it sent, if any, then the [`Protected`] it ends
 /// with, the account's latest event. Checks that the keeper called it.
-fn protection(ballast: &Ballast, receipt: &Receipt) -> (Vec<OrderSent>, Protected) {
+pub(crate) fn protection(ballast: &Ballast, receipt: &Receipt) -> (Vec<OrderSent>, Protected) {
     let emitted = events(receipt);
     let (last, orders) = emitted.split_last().expect("a remedy emits an event");
     let count = ballast.state().event_count.get();
@@ -188,16 +198,22 @@ fn base_units(amount: Usd) -> u64 {
     u64::try_from(amount.micros()).unwrap()
 }
 
-/// Threat: T-22.
+/// An account far from the borrow cap, its hedge a short of SOL: Kamino can lend what a
+/// rally on Phoenix needs, so the rule tops up.
+pub(crate) const FAR_FROM_THE_CAP: Plan = Plan {
+    debt: 2_000 * TOKEN,
+    margin: 2_000 * TOKEN,
+    shorts: &[("SOL", 10_000 * TOKEN)],
+};
+
+/// The rally on SOL that takes [`FAR_FROM_THE_CAP`] below the trading band's minimum.
+pub(crate) const SOL_RALLY: Scale = Scale::percent(110);
+
+/// Threat: T-17, T-18, T-22, T-24, T-31, T-73.
 #[test]
 #[ignore = "needs the mainnet snapshot and the SBF build: make fork-test"]
 pub(crate) fn a_rally_tops_up_the_hedge_with_a_borrow() {
-    let plan = Plan {
-        debt: 2_000 * TOKEN,
-        margin: 2_000 * TOKEN,
-        shorts: &[("SOL", 10_000 * TOKEN)],
-    };
-    let mut ballast = set_up("autopilot: top up", &plan);
+    let mut ballast = set_up("autopilot: top up", &FAR_FROM_THE_CAP);
     let keeper = keeper();
 
     // Inside both bands: nothing to do, and every remedy says so.
@@ -221,7 +237,7 @@ pub(crate) fn a_rally_tops_up_the_hedge_with_a_borrow() {
     ballast
         .fork
         .phoenix()
-        .scale_mark_price("SOL", Scale::percent(110))
+        .scale_mark_price("SOL", SOL_RALLY)
         .unwrap();
     let (error, logs) = refused(ballast.send_as(&keeper, Tag::ReduceTrading, &Places::new()));
     assert_eq!(error, code(BallastError::OtherRemedy), "{logs:#?}");
@@ -265,7 +281,7 @@ pub(crate) fn a_rally_tops_up_the_hedge_with_a_borrow() {
 
 /// An account close to the borrow cap of half its collateral's worth, so that Kamino lends
 /// too little to answer a rally on Phoenix: the rule reduces the hedge.
-const AT_THE_CAP: Plan = Plan {
+pub(crate) const AT_THE_CAP: Plan = Plan {
     debt: 17_500 * TOKEN,
     margin: 2_000 * TOKEN,
     shorts: &[
@@ -276,18 +292,18 @@ const AT_THE_CAP: Plan = Plan {
 };
 
 /// The rally that takes [`AT_THE_CAP`] to a reduction.
-const RALLY: Scale = Scale::percent(115);
+pub(crate) const RALLY: Scale = Scale::percent(115);
 
 /// Uncrosses every pinned market's book, as takers and Phoenix's uncross crank do on mainnet
 /// while a price moves: a move of the fork's prices leaves the market makers' quotes past
 /// orders resting at the old prices ([`a_reduction_on_a_crossed_book_pays_to_uncross_it`]).
-fn uncross(ballast: &mut Ballast) {
+pub(crate) fn uncross(ballast: &mut Ballast) {
     for symbol in SYMBOLS {
         ballast.fork.phoenix().uncross(symbol).unwrap();
     }
 }
 
-/// Threat: T-22, T-27, T-77.
+/// Threat: T-19, T-22, T-27, T-73, T-77.
 #[test]
 #[ignore = "needs the mainnet snapshot and the SBF build: make fork-test"]
 pub(crate) fn a_rally_at_the_borrow_cap_reduces_the_hedge() {
@@ -364,7 +380,7 @@ pub(crate) fn a_rally_at_the_borrow_cap_reduces_the_hedge() {
 /// more than after Phoenix's uncross crank, and on books crossed deeply enough it runs out of
 /// compute. A keeper uncrosses the books in transactions of their own first.
 ///
-/// Threat: T-76, T-77.
+/// Threat: T-76, T-77, T-87.
 #[test]
 #[ignore = "needs the mainnet snapshot and the SBF build: make fork-test"]
 pub(crate) fn a_reduction_on_a_crossed_book_pays_to_uncross_it() {
@@ -400,17 +416,16 @@ pub(crate) fn a_reduction_on_a_crossed_book_pays_to_uncross_it() {
     }
 }
 
-/// Threat: T-22.
-#[test]
-#[ignore = "needs the mainnet snapshot and the SBF build: make fork-test"]
-pub(crate) fn a_crash_repays_kamino_from_the_hedges_profit() {
-    let plan = Plan {
-        debt: 17_500 * TOKEN,
-        margin: 2_000 * TOKEN,
-        shorts: &[("SOL", 10_000 * TOKEN)],
-    };
-    let mut ballast = set_up("autopilot: repay", &plan);
-    let keeper = keeper();
+/// An account close to the borrow cap, its hedge a short of SOL: a crash takes Kamino above its
+/// trigger while the short gains, so the rule repays Kamino from the hedge.
+pub(crate) const CLOSE_TO_THE_CAP: Plan = Plan {
+    debt: 17_500 * TOKEN,
+    margin: 2_000 * TOKEN,
+    shorts: &[("SOL", 10_000 * TOKEN)],
+};
+
+/// Fills Phoenix's withdrawal budget, so that it pays a withdrawal at once.
+pub(crate) fn fill_withdraw_budget(ballast: &mut Ballast) {
     let max_budget = ballast
         .fork
         .phoenix()
@@ -422,8 +437,10 @@ pub(crate) fn a_crash_repays_kamino_from_the_hedges_profit() {
         .phoenix()
         .set_withdraw_budget(max_budget)
         .unwrap();
+}
 
-    // JLP and SOL down 30%: Kamino rises above its trigger, the short gains.
+/// JLP and every market down 30%: Kamino rises above its trigger, a short gains.
+pub(crate) fn crash(ballast: &mut Ballast) {
     ballast
         .fork
         .kamino()
@@ -434,6 +451,16 @@ pub(crate) fn a_crash_repays_kamino_from_the_hedges_profit() {
         .phoenix()
         .scale_mark_prices(Scale::percent(70))
         .unwrap();
+}
+
+/// Threat: T-17, T-22, T-73.
+#[test]
+#[ignore = "needs the mainnet snapshot and the SBF build: make fork-test"]
+pub(crate) fn a_crash_repays_kamino_from_the_hedges_profit() {
+    let mut ballast = set_up("autopilot: repay", &CLOSE_TO_THE_CAP);
+    let keeper = keeper();
+    fill_withdraw_budget(&mut ballast);
+    crash(&mut ballast);
     let (error, logs) = refused(ballast.send_as(&keeper, Tag::ReturnExcess, &Places::new()));
     assert_eq!(error, code(BallastError::OtherRemedy), "{logs:#?}");
 
@@ -462,28 +489,24 @@ pub(crate) fn a_crash_repays_kamino_from_the_hedges_profit() {
     assert!(before > 7_500 && after < before, "{before} → {after}");
 }
 
+/// An account with margin at about 2500% of Phoenix's requirement, above the band's 1500%: the
+/// rule returns the excess to Kamino.
+pub(crate) const EXCESS_MARGIN: Plan = Plan {
+    debt: 5_000 * TOKEN,
+    margin: 5_000 * TOKEN,
+    shorts: &[("SOL", 10_000 * TOKEN)],
+};
+
+/// `return_excess` with margin far above the band's maximum: Phoenix pays the withdrawal at
+/// once, and the program repays Kamino's debt with it.
+///
+/// Threat: T-17, T-42, T-73.
 #[test]
 #[ignore = "needs the mainnet snapshot and the SBF build: make fork-test"]
 pub(crate) fn excess_margin_repays_kamino() {
-    // Margin at about 2500% of the requirement, above the band's 1500%.
-    let plan = Plan {
-        debt: 5_000 * TOKEN,
-        margin: 5_000 * TOKEN,
-        shorts: &[("SOL", 10_000 * TOKEN)],
-    };
-    let mut ballast = set_up("autopilot: excess", &plan);
+    let mut ballast = set_up("autopilot: excess", &EXCESS_MARGIN);
     let keeper = keeper();
-    let max_budget = ballast
-        .fork
-        .phoenix()
-        .withdrawal_limits()
-        .unwrap()
-        .max_budget;
-    ballast
-        .fork
-        .phoenix()
-        .set_withdraw_budget(max_budget)
-        .unwrap();
+    fill_withdraw_budget(&mut ballast);
 
     let debt_before = debt(&mut ballast);
     let receipt = ballast
@@ -512,16 +535,11 @@ pub(crate) fn excess_margin_repays_kamino() {
     );
 }
 
-/// Threat: T-42.
+/// Threat: T-17, T-42, T-73.
 #[test]
 #[ignore = "needs the mainnet snapshot and the SBF build: make fork-test"]
 pub(crate) fn a_queued_return_is_finished_once_phoenix_pays() {
-    let plan = Plan {
-        debt: 5_000 * TOKEN,
-        margin: 5_000 * TOKEN,
-        shorts: &[("SOL", 10_000 * TOKEN)],
-    };
-    let mut ballast = set_up("autopilot: queued", &plan);
+    let mut ballast = set_up("autopilot: queued", &EXCESS_MARGIN);
     let keeper = keeper();
     let trader = ballast.trader();
     let max_budget = ballast
@@ -653,17 +671,12 @@ pub(crate) fn crank_and_finish(
 #[test]
 #[ignore = "needs the mainnet snapshot and the SBF build: make fork-test"]
 fn a_remedy_refuses_a_transaction_with_anything_a_keeper_does_not_need() {
-    let plan = Plan {
-        debt: 2_000 * TOKEN,
-        margin: 2_000 * TOKEN,
-        shorts: &[("SOL", 10_000 * TOKEN)],
-    };
-    let mut ballast = set_up("autopilot: guard", &plan);
+    let mut ballast = set_up("autopilot: guard", &FAR_FROM_THE_CAP);
     let keeper = keeper();
     ballast
         .fork
         .phoenix()
-        .scale_mark_price("SOL", Scale::percent(110))
+        .scale_mark_price("SOL", SOL_RALLY)
         .unwrap();
 
     let remedy = ballast.instruction(
@@ -699,17 +712,12 @@ fn a_remedy_refuses_a_transaction_with_anything_a_keeper_does_not_need() {
 #[test]
 #[ignore = "needs the mainnet snapshot and the SBF build: make fork-test"]
 fn an_account_a_table_loads_is_checked_as_any_other() {
-    let plan = Plan {
-        debt: 2_000 * TOKEN,
-        margin: 2_000 * TOKEN,
-        shorts: &[("SOL", 10_000 * TOKEN)],
-    };
-    let mut ballast = set_up("autopilot: hostile table", &plan);
+    let mut ballast = set_up("autopilot: hostile table", &FAR_FROM_THE_CAP);
     let keeper = keeper();
     ballast
         .fork
         .phoenix()
-        .scale_mark_price("SOL", Scale::percent(110))
+        .scale_mark_price("SOL", SOL_RALLY)
         .unwrap();
 
     // The pinned market's bytes at another address, and a table with it in the market's place.
@@ -755,4 +763,89 @@ fn an_account_a_table_loads_is_checked_as_any_other() {
     ballast
         .send_as(&keeper, Tag::TopUpTrading, &Places::new())
         .unwrap();
+}
+
+/// The line the runtime logs where a program runs out of compute units inside its own code.
+const EXCEEDED: &str = "exceeded CUs meter at BPF instruction";
+/// The line the runtime logs where it stops keeping a transaction's logs.
+const TRUNCATED: &str = "Log truncated";
+
+/// Whether a transaction failed for want of compute units, as the keeper and the close-all CLI
+/// read a simulation (the SDK's `ranOutOfCompute` in `packages/sdk/src/tx.ts`, which also
+/// counts a simulation that used every unit):
+/// the runtime's `ComputationalBudgetExceeded`, where the meter runs dry at a call; or
+/// `ProgramFailedToComplete`, where it runs dry inside a program, with the line saying so, or
+/// with the logs cut before that line could be kept.
+fn ran_out_of_compute(error: &TransactionError, logs: &[String]) -> bool {
+    match error {
+        TransactionError::InstructionError(_, InstructionError::ComputationalBudgetExceeded) => {
+            true
+        }
+        TransactionError::InstructionError(_, InstructionError::ProgramFailedToComplete) => logs
+            .iter()
+            .any(|log| log.ends_with(EXCEEDED) || log == TRUNCATED),
+        _ => false,
+    }
+}
+
+/// Sends `reduce_trading` as a keeper composes it, with a compute limit of `limit`.
+fn reduce_within(
+    ballast: &mut Ballast,
+    keeper: &Keypair,
+    limit: u32,
+) -> Result<Receipt, ForkError> {
+    ballast.fund_keeper(keeper);
+    let reduce = ballast.instruction(
+        Tag::ReduceTrading,
+        &Places::new().with("caller", keeper.pubkey()),
+        &[],
+    );
+    let budget = ComputeBudgetInstruction::set_compute_unit_limit(limit);
+    let table = [ballast.table.clone()];
+    ballast
+        .fork
+        .send_versioned(keeper, &[budget, compute_price(), reduce], &[], &table)
+}
+
+/// The keeper's answer to a reduction that runs out of compute on crossed books (ADR 0012,
+/// "a crossed book"): Phoenix's uncross crank for each pinned market, each in a transaction
+/// of its own, then the reduction again. A compute limit between what the reduction takes
+/// after the crank (757,314 units) and on these crossed books (1,294,878) stands for books
+/// crossed deeper than a transaction holds; the reduction fails at it as it would at a
+/// transaction's maximum, and the keeper reads the failure as it would there.
+///
+/// Threat: T-87.
+#[test]
+#[ignore = "needs the mainnet snapshot and the SBF build: make fork-test"]
+pub(crate) fn a_reduction_out_of_compute_lands_after_one_crank_per_market() {
+    const DEEP: u32 = 900_000;
+    let mut ballast = set_up("autopilot: out of compute", &AT_THE_CAP);
+    ballast.fork.phoenix().scale_mark_prices(RALLY).unwrap();
+    let keeper = keeper();
+
+    // Short of compute inside a program, and at a call with the logs cut: the keeper reads
+    // both as a book to uncross.
+    for limit in [DEEP, 1_250_000] {
+        match reduce_within(&mut ballast, &keeper, limit) {
+            Err(ForkError::Transaction { error, logs }) => assert!(
+                ran_out_of_compute(&error, &logs),
+                "a limit of {limit}: {error:?} {logs:#?}"
+            ),
+            other => panic!("a limit of {limit}: expected the reduction to fail, got {other:?}"),
+        }
+    }
+
+    for symbol in SYMBOLS {
+        let crank = ballast.fork.phoenix().crank_uncross(symbol).unwrap();
+        println!(
+            "{symbol}: the uncross crank used {} compute units",
+            crank.compute_units
+        );
+    }
+    let landed = reduce_within(&mut ballast, &keeper, DEEP).unwrap();
+    assert!(!events(&landed).is_empty(), "the reduction acted");
+    println!(
+        "reduce_trading: {} compute units after one crank per market",
+        units(&landed)
+    );
 }

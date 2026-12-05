@@ -87,6 +87,10 @@ const KEYPAIR_DOMAIN: &[u8] = b"ballast-fork keypair\0";
 /// The loader mainnet deploys upgradeable programs with, Ballast among them (ADR 0014).
 const UPGRADEABLE_LOADER: Address =
     Address::from_str_const("BPFLoaderUpgradeab1e11111111111111111111111");
+/// The `LastRestartSlot` sysvar: the slot the cluster last restarted at, after a hard fork,
+/// as a little-endian `u64`.
+const LAST_RESTART_SLOT: Address =
+    Address::from_str_const("SysvarLastRestartS1ot1111111111111111111111");
 
 /// A keypair derived from `name`: the same in every run, so that the addresses derived
 /// from it, and the compute units their derivation costs, are the same too.
@@ -232,6 +236,14 @@ impl Fork {
             .ok_or_else(|| ForkError::UnknownName(name.to_owned()))
     }
 
+    /// Keeps at most `limit` bytes of each transaction's logs, as a node's log limit does, or
+    /// all of them with `None`. The runtime logs "Log truncated" where it stops. A validator
+    /// keeps 10,000 bytes by default, and each node may set its own.
+    pub fn set_log_bytes_limit(&mut self, limit: Option<usize>) {
+        let svm = std::mem::take(&mut self.svm);
+        self.svm = svm.with_log_bytes_limit(limit);
+    }
+
     /// The fee payer of every transaction the fork sends.
     #[must_use]
     pub fn payer(&self) -> Address {
@@ -242,6 +254,44 @@ impl Fork {
     #[must_use]
     pub fn clock(&self) -> Clock {
         self.svm.get_sysvar()
+    }
+
+    /// The slot the cluster last restarted at, after a hard fork: the `LastRestartSlot`
+    /// sysvar, as the snapshot recorded it unless [`Fork::restart_cluster`] moved it.
+    ///
+    /// # Errors
+    ///
+    /// [`ForkError::Layout`] if the sysvar is not the eight bytes the runtime keeps.
+    pub fn last_restart_slot(&self) -> Result<u64, ForkError> {
+        self.last_restart_sysvar().map(|(_, slot)| slot)
+    }
+
+    /// Restarts the cluster at the current slot, as validators do after an outage they
+    /// recover from with a hard fork: the `LastRestartSlot` sysvar moves to the slot.
+    /// Programs that read it see the restart. Phoenix halts its exchange until its authority
+    /// acknowledges the slot ([`Phoenix::acknowledge_restart`]).
+    ///
+    /// # Errors
+    ///
+    /// [`ForkError::Layout`] if the sysvar is not the eight bytes the runtime keeps, and
+    /// [`ForkError::Load`] if `LiteSVM` refuses the new value.
+    pub fn restart_cluster(&mut self) -> Result<(), ForkError> {
+        let (mut account, _) = self.last_restart_sysvar()?;
+        account.data = self.clock().slot.to_le_bytes().to_vec();
+        self.set_account(LAST_RESTART_SLOT, account)
+    }
+
+    /// The `LastRestartSlot` sysvar's account, and the slot it holds.
+    fn last_restart_sysvar(&self) -> Result<(Account, u64), ForkError> {
+        let account = self.account(&LAST_RESTART_SLOT);
+        let slot = account
+            .as_ref()
+            .and_then(|account| <[u8; 8]>::try_from(account.data.as_slice()).ok())
+            .map(u64::from_le_bytes);
+        account.zip(slot).ok_or_else(|| ForkError::Layout {
+            account: "the LastRestartSlot sysvar".to_owned(),
+            reason: "not the eight bytes of a slot".to_owned(),
+        })
     }
 
     /// An account as the fork has it now.

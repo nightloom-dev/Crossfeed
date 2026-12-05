@@ -209,6 +209,8 @@ pub struct Request {
 
 /// The state of a request waiting for the crank.
 pub const QUEUED: u8 = 1;
+/// The state of a request the crank paid.
+pub const PROCESSED: u8 = 4;
 
 /// Phoenix's withdraw queue holding `requests`, from its first node, with Phoenix's fees of
 /// today: 0.50 USDC each. The layout `venues::phoenix::queue` reads, whose tests check it

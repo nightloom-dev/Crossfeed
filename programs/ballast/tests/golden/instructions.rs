@@ -19,7 +19,7 @@ use ballast_program::state::{
     BallastAccount, PendingSettings, PendingWithdrawal, SETTINGS_DELAY_SECONDS, SettingsData,
 };
 use ballast_program::venues::kamino::{KLEND_PROGRAM_ID, KaminoConfig};
-use ballast_program::venues::phoenix::address::{ETERNAL, USDC_MINT};
+use ballast_program::venues::phoenix::address::{ETERNAL, USDC_MINT, WITHDRAW_QUEUE};
 use pinocchio::program_error::ProgramError;
 use pinocchio::pubkey::Pubkey;
 use serde_json::{Value, json};
@@ -649,7 +649,21 @@ fn margin(
             bytemuck::bytes_of(&args).to_vec(),
         )
     };
-    trading(name, tag, &phoenix::MARKETS[0], args, &bytes, trader, error)
+    let mut case = trading(name, tag, &phoenix::MARKETS[0], args, &bytes, trader, error);
+    if tag == Tag::WithdrawMargin {
+        // Off-chain Phoenix's withdrawal pays nothing, as when it queues the request: the
+        // queue holds the trader's one request for the amount, which the program reads.
+        let queue = case
+            .accounts
+            .iter_mut()
+            .find(|account| account.key == WITHDRAW_QUEUE)
+            .unwrap();
+        *queue = Account {
+            writable: queue.writable,
+            ..autopilot::withdraw_queue(&[our_request(amount)])
+        };
+    }
+    case
 }
 
 /// `tag`, an operation on one market of the trading venue, from the owner's first account

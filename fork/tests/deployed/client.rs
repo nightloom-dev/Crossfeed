@@ -21,7 +21,7 @@ use solana_transaction_error::TransactionError;
 pub(crate) const TOKEN: u64 = 1_000_000;
 
 /// The line the runtime logs where it stops keeping a transaction's logs.
-const TRUNCATED: &str = "Log truncated";
+pub(crate) const TRUNCATED: &str = "Log truncated";
 /// What each of the compute budget's instructions uses: the runtime charges a builtin program's
 /// instruction its default units.
 const COMPUTE_BUDGET_UNITS: u64 = 150;
@@ -123,6 +123,18 @@ pub(crate) fn refused(result: Result<Receipt, ForkError>) -> (u32, Vec<String>) 
         }) => (code, logs),
         other => panic!("expected the transaction to fail with a code, got {other:?}"),
     }
+}
+
+/// Checks that a venue refused the transaction with `refusal`: its code the transaction's
+/// error, which the program passes on, and its name, or what it says, in the logs.
+pub(crate) fn refused_with(sent: Result<Receipt, ForkError>, refusal: (u32, &str)) {
+    let (error, logs) = refused(sent);
+    let (expected, name) = refusal;
+    assert_eq!(error, expected, "{name}: {logs:#?}");
+    assert!(
+        logs.iter().any(|log| log.contains(name)),
+        "{name}: {logs:#?}"
+    );
 }
 
 /// The events the program emitted in a transaction, in order: the data of each of its calls

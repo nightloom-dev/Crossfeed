@@ -60,3 +60,8 @@ jobs:
           path: .cache/sbf
           key: sbf-tools-${{ hashFiles('scripts/toolchains.py') }}
       - run: make fork-test
+      # The nightly run also runs the long run of instruction sequences on the fork
+      # (ADR 0011), from a seed of the day's date, which its log prints to rerun a failure.
+      - name: Instruction sequences on the fork, the long run
+        if: github.event_name == 'schedule'
+        run: make fork-fuzz FORK_SEED="$(date -u +%Y%m%d)"
