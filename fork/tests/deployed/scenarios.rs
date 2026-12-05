@@ -451,10 +451,12 @@ fn liquidate_on_kamino(ballast: &mut Ballast, debt: u64) -> bool {
 }
 
 /// A liquidator's attempt to close a tenth of the account's largest short on Phoenix by a market
-/// buy no worse than 20% above its mark price: whether Phoenix closed any of it. Phoenix refuses
-/// a trader above its maintenance margin, as such. A tenth tells whether Phoenix would
-/// liquidate the account, which is what a scenario asks, and leaves the control account to go
-/// on as a liquidator working in parts would leave it.
+/// buy no worse than 20% above its mark price: whether Phoenix would liquidate the account.
+/// Phoenix refuses a trader above its maintenance margin, as such. It also refuses the market
+/// order for a trader it counts as underwater, whom its own backstop takes over instead: how
+/// deep the book is past the threshold comes from the snapshot, so that counts as liquidated.
+/// A tenth tells whether Phoenix would liquidate the account, which is what a scenario asks,
+/// and leaves the control account to go on as a liquidator working in parts would leave it.
 fn liquidate_on_phoenix(ballast: &mut Ballast) -> bool {
     let trader = ballast.trader();
     let liquidator = keypair("scenarios: liquidator");
@@ -480,6 +482,11 @@ fn liquidate_on_phoenix(ballast: &mut Ballast) -> bool {
         Ok(_) => {
             let left = phoenix.position(&trader, symbol).unwrap();
             assert!(lots < left && left <= 0, "{symbol}: {lots} → {left}");
+            true
+        }
+        Err(ForkError::Transaction { logs, .. })
+            if logged(&logs, "LiquidationLiquidateeUnderwater") =>
+        {
             true
         }
         Err(ForkError::Transaction { logs, .. }) => {

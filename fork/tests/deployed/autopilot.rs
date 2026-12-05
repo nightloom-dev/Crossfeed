@@ -810,22 +810,36 @@ fn reduce_within(
 /// The keeper's answer to a reduction that runs out of compute on crossed books (ADR 0012,
 /// "a crossed book"): Phoenix's uncross crank for each pinned market, each in a transaction
 /// of its own, then the reduction again. A compute limit between what the reduction takes
-/// after the crank (757,314 units) and on these crossed books (1,294,878) stands for books
-/// crossed deeper than a transaction holds; the reduction fails at it as it would at a
-/// transaction's maximum, and the keeper reads the failure as it would there.
+/// after the crank (about 760,000 units) and on these crossed books stands for books crossed
+/// deeper than a transaction holds; the reduction fails at it as it would at a transaction's
+/// maximum, and the keeper reads the failure as it would there. How deep the books cross
+/// comes from the snapshot's resting orders, so the test measures it on a copy of the fork.
 ///
 /// Threat: T-87.
 #[test]
 #[ignore = "needs the mainnet snapshot and the SBF build: make fork-test"]
 pub(crate) fn a_reduction_out_of_compute_lands_after_one_crank_per_market() {
     const DEEP: u32 = 900_000;
+    /// A transaction's maximum.
+    const MAX_COMPUTE: u32 = 1_400_000;
     let mut ballast = set_up("autopilot: out of compute", &AT_THE_CAP);
     ballast.fork.phoenix().scale_mark_prices(RALLY).unwrap();
     let keeper = keeper();
 
-    // Short of compute inside a program, and at a call with the logs cut: the keeper reads
-    // both as a book to uncross.
-    for limit in [DEEP, 1_250_000] {
+    let crossed = {
+        let before = ballast.fork.clone();
+        let receipt = reduce_within(&mut ballast, &keeper, MAX_COMPUTE).unwrap();
+        ballast.fork = before;
+        u32::try_from(receipt.compute_units).unwrap()
+    };
+    assert!(
+        crossed > DEEP,
+        "the crossed books take {crossed} compute units"
+    );
+
+    // Short of compute inside a program, and later, at a call with the logs cut: the keeper
+    // reads both as a book to uncross.
+    for limit in [DEEP, DEEP.midpoint(crossed)] {
         match reduce_within(&mut ballast, &keeper, limit) {
             Err(ForkError::Transaction { error, logs }) => assert!(
                 ran_out_of_compute(&error, &logs),
