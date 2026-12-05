@@ -93,6 +93,8 @@ pnpm --filter @ballast/web dev
 
 The site is in English. Without a wallet it shows the wallet check, the crash test and the example account. With a wallet (any that speaks the Wallet Standard and signs Solana transactions) it adds the owner's screens; they simulate each transaction before the wallet is asked to sign.
 
+It deploys to Vercel as static files and one function, `/rpc`, which passes only the clients' own calls on to the RPC named by a server-side variable (`apps/web/vercel/README.md`). Before a live run on mainnet, `apps/preflight` checks, reading only, that the program, the venues, the keeper and the owner's wallet are ready.
+
 ## Prototype
 
 A clickable prototype of the app for usability tests (`apps/prototype/`). Its numbers come from the real decision rule on a model of the strategy, and no transaction is sent anywhere. A bar at the top lets the facilitator pick a scenario, the language and the theme, and make things go wrong: data out of date, a venue with problems, a wallet that refuses to sign.
@@ -150,6 +152,7 @@ packages/sdk/              TypeScript SDK shared by every client
 packages/ui/               @ballast/ui: the components and styles the prototype and the web app share
 apps/web/                  the web app: the wallet check, the account's screens, the crash test
 apps/prototype/            the clickable prototype for usability tests, and its checks in a browser
+apps/preflight/            read-only checks before a live run on mainnet
 services/notifier/         the Telegram bot: what the autopilot did, told to an account's followers
 programs/ballast/          the on-chain program (Pinocchio, ADR 0004), tested on the host
 fork/                      the mainnet fork for tests: snapshot script and LiteSVM harness (ADR 0003)
