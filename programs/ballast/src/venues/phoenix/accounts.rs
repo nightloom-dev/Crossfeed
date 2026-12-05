@@ -34,6 +34,7 @@ use super::address::{
 };
 use super::config::{MAX_MARKETS, PhoenixConfig, PhoenixMarket};
 use super::error::PhoenixError;
+use super::queue::{Queue, Queued};
 use crate::checked::{self, Ballast};
 use crate::env::Env;
 use crate::error::BallastError;
@@ -614,6 +615,16 @@ impl<'a> Withdraw<'a> {
             active_trader_buffer: shared_mut(active_trader_buffer, &ACTIVE_TRADER_BUFFER)?,
             queue: shared_mut(withdraw_queue, &WITHDRAW_QUEUE)?,
         })
+    }
+
+    /// The trader's active requests in the withdraw queue, whoever made them.
+    ///
+    /// # Errors
+    /// An error of [`Queue::new`] or [`Queue::queued`]; a borrow error if the queue's data is
+    /// borrowed mutably.
+    pub fn queued(&self) -> Result<Queued, ProgramError> {
+        let data = self.queue.try_borrow_data()?;
+        Ok(Queue::new(&data)?.queued(self.trader.account().key())?)
     }
 }
 

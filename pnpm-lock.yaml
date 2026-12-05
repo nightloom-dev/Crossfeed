@@ -94,6 +94,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@ballast/close-all':
+        specifier: workspace:*
+        version: link:../../scripts/close-all
       '@ballast/copy':
         specifier: workspace:*
         version: link:../../packages/copy
@@ -193,6 +196,19 @@ importers:
         version: 19.3.0
 
   scripts/close-all:
+    dependencies:
+      '@ballast/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
+      '@solana/kit':
+        specifier: 8.6.0
+        version: 8.6.0(typescript@7.0.2)
+    devDependencies:
+      vite:
+        specifier: 8.3.8
+        version: 8.3.8(@types/node@22.20.5)
+
+  services/indexer:
     dependencies:
       '@ballast/sdk':
         specifier: workspace:*

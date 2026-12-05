@@ -9,25 +9,21 @@ use ballast_program::error::BallastError;
 use ballast_program::instruction::Tag;
 use ballast_program::instructions::trading::OrderArgs;
 use ballast_program::venues::phoenix::address::{PHOENIX_USDC_MINT, USDC_MINT};
-use phoenix_rise_accounts::global_config::GlobalConfig;
 
 use crate::account::Ballast;
 use crate::client::{Places, TOKEN, amount, code, refused, units};
 
 /// The margin the trading tests deposit: $1,000.
-const MARGIN: u64 = 1_000 * TOKEN;
+pub(crate) const MARGIN: u64 = 1_000 * TOKEN;
 /// Phoenix's error for a withdrawal too soon after a deposit (`WithdrawDepositCooldownActive`).
 const DEPOSIT_COOLDOWN: u32 = 37_123;
-/// Where `deposit_cooldown_period_in_slots` sits in Phoenix's `GlobalConfig`, as
-/// `phoenix-rise-accounts` 0.15 lays it out; [`set_deposit_cooldown`] reads it back with the SDK.
-const COOLDOWN_AT: usize = 512;
 /// An order's side: buy.
-const BUY: u8 = 0;
+pub(crate) const BUY: u8 = 0;
 /// An order's side: sell.
-const SELL: u8 = 1;
+pub(crate) const SELL: u8 = 1;
 
 /// The arguments of an order of `base_lots` on `side`, filled no worse than `price_limit`.
-fn order(side: u8, base_lots: u64, price_limit: u64) -> Vec<u8> {
+pub(crate) fn order(side: u8, base_lots: u64, price_limit: u64) -> Vec<u8> {
     let args = OrderArgs {
         side,
         base_lots: base_lots.into(),
@@ -37,7 +33,7 @@ fn order(side: u8, base_lots: u64, price_limit: u64) -> Vec<u8> {
 }
 
 /// An account opened on both venues with [`MARGIN`] deposited on Phoenix.
-fn with_margin(name: &str) -> Ballast {
+pub(crate) fn with_margin(name: &str) -> Ballast {
     let mut ballast = Ballast::opened(name);
     ballast.fund(&USDC_MINT, MARGIN);
     ballast
@@ -47,7 +43,7 @@ fn with_margin(name: &str) -> Ballast {
 }
 
 /// The places of `symbol`'s market, for an order on it, and its mark price in ticks.
-fn market(ballast: &mut Ballast, symbol: &str) -> (Places, u64, u64) {
+pub(crate) fn market(ballast: &mut Ballast, symbol: &str) -> (Places, u64, u64) {
     let market = ballast.fork.phoenix().market(symbol).unwrap();
     let mark = ballast.fork.phoenix().mark_price(symbol).unwrap().ticks;
     let places = Places::new()
@@ -56,39 +52,27 @@ fn market(ballast: &mut Ballast, symbol: &str) -> (Places, u64, u64) {
     (places, mark, market.tick_size)
 }
 
-/// Phoenix's deposit cooldown, in slots.
-fn deposit_cooldown(fork: &Fork) -> u64 {
-    let address = fork.address("phoenix.global_config").unwrap();
-    let account = fork.account(&address).unwrap();
-    GlobalConfig::try_from_account_bytes(&account.data)
-        .unwrap()
-        .deposit_cooldown_period_in_slots()
-}
-
-/// Sets Phoenix's deposit cooldown, in slots, as its authority may.
-fn set_deposit_cooldown(fork: &mut Fork, slots: u64) {
-    let address = fork.address("phoenix.global_config").unwrap();
-    let mut account = fork.account(&address).unwrap();
-    account.data[COOLDOWN_AT..COOLDOWN_AT + 8].copy_from_slice(&slots.to_le_bytes());
-    fork.set_account(address, account).unwrap();
-    assert_eq!(
-        deposit_cooldown(fork),
-        slots,
-        "the cooldown is not where Phoenix reads it"
-    );
+/// Moves the fork `slots` forward, at mainnet's 400 ms a slot, with the venues' prices
+/// restamped.
+pub(crate) fn wait(fork: &mut Fork, slots: u64) {
+    fork.warp(Duration::from_millis(slots * 400)).unwrap();
+    fork.phoenix().restamp().unwrap();
+    fork.kamino().restamp().unwrap();
 }
 
 /// Moves the fork past Phoenix's deposit cooldown, if it has one, with the venues' prices
 /// restamped.
-fn wait_out_cooldown(fork: &mut Fork) {
-    let slots = deposit_cooldown(fork);
+pub(crate) fn wait_out_cooldown(fork: &mut Fork) {
+    let slots = fork.phoenix().deposit_cooldown().unwrap();
     if slots > 0 {
-        fork.warp(Duration::from_millis((slots + 1) * 400)).unwrap();
-        fork.phoenix().restamp().unwrap();
-        fork.kamino().restamp().unwrap();
+        wait(fork, slots + 1);
     }
 }
 
+/// Margin and orders through the program's CPIs into Phoenix: margin deposited, a position
+/// opened by an order and reduced, orders cancelled, margin withdrawn and claimed.
+///
+/// Threat: T-19.
 #[test]
 #[ignore = "needs the mainnet snapshot and the SBF build: make fork-test"]
 pub(crate) fn margin_and_orders_move_through_phoenix() {
@@ -237,10 +221,10 @@ pub(crate) fn a_withdrawal_inside_phoenixs_deposit_cooldown_succeeds_after_it() 
     let mut ballast = Ballast::opened("trading: cooldown");
     println!(
         "Phoenix's deposit cooldown on the snapshot: {} slots",
-        deposit_cooldown(&ballast.fork)
+        ballast.fork.phoenix().deposit_cooldown().unwrap()
     );
     // A minute, in slots of 400 ms.
-    set_deposit_cooldown(&mut ballast.fork, 150);
+    ballast.fork.phoenix().set_deposit_cooldown(150).unwrap();
     ballast.fund(&USDC_MINT, MARGIN);
     ballast
         .send(Tag::DepositMargin, &Places::new(), &amount(MARGIN))

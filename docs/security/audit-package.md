@@ -2,8 +2,8 @@
 
 For the auditors of Ballast's on-chain program (plan 10.2): what to audit, how it is built, what must always hold, what we fear most, how to run every test, and what is not done.
 
-- Status: ready to hand over once the program builds for SBF (plan P-3.6, §7 below) and the human names the commit. The audit is the human's to arrange (plan 10.3).
-- Date: 2026-12-05, at `ee12ea0`. Counts and statuses below are as of that commit; check them again at the audited one.
+- Status: ready to hand over once the human names the commit (§9). The program builds for SBF and runs on a fork of mainnet, not yet on a cluster (§7, the first limit). The audit is the human's to arrange (plan 10.3).
+- Date: 2026-12-05. Counts and statuses below are as of `ee12ea0`, and §7's first limit as of `59f5c45`; check them again at the audited commit.
 - Language: the product, technical and plan documents (`ballast.md`, `ballast-tech.md`, `ballast-plan.md`) are in Russian. Everything this package points to is in English: the ADRs, the threat model, the internal review, the references, the research, and the code's documentation.
 
 ## 1. What Ballast is
@@ -120,7 +120,7 @@ From `ballast-tech.md` §2. No version may break them, the hackathon's included.
 | INV-5 | No oracle of our own: prices and health are the venues'. Where they differ, the more conservative value decides | klend's refreshed reserves and Hawkeye's views | `tests/autopilot.rs` `a_top_up_reads_only_fresh_health`. What "more conservative" means across two venues is open (OD-16) |
 | INV-6 | No admin key over money, no global configuration; allowed programs and markets are constants or pinned at creation by the owner | No global account; constant program IDs; pinned slots; the entrypoint refuses any program ID but its own | `tests/every_instruction.rs`; `tests/open_venues.rs`; `tests/sequences.rs` |
 | INV-7 | A change toward risk waits; a change toward safety applies at once | `update_settings`, `apply_settings` | `tests/settings.rs`; the mutants `apply-early`, `apply-keeps-pending` and `riskier-at-once` are caught |
-| INV-8 | Close-all works without our server | The last steps, `withdraw_tokens`, `close_token_account` and `withdraw_lamports`, read neither the mode nor the venues; `finish_withdrawal` runs in every mode | `tests/tokens.rs` `funds_come_out_whatever_the_mode_and_the_venues`; `tests/sequences.rs`: from every state a step reaches, the owner takes everything out; `scripts/close-all/` |
+| INV-8 | Close-all works without our server | The last steps, `withdraw_tokens`, `close_token_account` and `withdraw_lamports`, read neither the mode nor the venues; `finish_withdrawal` runs in every mode | `tests/tokens.rs` `funds_come_out_whatever_the_mode_and_the_venues`; `tests/sequences.rs`: from every state a step reaches, the owner takes everything out; `scripts/close-all/`; on the fork, close-all's steps through the SBF build, from debt and shorts on three markets to the owner's wallet, in five transactions (`fork/tests/deployed/exit.rs`) |
 | INV-9 | The account's seeds never change | Only `initialize` writes the owner, the index and the bump | `tests/create_account.rs`; `tests/sequences.rs` |
 
 Test paths are under `programs/ballast/`. `tests/sequences.rs` says at its top which checks stand for which invariant. The threat model's attack-test matrix (§9) lists, for each instruction, the attacks run against it and their tests.
@@ -131,7 +131,7 @@ Test paths are under `programs/ballast/`. `tests/sequences.rs` says at its top w
 
 The five ranked highest (its §5.0):
 1. **T-59: our upgrade key.** A team key with no time lock at the hackathon. ADR 0014 proposes the launch's.
-2. **T-36 with T-41, T-44: the venue refuses the remedy** in the sharp moves the product is for. Built for Kamino: the rule reads what a borrow can really take. Phoenix's freeze is not read yet (OD-5).
+2. **T-36 with T-41, T-44: the venue refuses the remedy** in the sharp moves the product is for. Built for Kamino: the rule reads what a borrow can really take, and on the fork a USDC reserve that others have lent out turns a top-up into a reduction (`a_dry_usdc_reserve_turns_a_top_up_into_a_reduction`). Phoenix's freeze and its exchange's halt are not read yet (OD-5); the fork shows what they cost (`fork/tests/deployed/capabilities.rs`, `fork/tests/deployed/outages.rs`; ADR 0009, Refinements, "a trader Phoenix stopped" and "stale prices and a halted exchange"). On stale prices each venue refuses what needs them, whole; on stale Kamino prices the rule protects Phoenix alone, and on a stale Phoenix mark no remedy can read the trader, nor can a liquidator act.
 3. **T-30 with T-27, T-29, T-31: the caller controls the rest of its transaction.** The composition guard keeps flash loans and trades out of a remedy's transaction. Bundles remain an accepted risk.
 4. **T-57 with T-55: what a phished owner signs.** INV-2 limits where money goes, not what the owner signs. The trading envelope bounds one order's loss.
 5. **T-42: Phoenix's withdrawal queue.** It drives the withdrawal record and `finish_withdrawal`.
@@ -156,11 +156,12 @@ Our guesses, by where a bug would cost most and our tests reach least:
 
 Read these before quoting.
 
-1. **The program has never run in the Solana runtime.** The SBF toolchain is not yet allowed in our build environment (plan P-3.6). What runs instead:
+1. **The program has run on a fork of mainnet, not on a cluster.** `make sbf` builds it for SBF, and the fork runs that build in LiteSVM, beside mainnet's klend and Phoenix binaries and their state from a mainnet snapshot. It is not deployed to devnet or mainnet: that is the human's step, with the keys and the multisig (ADR 0014). What runs:
    - *The host harness* (`programs/ballast/tests/common/mod.rs`) runs the program whole. It models SPL Token, the System program and the privileges a CPI passes. A CPI to a venue does nothing there; the venues' accounts are fixtures, or the fuzzer's adversary.
-   - *The fork tests* (`fork/tests/program_*.rs`) run the adapters' encoders at the top level against mainnet's klend and Phoenix, with a keypair standing in for the PDA.
-   
-   Compute units and transaction sizes are unknown (review R25). So is what the venues do inside our CPIs (review §3.1). An audit before P-3.6 can cover the program's own logic, but not its CPIs as they run. We would audit in two passes, or after P-3.6.
+   - *The fork tests of the adapters* (`fork/tests/program_*.rs`) run the adapters' encoders at the top level against mainnet's klend and Phoenix, with a keypair standing in for the PDA.
+   - *The fork tests of the SBF build* (`fork/tests/deployed/`) run every instruction through the program, its CPIs into the venues' mainnet binaries signed by the PDA, each transaction as its sender's client builds it. The scenarios of plan 3.6 run two accounts side by side through crashes and rallies, one protected by the autopilot (`scenarios.rs`). `budget.rs` measures what each instruction costs, in compute units and in its transaction's bytes, and writes `docs/reference/compute.md` (review R25). `make fork-test` builds the program and runs them; CI runs it nightly on a fresh snapshot (`fork.yml`).
+
+   What the fork does not show: a snapshot ages, and the venues change after it, which the nightly run on a fresh snapshot only catches up with once a day; LiteSVM is not a validator, so what a cluster adds, such as contention for accounts, priority fees and landing times, is not tested; nothing has been rehearsed on devnet. And some venue behaviours the verdicts lean on have no fork test yet: klend's checks of what the program passes it unchecked (review §3.1).
 2. **The program ID is a placeholder** until the human creates the key (T-61).
 3. **Not built:**
    - a guardian (OD-2);
@@ -169,19 +170,20 @@ Read these before quoting.
    - reading Phoenix's freeze in the rule (ADR 0009);
    - a price band for the owner's orders (OD-12);
    - the beta's limits on deposits and its invitation gate (ADR 0015, OD-20).
-   - the keeper's step that uncrosses Phoenix's books before a reduction: on books a fast move left crossed, `reduce_trading` pays for the uncrossing and can run out of compute (T-87).
-4. **Upgrades:** the hackathon keeps a team key (T-59). The launch's mechanism is proposed in ADR 0014.
+4. **Upgrades:** the hackathon keeps a team key (T-59). The launch's mechanism is proposed in ADR 0014. Its shortest time lock, 24 hours, outlasts the worst exit the venues bound, measured on the fork: five or six transactions, and at most 5.3 hours in Phoenix's queue on the snapshot. A frozen trader's margin, and a request ahead in Phoenix's queue that no one cranks, are bounded by no time lock (T-60).
 5. **The review's other findings:**
    - A-1, C-2 and C-3 are accepted, with their reasons (threat model §7.1);
-   - A-2 and B-1 are open until the fork shows the venues' behaviour;
+   - A-2 is open: whether klend raises a reserve's `version` with its layout is not known;
+   - B-1 is resolved: the owner's `withdraw_margin` reads Phoenix's queue as the remedies do, and refuses a withdrawal Phoenix neither paid nor queued (`WithdrawalNotQueued`);
    - A-3 is corrected; A-4 and B-2 are informational.
 6. **Open decisions** that bear on the code: OD-2, OD-5, OD-7, OD-8, OD-12, OD-13, OD-16, OD-17, OD-18, OD-20 (threat model §8).
+7. **Handled off the chain:** on books a fast move left crossed, `reduce_trading` pays for the uncrossing and can run out of compute (T-87). The program does not uncross. The keeper and the close-all CLI send Phoenix's uncross crank in transactions of their own when a reduction's simulation runs out of compute, then try the reduction again (ADR 0012 and ADR 0013, Refinements). A book crossed again faster than the cranks clear it keeps the reduction out meanwhile.
 
 ## 8. How to run it
 
 **Needs:**
 - `rustup`: the toolchain in `rust-toolchain.toml` (1.100.1) installs itself;
-- Python 3, for the mutants, the coverage gate and the fork's snapshot;
+- Python 3, for the mutants, the coverage gate, the fork's snapshot and the SBF tools;
 - an RPC for the fork: Solana's public one by default, or `BALLAST_FORK_RPC`.
 
 Node 22 and pnpm are needed only for the TypeScript side of `make check`.
@@ -194,7 +196,7 @@ Node 22 and pnpm are needed only for the TypeScript side of `make check`.
 | `make fuzz FUZZ_SEQUENCES=1000000` | The long run of random sequences, every invariant checked after each step. A million took 74 minutes and found no violation (journal, 2026-12-05) |
 | `make mutants` | Breaks each of 18 checks of the program in turn: the sequences must catch every one. About ten minutes |
 | `make coverage` | The rule's coverage gate (needs `cargo-llvm-cov`) |
-| `make fork` | Fetches a fresh mainnet snapshot, then runs the fork tests on it. The snapshot is never committed |
+| `make fork` | Fetches a fresh mainnet snapshot, then builds the program for SBF (`make sbf`, Linux x86-64: `scripts/toolchains.py` downloads Solana's tools and checks their hashes) and runs the fork tests on it, those of the SBF build among them. The snapshot is never committed |
 | `make vectors` | Rewrites the golden vectors and the references after an intended change; the diff is the review |
 
 **CI**, on every pull request and every push to `main` (`.github/workflows/ci.yml`):

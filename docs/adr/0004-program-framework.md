@@ -72,3 +72,4 @@ The on-chain program owns a Kamino obligation and a Phoenix trader account throu
     - A clean rebuild here gives the same SHA-256. The binary holds no path of this machine.
     - CI's job shows whether another machine reproduces the hash. The hash that gets published is the verifiable build's (ADR 0014).
   - **LTO.** The crate keeps `lib` beside `cdylib` for the host tests, and `cargo-build-sbf` warns that this rules out link-time optimization. Whether LTO is worth it is for the compute measurements (plan 2.6) to say.
+- **2026-12-05, the compute measurements and LTO.** The fork now measures what each instruction costs on the SBF build (`docs/reference/compute.md`, plan 2.6). No build with link-time optimization has been measured to compare with them, so whether LTO is worth it stays open.

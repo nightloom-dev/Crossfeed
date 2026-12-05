@@ -35,6 +35,11 @@ const ETH: &str = "ETH";
 const BPS: u64 = 10_000;
 /// The market whose book holds the most resting orders on recent snapshots: SOL.
 const SOL: &str = "SOL";
+/// How old a mark price may be for Phoenix to value positions on it, in slots, on mainnet.
+const STALE_AFTER_SLOTS: u64 = 50;
+/// What Phoenix logs when its exchange is halted (error 8193,
+/// `ExchangeStateDisallowsAction`).
+const EXCHANGE_HALTED: &str = "Global configuration must be active";
 
 fn mints(fork: &Fork) -> (Address, Address) {
     (
@@ -446,6 +451,115 @@ fn any_wallet_may_liquidate_a_trader_below_maintenance_margin() -> Result<(), Fo
     Ok(())
 }
 
+/// Phoenix liquidates on the same fresh prices its margin view needs: a mark price at most
+/// 50 slots old. Past that, no one can liquidate the trader, and Ballast's autopilot, which
+/// reads the trader's margin through that view, cannot act either: the two windows close
+/// together (threat model C8).
+#[test]
+#[ignore = "needs the mainnet snapshot: make fork-test"]
+fn a_liquidation_needs_a_mark_price_at_most_50_slots_old() -> Result<(), ForkError> {
+    let mut fork = fork();
+    let (_, victim) = short_trader(&mut fork, "stale liquidated trader", 10);
+    let position = fork.phoenix().position(&victim, ETH)?;
+    let size = position.unsigned_abs();
+    let liquidator = keypair("liquidator wallet");
+    let shock = rise_to(&fork, &victim, ETH, RiskTier::Liquidatable);
+    fork.phoenix().scale_mark_price(ETH, shock)?;
+    let limit = fork.phoenix().mark_price(ETH)?.ticks * 12 / 10;
+    let aged = |slots: u64| {
+        let mut aged = fork.clone();
+        aged.warp(Duration::from_millis(slots * 400)).unwrap();
+        aged
+    };
+
+    let mut stale = aged(STALE_AFTER_SLOTS + 1);
+    let logs = phoenix_error(stale.phoenix().margin(victim.address));
+    assert!(logged(&logs, "OracleMarkPriceUnavailable"), "{logs:#?}");
+    let logs = phoenix_error(stale.phoenix().liquidate_via_market_order(
+        &liquidator,
+        &victim,
+        ETH,
+        size,
+        limit,
+    ));
+    assert!(logged(&logs, "OracleMarkPriceUnavailable"), "{logs:#?}");
+    assert!(logged(&logs, "for Liquidation"), "{logs:#?}");
+    assert_eq!(stale.phoenix().position(&victim, ETH)?, position);
+
+    let mut fresh = aged(STALE_AFTER_SLOTS);
+    assert_eq!(fresh.phoenix().margin(victim.address)?.is_liquidatable, 1);
+    fresh
+        .phoenix()
+        .liquidate_via_market_order(&liquidator, &victim, ETH, size, limit)?;
+    let left = fresh.phoenix().position(&victim, ETH)?;
+    assert!(
+        (position..=0).contains(&left) && left != position,
+        "{position} → {left}"
+    );
+    Ok(())
+}
+
+/// Phoenix's authority can halt the whole exchange: by maintenance, or by leaving a restart
+/// of the cluster unacknowledged. While it is halted Phoenix refuses deposits, withdrawals
+/// and orders, reducing ones too, and still answers its views; once the authority resumes
+/// it, the trader trades as before.
+#[test]
+#[ignore = "needs the mainnet snapshot: make fork-test"]
+fn a_halted_exchange_refuses_deposits_withdrawals_and_orders() -> Result<(), ForkError> {
+    type Switch = fn(&mut Fork) -> Result<(), ForkError>;
+    let halts: [(&str, Switch, Switch); 2] = [
+        (
+            "maintenance",
+            |fork| fork.phoenix().set_maintenance(true),
+            |fork| fork.phoenix().set_maintenance(false),
+        ),
+        ("a restart", Fork::restart_cluster, |fork| {
+            fork.phoenix().acknowledge_restart()
+        }),
+    ];
+    let mut fork = fork();
+    assert!(fork.phoenix().exchange_active()?);
+    let (usdc, _) = mints(&fork);
+    let (authority, trader) = short_trader(&mut fork, "halted trader", 5);
+    let position = fork.phoenix().position(&trader, ETH)?;
+    let collateral = fork.phoenix().collateral(&trader)?;
+    fork.set_token_balance(&authority.pubkey(), &usdc, DOLLAR)?;
+
+    for (name, halt, resume) in halts {
+        let mut halted = fork.clone();
+        halt(&mut halted)?;
+        assert!(!halted.phoenix().exchange_active()?, "{name}");
+        let mut phoenix = halted.phoenix();
+        for refused in [
+            phoenix.deposit_usdc(&trader, &authority, DOLLAR).map(drop),
+            phoenix.withdraw(&trader, &authority, DOLLAR).map(drop),
+            phoenix
+                .market_order(&trader, &authority, ETH, Side::Ask, 1)
+                .map(drop),
+            phoenix
+                .market_order(&trader, &authority, ETH, Side::Bid, 1)
+                .map(drop),
+        ] {
+            let logs = phoenix_error(refused);
+            assert!(logged(&logs, EXCHANGE_HALTED), "{name}: {logs:#?}");
+        }
+        assert_eq!(phoenix.position(&trader, ETH)?, position, "{name}");
+        assert_eq!(phoenix.collateral(&trader)?, collateral, "{name}");
+        assert_eq!(
+            phoenix.margin(trader.address)?.position_count,
+            1,
+            "{name}: the views still answer"
+        );
+
+        resume(&mut halted)?;
+        let mut phoenix = halted.phoenix();
+        assert!(phoenix.exchange_active()?, "{name}");
+        phoenix.market_order(&trader, &authority, ETH, Side::Bid, 1)?;
+        assert_eq!(phoenix.position(&trader, ETH)?, position + 1, "{name}");
+    }
+    Ok(())
+}
+
 #[test]
 #[ignore = "needs the mainnet snapshot: make fork-test"]
 fn a_trader_may_take_over_a_position_below_backstop_margin() -> Result<(), ForkError> {
@@ -605,5 +719,52 @@ fn a_taker_pays_to_uncross_a_crossed_book_unless_the_crank_did() -> Result<(), F
         on_crossed > after_crank,
         "{on_crossed} against {after_crank}"
     );
+    Ok(())
+}
+
+/// A request queued before Phoenix's exchange halted does not survive the halt: the crank runs,
+/// and drops the request (`ExchangeInactive`) instead of paying it, taking no fee, as it does
+/// for a frozen trader. The collateral stays on Phoenix, whole.
+#[test]
+#[ignore = "needs the mainnet snapshot: make fork-test"]
+fn a_halted_exchange_drops_the_withdraw_queue() -> Result<(), ForkError> {
+    let mut fork = fork();
+    let (authority, trader) = funded_trader(&mut fork, "halted queue trader", DEPOSIT);
+    let max_budget = fork.phoenix().withdrawal_limits()?.max_budget;
+    fork.phoenix().set_withdraw_budget(0)?;
+    let withdrawal = fork.phoenix().withdraw(&trader, &authority, DEPOSIT / 4)?;
+    assert!(
+        matches!(withdrawal, Withdrawal::Queued(_)),
+        "{withdrawal:?}"
+    );
+    fork.phoenix().set_withdraw_budget(max_budget)?;
+    let (_, collateral_mint) = mints(&fork);
+
+    for maintenance in [true, false] {
+        let mut halted = fork.clone();
+        if maintenance {
+            halted.phoenix().set_maintenance(true)?;
+        } else {
+            halted.restart_cluster()?;
+        }
+        let receipt = halted.phoenix().consume_withdraw_queue(&trader)?;
+        assert!(
+            logged(
+                &receipt.logs,
+                "Dropped withdrawal request: ExchangeInactive"
+            ),
+            "{:#?}",
+            receipt.logs
+        );
+        assert_eq!(halted.phoenix().queued_withdrawal(&trader)?, None);
+        assert_eq!(
+            halted.token_balance(&authority.pubkey(), &collateral_mint)?,
+            0
+        );
+        assert_eq!(
+            halted.phoenix().collateral(&trader)?,
+            i64::try_from(DEPOSIT).unwrap()
+        );
+    }
     Ok(())
 }

@@ -1,7 +1,7 @@
 # Single entry point for every check. CI runs exactly these targets.
 # `make check` must pass on a clean machine before any merge.
 
-.PHONY: help check rust-check ts-check ux-check fmt install test stress fuzz mutants coverage wasm vectors copy tokens prototype-data prototype-html sbf kani fork fork-snapshot fork-test compute-reference backtest backtest-data backtest-history backtest-crashes backtest-rates backtest-yields replay-data keeper-image keeper-rules
+.PHONY: help check rust-check ts-check ux-check fmt install test stress fuzz mutants mutants-fork coverage wasm vectors copy tokens prototype-data prototype-html sbf kani fork fork-snapshot fork-test fork-fuzz compute-reference backtest backtest-data backtest-history backtest-crashes backtest-rates backtest-yields replay-data keeper-image keeper-rules
 
 # The decision rule as WebAssembly for the TypeScript clients (ADR 0002).
 WASM_TARGET := wasm32-unknown-unknown
@@ -66,6 +66,9 @@ fuzz: ## The long run of instruction sequences on the host: FUZZ_SEQUENCES of th
 mutants: ## Break each of the program's checks in turn: the sequences must catch every one (about ten minutes)
 	python3 -I scripts/mutants.py
 
+mutants-fork: ## The same mutations on the SBF build: the fork's sequences must catch every one
+	python3 -I scripts/mutants.py --fork
+
 COVERAGE_JSON := target/llvm-cov/ballast-math.json
 
 # Only deterministic tests (unit, scenario and extremes) count toward the gate, so it never
@@ -88,9 +91,10 @@ keeper-image: install ## Build the keeper's image and run it with docker run and
 keeper-rules: install ## Rewrite the keeper's Prometheus rules from apps/keeper/src/rules.ts; review the diff
 	BALLAST_UPDATE_RULES=1 pnpm --filter @ballast/keeper exec vitest run test/rules.test.ts
 
-# The program for SBF (P-3.6), built with Solana's own tools: downloaded once into .cache/sbf/,
-# checked against the sizes and SHA-256 pinned in scripts/toolchains.py, never committed. `make check`
-# does not need them; CI builds the program in a job of its own.
+# The program for SBF, which the fork runs (plan 2.6, 3.6), built with Solana's own tools:
+# downloaded once into .cache/sbf/, checked against the sizes and SHA-256 pinned in
+# scripts/toolchains.py, never committed. `make check` does not need them; CI builds the
+# program in a job of its own.
 sbf: ## Build the program for SBF into target/deploy/ballast_program.so (Linux x86-64)
 	python3 -I scripts/toolchains.py sbf
 
@@ -110,6 +114,15 @@ fork-snapshot: ## Fetch the mainnet state the fork loads into fork/snapshot/
 
 fork-test: sbf ## Run the fork tests on the snapshot in fork/snapshot/, the program's SBF build among them
 	cargo test --package ballast-fork --locked --tests -- --include-ignored
+
+# Random sequences of the program's instructions on its SBF build (ADR 0011): FORK_SEQUENCES
+# of them from FORK_SEED; a failure's log names the seed and the sequence to rerun. Nightly in
+# CI, from the day's date.
+FORK_SEQUENCES ?= 256
+FORK_SEED ?= 0x11BA11A575EED5
+
+fork-fuzz: sbf ## The long run of instruction sequences on the fork: FORK_SEQUENCES of them from FORK_SEED
+	BALLAST_FORK_SEQUENCES=$(FORK_SEQUENCES) BALLAST_FORK_SEED=$(FORK_SEED) cargo test --package ballast-fork --locked --test deployed sequences -- --include-ignored --nocapture
 
 # What each instruction costs on the fork (plan 2.6). The numbers move with the snapshot, so
 # `make check` does not compare them; the fork tests hold each instruction to its ceiling.

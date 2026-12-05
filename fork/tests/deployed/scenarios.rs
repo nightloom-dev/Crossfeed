@@ -841,6 +841,8 @@ fn the_paths_move_as_their_episodes_say() {
 /// January 2022 at twice the capital: the crash takes JLP down 31%. Kamino liquidates the control
 /// account; the protected account's shorts pay its debt down as they gain. Phoenix's budget runs
 /// dry in the twelfth minute, and a withdrawal waits in its queue until the keeper's crank.
+///
+/// Threat: T-36, T-45, T-81.
 #[test]
 #[ignore = "needs the mainnet snapshot and the SBF build: make fork-test"]
 fn a_crash_like_january_2022_at_twice_the_capital() {
@@ -857,6 +859,8 @@ fn a_crash_like_january_2022_at_twice_the_capital() {
 /// February 2026 at the capital, the default: neither venue liquidates the control account, whose
 /// debt is small and whose shorts gain; the protected account's shorts pay its debt down, and its
 /// margin is topped up on the rebound.
+///
+/// Threat: T-36, T-45, T-81.
 #[test]
 #[ignore = "needs the mainnet snapshot and the SBF build: make fork-test"]
 fn a_crash_and_rebound_like_february_2026() {
@@ -872,6 +876,8 @@ fn a_crash_and_rebound_like_february_2026() {
 
 /// A rally at the capital: Phoenix liquidates the control account's shorts; the protected account
 /// borrows against its JLP, which the rally lifts, to top its margin up.
+///
+/// Threat: T-36, T-45, T-81.
 #[test]
 #[ignore = "needs the mainnet snapshot and the SBF build: make fork-test"]
 fn a_rally_at_the_capital() {
@@ -887,6 +893,8 @@ fn a_rally_at_the_capital() {
 
 /// A longer rally at twice the capital: Phoenix liquidates the control account's shorts; the
 /// protected account borrows to its cap, then reduces its shorts.
+///
+/// Threat: T-36, T-45, T-81.
 #[test]
 #[ignore = "needs the mainnet snapshot and the SBF build: make fork-test"]
 fn a_long_rally_at_twice_the_capital() {

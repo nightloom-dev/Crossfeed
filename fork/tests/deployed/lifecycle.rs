@@ -81,6 +81,11 @@ pub(crate) fn the_owner_creates_the_account_and_opens_both_venues() {
     }
 }
 
+/// The owner's collateral and debt through the program's CPIs into klend: JLP deposited and
+/// withdrawn, USDC borrowed and repaid, each with the reserves and the obligation refreshed
+/// before and after.
+///
+/// Threat: T-24.
 #[test]
 #[ignore = "needs the mainnet snapshot and the SBF build: make fork-test"]
 pub(crate) fn collateral_and_debt_move_through_kamino() {
@@ -183,6 +188,10 @@ const HOLDS_TOKENS: u32 = 11;
 /// A SOL in lamports.
 const SOL: u64 = 1_000_000_000;
 
+/// The owner takes tokens, a token account's rent and the account's spare lamports out, and
+/// each move emits its event.
+///
+/// Threat: T-73.
 #[test]
 #[ignore = "needs the mainnet snapshot and the SBF build: make fork-test"]
 pub(crate) fn the_owner_takes_tokens_rent_and_lamports_out() {
@@ -290,6 +299,10 @@ pub(crate) fn the_owner_takes_tokens_rent_and_lamports_out() {
     assert_eq!(error, code(BallastError::ZeroAmount), "{logs:#?}");
 }
 
+/// Settings that lower the risk apply at once, riskier ones after the delay, each change
+/// emitted as `SettingsChanged` with its sequence number.
+///
+/// Threat: T-73.
 #[test]
 #[ignore = "needs the mainnet snapshot and the SBF build: make fork-test"]
 pub(crate) fn safer_settings_apply_at_once_and_riskier_ones_after_the_delay() {
@@ -371,7 +384,7 @@ pub(crate) fn safer_settings_apply_at_once_and_riskier_ones_after_the_delay() {
 
 /// A System program transfer of `lamports` from `from` to `to`: instruction 2, then the
 /// amount.
-fn transfer(from: Address, to: Address, lamports: u64) -> Instruction {
+pub(crate) fn transfer(from: Address, to: Address, lamports: u64) -> Instruction {
     let mut data = 2_u32.to_le_bytes().to_vec();
     data.extend_from_slice(&lamports.to_le_bytes());
     Instruction {

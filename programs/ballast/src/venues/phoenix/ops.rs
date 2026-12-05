@@ -31,6 +31,7 @@ use pinocchio::program_error::ProgramError;
 use super::accounts::{Deposit, Ember, Market, Views, Withdraw};
 use super::address::USDC_MINT;
 use super::cpi::{self, Scratch, Withdrawal};
+use super::error::PhoenixError;
 use super::margin;
 use crate::checked;
 use crate::env::Env;
@@ -66,6 +67,9 @@ const PLACE_VIEWS: [usize; Views::LEN] = places(&PLACE_ORDER, &Views::ACCOUNTS);
 /// - an error of a group's checks, before anything is sent;
 /// - what Ember, Phoenix or Hawkeye return, and the errors of [`cpi`] and [`margin`];
 /// - [`BallastError::UnexpectedBalance`] if the account's USDC moved the other way;
+/// - [`PhoenixError::WithdrawalNotQueued`] for a withdrawal Phoenix paid nothing for when its
+///   queue does not hold it as the trader's one request for the amount; an error of
+///   [`Withdraw::queued`];
 /// - [`BallastError::ZeroAmount`] for a claim when the account holds none of Phoenix's
 ///   collateral token.
 pub fn move_margin(
@@ -174,7 +178,15 @@ fn withdraw(
             })?;
             (moved, false)
         }
-        Withdrawal::Queued => (amount, true),
+        Withdrawal::Queued => {
+            // Phoenix paid nothing: its queue holds the trader's one request, for the amount,
+            // or the withdrawal did neither, as for the autopilot's (review B-1).
+            let queued = withdraw.queued()?;
+            if queued.requests != 1 || queued.amount != amount {
+                return Err(PhoenixError::WithdrawalNotQueued.into());
+            }
+            (amount, true)
+        }
     };
     let health = cpi::trading_health(&views, &mut scratch.buffers(), env)?;
     let health = if queued {

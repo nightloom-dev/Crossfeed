@@ -334,6 +334,18 @@ None of Eternal's 125 instructions changes a trader account's `authority`, which
 
 So a frozen account can still close its positions, but its collateral stays locked until Phoenix lifts the freeze.
 
+**A request queued before a freeze. F** (2026-12-05, Ballast's SBF build on the fork, `fork/tests/deployed/capabilities.rs`.)
+- The crank checks the trader's capabilities when it pays. For a frozen trader it logs "Trader cannot withdraw: capability revoked or frozen" and drops the request with `CapabilityRevoked`, taking no fee; the collateral stays.
+- A reduce-only trader's request is paid, less the enqueueing fee.
+- `CancelAll` runs in both states.
+
+**The exchange as a whole. V, F**
+- `GlobalConfig` holds the exchange's status flags and the cluster restart its authority last acknowledged. The exchange is active only if the flags `(1<<7)|(1<<0)` are set, the maintenance flag `1<<2` is clear, and the acknowledged restart is 0 or the cluster's last one (`LastRestartSlot` sysvar) (`C:accounts:src/global_config.rs`, `is_exchange_active`). **V**
+- At the snapshot of 2026-12-03 the status was `0b10000011` and the acknowledged restart 246,464,040, the cluster's last. **F**
+- Halted either way, Eternal refuses deposits, withdrawals and orders, reducing ones too, with 8193 `ExchangeStateDisallowsAction`, logging "Global configuration must be active". Cancellations run, and Hawkeye's views still answer. Once the authority clears maintenance or acknowledges the restart, everything runs as before (`fork/tests/phoenix_trading.rs` `a_halted_exchange_refuses_deposits_withdrawals_and_orders`; through Ballast's SBF build, `fork/tests/deployed/outages.rs`). **F**
+- The withdraw queue's crank runs while the exchange is halted, but drops each request it reaches, logging "Dropped withdrawal request: ExchangeInactive", with no fee; the collateral stays on Phoenix, whole. A request queued before a halt is lost as one queued before a freeze is (`fork/tests/phoenix_trading.rs` `a_halted_exchange_drops_the_withdraw_queue`). **F**
+- So deposits pause in two ways: for one trader by its CAN_DEPOSIT flag, for every trader by a halt. The crate shows no flag that pauses deposits alone. **I**
+
 ## 3. Collateral
 
 ### 3.1 Accepted assets
@@ -412,6 +424,11 @@ Fees and limits:
 - **Queued:** with too little budget, `WithdrawFunds` succeeds, pays nothing, and records a request. The collateral stays in the account until the payout.
 - **One request per trader:** a second `WithdrawFunds` replaces the pending request with its own amount; it did not fail with `WithdrawPendingRequestExists`. Whether the request keeps its place in the queue: **U** (the fork's queue held one request).
 - **Crank:** `ConsumeWithdrawQueue` succeeds and pays nothing while the budget is short. Once the budget covers the amount plus the enqueueing fee, it pays the amount and takes the fee from collateral.
+- **The crank checks margin again.** Before it pays, it checks what the trader may withdraw now, as for a withdrawal of the trader's own. If the request exceeds that, it drops the whole request, logging "Dropped withdrawal request: InsufficientMargin" and "Available to withdraw: …", with no fee; the collateral stays. It never pays part of a request. On the fork, a SOL short whose return of 3,197.76 USDC waited: paid after SOL rose 10% and 12%, dropped after 15% with 3,037.34 USDC available (`fork/tests/deployed/withdrawals.rs`). **F**
+- **The queue pays in order.** The crank pays only the request at the head. Naming a trader whose request is behind another, it succeeds, logs "Withdraw request key does not match trader account key" and pays nothing, even with budget for both. Once anyone cranks the head, the next is at the head. So a request waits until whoever cranks the ones ahead (`fork/tests/deployed/exit.rs` `a_request_ahead_holds_the_margin_until_it_is_cranked`). **F**
+- **A run's bound.** Phoenix's global vault held 23,671,768 USDC on the snapshot of 2026-12-03. At 2,000,000 USDC at once and 450 a slot, a queue holding all of it drains in 48,160 slots, 5.3 hours, if each request is cranked in turn (`a_run_on_phoenix_drains_its_vault_inside_the_shortest_time_lock`). **F**
+- **A full queue takes nothing.** With 2,048 requests queued, Phoenix refuses a withdrawal whole, its budget full or not: it logs "Withdrawal request rejected: QueueFull" and fails with 37125 `WithdrawQueueFull`, so nothing is paid, queued or charged (`fork/tests/deployed/full_queue.rs` `a_full_queue_refuses_every_withdrawal_whole`). A request above the budget's maximum of 2,000,000 USDC, which the crank could never pay, fails the same way with 37124 `WithdrawRequestTooLarge`, its queue empty (`a_request_above_phoenixs_budget_is_refused_whole`). **F**
+- **Phoenix walks its queue to queue a request.** Queueing one behind 2,047 others costs Eternal about 62,800 compute units, against 17,800 with none ahead: about 22 a request it passes (`every_remedy_behind_a_full_queue_stays_within_its_ceiling`). **F**
 - **Fees:** a probe set the two fees to different values: the immediate path charged neither, and the queued path charged the enqueueing fee only. The withdrawal fee is probably what `WithdrawFundsWithFee` charges. **I**
 - **CU** for a trader with 3 positions: immediate withdrawal 32,324 (about 21k with no positions); queued request 18,734; crank paying nothing 17,712; crank paying 32,449. The Ember unwrap adds about 12k (3.2).
 
@@ -490,6 +507,10 @@ Live ETH-PERP parameters (`API:/v1/view/exchange`). **V**
 - `ViewBbo` returns `mark_price_last_updated_slot` and `index_price_last_updated_slot` (`C:ix:src/hawkeye.rs:114-124`), so Ballast can check freshness on-chain.
   - Ballast does not call it. On the fork it cost 297,000 to 311,000 compute units a market, and a reduction of three markets ran out of a transaction's 1.4 million. The program reads the oracles' last prices from the perp asset map and forms the index as the view does: the median of the prices written, from oracles not scored divergent, within the stale threshold, the mean of the middle two rounded down. Where fewer than the quorum are fresh, the view falls back to every price written; the program refuses (ADR 0009, amendment of 2026-12-05; `fork/tests/program_index.rs`). **F**
 - Mainnet updates a market's price state about every slot, as its slot stamps in a snapshot show. The oracles' threshold is 50 slots, and `ViewMargin` applies it (4.2). **F**
+- Per action, on the fork with a mark price 51 slots old (2026-12-05; `fork/tests/phoenix_trading.rs`, `fork/tests/deployed/outages.rs`). **F**
+  - Refused with 12289: `ViewMargin` (its rule is the one for `WithdrawQuoteCollateral`), a withdrawal, and a liquidation ("for Liquidation"). A liquidation 50 slots old still runs. So while a trader's margin cannot be read, it cannot be liquidated either.
+  - Taken: a deposit, an order that reduces risk, a cancellation.
+  - An order that adds risk is taken under penalties for a soft-stale oracle: Eternal logs "ORACLE STALENESS: Punishment applied to uPnL" and "Inflation applied to margin". On a trader near its limits it refused one with 20482 `MarginInvalidStateChange`, in an exploration not pinned by a test.
 
 **Unknown:** which external sources feed the oracles, and how often they update. **U**
 
@@ -541,7 +562,9 @@ Live ETH-PERP parameters (`API:/v1/view/exchange`). **V**
   - Accounts: Eternal, the log authority, GlobalConfig and PerpAssetMap (both writable), GTI, ATB, the orderbook and the spline collection.
   - Data: `match_limit`, which defaults to 100 in the SDK (`C:ix:src/uncross_crank.rs:10`).
   - On the fork, one crank matched SOL's 29 crossed asks in 459k CU, about 12k a match, and left the book uncrossed. A second crank found nothing and used 109k (`fork/tests/phoenix_trading.rs` `a_taker_pays_to_uncross_a_crossed_book_unless_the_crank_did`). **F**
+  - A crank on a book with nothing crossed still costs about 100k CU: 104,758 on SOL, 103,437 on ETH, 130,706 on BTC. With a limit of 32, it used about 455k on SOL and 319k on BTC on a longer rally (`fork/tests/deployed/autopilot.rs` `a_reduction_out_of_compute_lands_after_one_crank_per_market`). **F**
   - Who sends it on mainnet, and how soon after a move: **U**.
+- How a transaction that runs out of compute fails depends on where the meter runs dry. At a limit of 900k, `reduce_trading` on crossed books failed with `ProgramFailedToComplete` and the runtime's line "…failed: exceeded CUs meter at BPF instruction"; at 1.25M, with `ComputationalBudgetExceeded`, its logs cut at "Log truncated" before that line. A program's panic also fails with `ProgramFailedToComplete`. The keeper and the close-all CLI read all three as a want of compute and crank the books (ADR 0012 and ADR 0013, Refinements). **F**
 - What an order costs depends on the state of the book, not only on the order itself. The 376k mainnet sample probably uncrossed part of the book or crossed more of it. **I** A Ballast transaction must set its CU limit from the order it sends, not from these numbers. **I** What a crossed book does to `reduce_trading`, which sends three orders in one transaction: threat model T-87. **F**
 
 **Limits:**
@@ -573,6 +596,8 @@ Live ETH-PERP parameters (`API:/v1/view/exchange`). **V**
 - Live ETH: `takerFee 0.00035`, `makerFee 0.00005` (`API:/v1/view/exchange`).
 - Per-trader fee multipliers exist in `trader_state`.
 - Liquidation fee: 0 bps globally in GlobalConfig, and markets can override it (`RPC@477,098,085`; `C:events:src/market_events/liquidation.rs`).
+
+**What a fill costs, on the fork. F** A trader's position keeps the quote lots its trades moved at the position's entry price (`virtual_quote_lot_position`). Closing part of it moves that share of them, and settles the difference from the fill price, the realized profit or loss, into the collateral together with the taker fee. So what a reduction paid, fee included, is what left the position's quote lots and the collateral together. A reduce-only market buy of 11,135 base lots of SOL, after a 15% rally on the fork's book, paid 8 bps over the mark, fee included, under a limit 49 bps over the index (`fork/tests/deployed/fills.rs`).
 
 ## 6. Liquidations
 

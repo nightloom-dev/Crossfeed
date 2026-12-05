@@ -33,7 +33,9 @@ use solana_compute_budget_interface::ComputeBudgetInstruction;
 
 use crate::{Account, Address, Fork, ForkError, SLOT_MILLIS, Scale};
 
+mod exchange;
 mod instructions;
+mod queue;
 mod splines;
 mod trading;
 
@@ -43,6 +45,8 @@ pub use trading::{PhoenixTrader, Withdrawal, WithdrawalLimits};
 
 /// Phoenix Eternal, the exchange, in `fork/accounts.toml`.
 const ETERNAL: &str = "phoenix_eternal";
+/// Phoenix's `GlobalConfig`, the exchange's settings, in `fork/accounts.toml`.
+const GLOBAL_CONFIG: &str = "phoenix.global_config";
 /// The seed of a market's splines account, a program address of Phoenix's for the
 /// market's order book.
 const SPLINES_SEED: &[u8] = b"spline";
@@ -265,15 +269,28 @@ impl<'a> Phoenix<'a> {
     /// [`ForkError::Transaction`] if the view fails, and [`ForkError::Layout`] if what it
     /// returns is not a margin view.
     pub fn margin(&self, trader: Address) -> Result<ViewMarginReturn, ForkError> {
-        let view = create_hawkeye_view_margin_ix(HawkeyeTraderViewAccounts {
+        self.view(self.margin_ix(trader)?, "view_margin")
+    }
+
+    /// Hawkeye's `ViewMargin` of `trader`, as an instruction to send: it sets the trader's
+    /// margin as its return data.
+    ///
+    /// # Errors
+    ///
+    /// [`ForkError::UnknownName`] if the snapshot lacks one of Phoenix's accounts.
+    pub fn margin_view(&self, trader: Address) -> Result<crate::Instruction, ForkError> {
+        Ok(self.margin_ix(trader)?.into())
+    }
+
+    fn margin_ix(&self, trader: Address) -> Result<Instruction, ForkError> {
+        Ok(create_hawkeye_view_margin_ix(HawkeyeTraderViewAccounts {
             phoenix_program_id: self.fork.address(ETERNAL)?,
-            global_config: self.fork.address("phoenix.global_config")?,
+            global_config: self.fork.address(GLOBAL_CONFIG)?,
             global_trader_index: vec![self.fork.address("phoenix.global_trader_index")?],
             active_trader_buffer: vec![self.fork.address("phoenix.active_trader_buffer")?],
             perp_asset_map: self.fork.address("phoenix.perp_asset_map")?,
             trader,
-        });
-        self.view(view, "view_margin")
+        }))
     }
 
     /// A market's best bid and ask, mark price and index price as Phoenix reports them:
@@ -286,7 +303,7 @@ impl<'a> Phoenix<'a> {
     pub fn bbo(&self, market: &PhoenixMarket) -> Result<ViewBboReturn, ForkError> {
         let view = create_hawkeye_view_bbo_ix(HawkeyeBboViewAccounts {
             phoenix_program_id: self.fork.address(ETERNAL)?,
-            global_config: self.fork.address("phoenix.global_config")?,
+            global_config: self.fork.address(GLOBAL_CONFIG)?,
             global_trader_index: vec![self.fork.address("phoenix.global_trader_index")?],
             active_trader_buffer: vec![self.fork.address("phoenix.active_trader_buffer")?],
             perp_asset_map: self.fork.address("phoenix.perp_asset_map")?,
@@ -334,7 +351,7 @@ impl<'a> Phoenix<'a> {
     fn exchange(&self) -> Result<instructions::Exchange, ForkError> {
         Ok(instructions::Exchange {
             program: self.fork.address(ETERNAL)?,
-            global_config: self.fork.address("phoenix.global_config")?,
+            global_config: self.fork.address(GLOBAL_CONFIG)?,
             perp_asset_map: self.fork.address("phoenix.perp_asset_map")?,
             global_trader_index: self.fork.address("phoenix.global_trader_index")?,
             active_trader_buffer: self.fork.address("phoenix.active_trader_buffer")?,
@@ -574,6 +591,16 @@ fn layout(account: &str, reason: impl std::fmt::Display) -> ForkError {
         account: account.to_owned(),
         reason: reason.to_string(),
     }
+}
+
+/// Writes `value` at `at` in the data of `account`, little-endian, as Phoenix keeps its
+/// `u64`s.
+fn write_u64(data: &mut [u8], at: usize, value: u64, account: &str) -> Result<(), ForkError> {
+    at.checked_add(size_of::<u64>())
+        .and_then(|end| data.get_mut(at..end))
+        .ok_or_else(|| layout(account, format!("no u64 at byte {at}")))?
+        .copy_from_slice(&value.to_le_bytes());
+    Ok(())
 }
 
 #[cfg(test)]

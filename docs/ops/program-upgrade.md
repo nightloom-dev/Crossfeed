@@ -2,7 +2,7 @@
 
 How Ballast's program is deployed once and upgraded after, under [ADR 0014](../adr/0014-program-upgrades.md): a Squads v4 vault holds the upgrade authority, every upgrade waits the multisig's time lock, and the bytecode comes from a verifiable build.
 
-**Status: not yet rehearsed.** It waits for the program's SBF build (plan P-3.6) and for the keys, which are the human's (plan §7, OD-10). Rehearse every step on devnet, with a devnet multisig and a short time lock, before the first mainnet deployment. Rehearse every upgrade there before its mainnet proposal.
+**Status: not yet rehearsed.** The program builds for SBF (`make sbf`) and runs on a mainnet fork, but no cluster has it yet. A rehearsal waits for the verifiable build it deploys from (plan 2.7, ADR 0014) and for the keys, which are the human's (plan §7, OD-10). Rehearse every step on devnet, with a devnet multisig and a short time lock, before the first mainnet deployment. Rehearse every upgrade there before its mainnet proposal.
 
 ## Roles
 

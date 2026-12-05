@@ -2,7 +2,7 @@
 
 What the team does when something threatens users' money, their way out, or what Ballast tells them: who leads, where people talk, the first hour, what to do for each kind of incident, what users are told, and how the team drills it (plan 10.6).
 
-**Status: not yet drilled as a whole.** Its keeper part was drilled from a clean clone on 2026-12-05 (journal, «Keeper: контейнер, секреты файлами, учение по runbook (5.6)»). The rest waits for the program on a cluster (plan P-3.6), the monitoring (11.2), and the status page, the banner and broadcasts in the notifier (part B). "Drills" below says what the first full drill covers. Plan §7 gives the human everything outward-facing here: keys, deployments, public communications, the venues. The agent prepares: a diagnosis, a fix on a branch, drafts of messages.
+**Status: not yet drilled as a whole.** Its keeper part was drilled from a clean clone on 2026-12-05 (journal, «Keeper: контейнер, секреты файлами, учение по runbook (5.6)»). The rest waits for the program on a cluster (the human's deployment, ADR 0014), the monitoring (11.2), and the status page, the banner and broadcasts in the notifier (part B). "Drills" below says what the first full drill covers. Plan §7 gives the human everything outward-facing here: keys, deployments, public communications, the venues. The agent prepares: a diagnosis, a fix on a branch, drafts of messages.
 
 ## What the team can and cannot do
 
@@ -110,7 +110,9 @@ Contacts live in a private list the lead keeps: members, venues, hosting, the DN
 ### A venue's price is stale or wrong (T-34, T-36, T-37)
 
 - **Signals.** Remedies `broken` with a venue's price error as their `reason`, or `outOfBand` while the keepers send. Close-all waits for a fresh index price. The venue's announcement.
-- **Facts.** Ballast has no oracle (INV-5): the venues' prices are its prices. Kamino's borrowing needs every price check, so a top-up stops first (T-36). Phoenix has a freshness rule per action (T-37). Which remedies still run depends on which check fails, and the keepers' `reason` names it.
+- **Facts.** Ballast has no oracle (INV-5): the venues' prices are its prices. Which remedies still run depends on which check fails, and the keepers' `reason` names it. Measured on the fork (`fork/tests/deployed/outages.rs`):
+  - *Kamino's prices stale:* klend refuses borrowing and withdrawing collateral (`ReserveStale`, 6009) and takes deposits and repayments. The rule reads lending as no position, so in a rally it reduces the hedge instead of topping it up (T-36).
+  - *Phoenix's mark older than 50 slots (about 20 s):* every remedy fails reading the trader's health (`OracleMarkPriceUnavailable`, 12289), and nothing moves. The owner can still deposit, reduce and cancel; withdrawals and orders that add risk fail. Phoenix's liquidators are refused on the same rule, so the account cannot be liquidated on Phoenix while the autopilot cannot read it (T-37).
 - **Do.** Nothing in our code. Watch, and tell the venue if it does not know.
 - **Tell users.** Which actions wait for the price, and that their account's numbers are the venue's.
 - **Done when.** The venue's prices are fresh, and no account stays out of band.
@@ -118,12 +120,12 @@ Contacts live in a private list the lead keeps: members, venues, hosting, the DN
 ### Phoenix stopped accounts, or holds margin (T-41, T-42)
 
 - **Facts.**
-  - *Frozen:* deposits and withdrawals fail and reductions pass. The autopilot does not see a freeze yet (ADR 0009): its top-up fails whole, and the keeper alerts.
+  - *Frozen:* deposits and withdrawals fail with Phoenix's 16385 (`TraderCapabilityDenied`); reductions pass, the autopilot's `reduce_trading` among them. The autopilot does not see a freeze yet (ADR 0009): in a rally the rule still chooses a top-up, which fails whole, and no reduction runs in its place; the keeper alerts. A request queued before the freeze is dropped by the crank (`CapabilityRevoked`): the margin stays on Phoenix, and an autopilot's record of it clears after the payout window (ADR 0009, Refinements, "a trader Phoenix stopped").
   - *Reduce-only:* margin moves, but no new risk.
-  - *After a cluster restart:* the exchange stays inactive until Phoenix acknowledges the restart slot.
+  - *The exchange halted,* in maintenance or after a cluster restart until Phoenix acknowledges the restart slot: Phoenix refuses everything but cancellations (`ExchangeStateDisallowsAction`, 8193), every remedy among them, whole; Kamino works as usual. The rule still chooses, so the keeper reports the same remedy refused each round, and it lands once the exchange resumes. The crank drops every queued request (`ExchangeInactive`): the margin stays on Phoenix, and an autopilot's record clears after the payout window, as under a freeze (`fork/tests/deployed/outages.rs`).
   - *The withdrawal queue* pays when its crank runs and the budget covers it. The keeper's `waiting` alert means a remedy waits on it.
 - **Do.** Nothing on chain is ours to do. Ask Phoenix how long it lasts.
-- **Tell users.** What works: reductions, closing positions with close-all. What waits: margin out, so close-all cannot finish under a freeze (T-56).
+- **Tell users.** What works: reductions, closing positions with close-all. What waits: margin out, so close-all cannot finish under a freeze (T-56). Under a freeze in a rally the autopilot cannot add margin, so the owner's own reduction is the protection left. Under a halt nothing on Phoenix moves but cancellations, the owner's reductions and close-all's included, and a withdrawal queued before it has to be asked for again once Phoenix resumes.
 - **Done when.** Phoenix lifts it.
 
 ### Kamino's USDC reserve is dry (T-44)
@@ -262,7 +264,7 @@ The phase's criterion is a drill (plan, phase 10, "Готово, когда"). H
     - an exploited bug.
     
     Each is walked through this runbook against the clock: time to acknowledge, to the first message, to the decision.
-  - *On the fork* (once the program builds for SBF, P-3.6): a venue binary that breaks a remedy.
+  - *On the fork*, which runs the program's SBF build beside the venues' mainnet binaries: a venue binary that breaks a remedy.
     - The keepers alert `broken`.
     - Close-all's `plan` shows what still works.
     - The fix is written, tested on the fork, and rehearsed on devnet through a devnet multisig: proposal, cancellation, approval, time lock, execution.
@@ -272,8 +274,8 @@ The phase's criterion is a drill (plan, phase 10, "Готово, когда"). H
 
 - **Ours:**
   - the alerting rules have not run in Prometheus: `promtool` checks and unit tests of them, where Prometheus runs (`apps/keeper/README.md`, "Monitoring");
-  - the nightly fork run covers the venues but not our program until it builds for SBF, and its failure reaches no one on call (11.3);
-  - the program on a cluster (P-3.6).
+  - the nightly fork run covers the venues and our program's SBF build, but its failure reaches no one on call (11.3);
+  - the program on a cluster, for the drills on devnet; deploying it is the human's (ADR 0014).
 - **Part B's:**
   - the status page and the banner;
   - a broadcast to every follower in the notifier;

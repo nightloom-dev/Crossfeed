@@ -506,7 +506,10 @@ is empty, and Ember then unwraps the payout into the account's USDC, the PDA sig
 Otherwise Phoenix queues the request and pays nothing: a permissionless
 `ConsumeWithdrawQueue`, which the client sends to Phoenix directly, pays it later, and
 [`claim_margin`](#claim_margin) turns the payout into USDC. A new request replaces a
-pending one. Phoenix refuses more than the trader may withdraw now, whatever its budget, so
+pending one. A withdrawal Phoenix paid nothing for is refused unless its queue then holds
+the trader's one request for the amount (`WithdrawalNotQueued`), as the autopilot's is:
+Phoenix refuses one it cannot take, a full queue's or one above its budget's maximum, and the
+program does not rely on that. Phoenix refuses more than the trader may withdraw now, whatever its budget, so
 the amount is never "all" as `u64::MAX` is for klend: the client asks for what Hawkeye
 reports withdrawable.
 

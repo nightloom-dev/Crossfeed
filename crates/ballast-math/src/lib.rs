@@ -14,6 +14,8 @@
 mod decide;
 mod error;
 mod health;
+#[cfg(kani)]
+mod proofs;
 mod settings;
 mod simulate;
 mod units;

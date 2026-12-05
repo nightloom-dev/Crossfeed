@@ -7,13 +7,19 @@ edition = "2024"
 rust-version = "1.100"
 publish = false
 
+# Kani's options for `cargo kani` from the workspace's root (ADR 0016): the decision rule's
+# harnesses replace the reductions by their contracts, which needs stubbing.
+[workspace.metadata.kani]
+unstable = { stubbing = true }
+
 [workspace.lints.rust]
 # Programs may opt into a single `unsafe` module (zero-copy access) with SAFETY comments.
 unsafe_code = "deny"
 missing_docs = "warn"
 unreachable_pub = "warn"
 # Pinocchio's macros test `target_os = "solana"`, the SBF target, in the program crate.
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }
+# Kani sets `kani` when it compiles the model-checking harnesses (ADR 0016).
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))', 'cfg(kani)'] }
 
 [workspace.lints.clippy]
 all = { level = "deny", priority = -1 }

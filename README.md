@@ -34,8 +34,8 @@ One transaction touches Kamino and Phoenix from one program account, so a move b
 | The wallet check: any mainnet wallet's Kamino and Phoenix positions, at what price move each venue liquidates them, and what Crossfeed would change | `apps/web`, `/` | Reads mainnet, needs no wallet connection |
 | The crash test: two identical accounts on one price history, with the autopilot and without it | `apps/web`, `/crash-test` | A model with the real decision rule; no chain |
 | An account: headroom, where the money is, the venues' health, the autopilot's mode and settings, history, what closing everything returns | `apps/web`, `/account/example` | The example needs no chain; a real account is read from mainnet |
-| The owner's actions: create an account, add and withdraw funds, the loan, the autopilot's mode behind a time lock | `apps/web` | Built on the SDK's instruction builders, which are checked against the program's test vectors; not exercised on chain, since the program is not deployed |
-| Notifications in Telegram: a bot tells an account's followers what the autopilot did, in the words of the history screen | `services/notifier` | Not hosted yet: it runs where it is started (`services/notifier/README.md`). It answers commands and plays the February 2026 example; it watches the chain once the program is deployed |
+| The owner's actions: create an account in three steps (the account with Kamino, the Phoenix trading account registered through Phoenix's own API, then its markets), add and withdraw funds, the loan, the autopilot's mode and thresholds behind a time lock, opening the hedged JLP strategy step by step, closing everything with the command line tool's own run | `apps/web` | Built on the SDK's instruction builders, which are checked against the program's test vectors; not exercised on chain, since the program is not deployed |
+| Notifications in Telegram: a bot tells an account's followers what the autopilot did, in the words of the history screen | `services/notifier` | Not hosted yet: it runs where it is started (`services/notifier/README.md`). It answers commands and plays the February 2026 example; it watches the chain once the program is deployed, and with the keeper's address it also tells what only the keeper knows: the autopilot needs help, or a reduction on Phoenix is delayed |
 | Every flow end to end, with scenarios of a crash and of things going wrong | `apps/prototype` | A clickable prototype on the real decision rule; sends nothing |
 | The program, the fork of mainnet, the backtest | `programs/ballast`, `fork/`, `crates/` | See "Status" and the sections below |
 
@@ -47,7 +47,7 @@ One transaction touches Kamino and Phoenix from one program account, so a move b
 
 ## Status
 
-Early development. The risk math and the decision rule (phase 1) are in place, with a backtest on price history that chose their default settings. The mainnet fork for tests is in place (phase 0.2). The on-chain program has begun (phase 2): accounts, settings with a time lock and events, tested on the host. Building it for Solana (SBF), and every instruction that calls a venue, wait on the SBF toolchain. The UX groundwork (phase 7) is in place: users, principles, screens, copy, risk visualization, design tokens, accessibility requirements, and a clickable prototype checked for accessibility in a browser. Usability tests and the global update of the interface come after the implementation.
+Early development. The risk math and the decision rule (phase 1) are in place, with a backtest on price history that chose their default settings. The mainnet fork for tests is in place (phase 0.2). The on-chain program has begun (phase 2): accounts, settings with a time lock and events, tested on the host. It builds for Solana (SBF), and the fork runs every instruction through that build, beside the venues' mainnet programs; it is not deployed to any cluster. The UX groundwork (phase 7) is in place: users, principles, screens, copy, risk visualization, design tokens, accessibility requirements, and a clickable prototype checked for accessibility in a browser. Usability tests and the global update of the interface come after the implementation.
 
 ## Documents
 
@@ -79,7 +79,7 @@ make check
 
 ## Program
 
-The on-chain program (`programs/ballast/`) is written with Pinocchio (ADR 0004). `make sbf` builds it for Solana, with Solana's own tools: `scripts/toolchains.py` downloads them once and checks them against pinned hashes. Its tests run on the host: a harness hands each instruction the loader's input, and the runtime is modeled behind a trait, `Env`: time, rent, addresses, the System program and events. Instructions that call Kamino or Phoenix are tested on the fork once the fork loads the SBF build (P-3.6). `make rust-check` runs the tests. The program's interface is written down from its source: vectors of every instruction, account, event and error for the SDK (`programs/ballast/vectors/`, ADR 0004 and 0005) and references for people (`docs/reference/`). `make vectors` rewrites them after an intended change, and the tests fail while one is stale.
+The on-chain program (`programs/ballast/`) is written with Pinocchio (ADR 0004). `make sbf` builds it for Solana, with Solana's own tools: `scripts/toolchains.py` downloads them once and checks them against pinned hashes. Its tests run on the host: a harness hands each instruction the loader's input, and the runtime is modeled behind a trait, `Env`: time, rent, addresses, the System program and events. `make rust-check` runs the tests. On the fork, every instruction runs through the SBF build, its calls into Kamino and Phoenix reaching their mainnet programs (`fork/tests/deployed/`), and what each costs is written to [compute](docs/reference/compute.md); `make fork-test` builds the program first. The program's interface is written down from its source: vectors of every instruction, account, event and error for the SDK (`programs/ballast/vectors/`, ADR 0004 and 0005) and references for people (`docs/reference/`). `make vectors` rewrites them after an intended change, and the tests fail while one is stale.
 
 ## Web app
 
@@ -120,7 +120,7 @@ Tests of how Ballast meets Kamino and Phoenix run on a fork of mainnet: the venu
 make fork
 ```
 
-`make fork` fetches a snapshot into `fork/snapshot/` (`make fork-snapshot`, about 17 MB, from the public RPC unless `BALLAST_FORK_RPC` is set) and runs the fork tests on it (`make fork-test`). `make check` skips these tests. What the snapshot holds is listed in `fork/accounts.toml`; its manifest records where and when it was taken.
+`make fork` fetches a snapshot into `fork/snapshot/` (`make fork-snapshot`, about 17 MB, from the public RPC unless `BALLAST_FORK_RPC` is set) and runs the fork tests on it (`make fork-test`). `make check` skips these tests. What the snapshot holds is listed in `fork/accounts.toml`; its manifest records where and when it was taken. `make fork-fuzz` runs the long run of random instruction sequences on the program's SBF build, every invariant checked after each step (ADR 0011), and `make mutants-fork` breaks each of the program's checks in turn to show the sequences catch it.
 
 ## Backtest
 

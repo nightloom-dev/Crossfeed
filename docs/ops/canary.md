@@ -2,7 +2,7 @@
 
 The canary is the team's own Ballast account, with real money within the beta's limits (plan 11.1; ADR 0015, "The canary"). Its autopilot acts before any owner's, and one of our keepers simulates its owner's operations every few minutes. When a venue's change breaks a way in or out, it shows on the canary before an owner needs it (threat model T-39).
 
-**Status: not yet created.** It waits for the program on mainnet (P-3.6, ADR 0014's first deployment) and for the human's values for the beta (OD-20). The keeper's probe is built and tested on a fake chain (`apps/keeper/src/canary.ts`); it has not run against a cluster.
+**Status: not yet created.** It waits for the program on mainnet (ADR 0014's first deployment) and for the human's values for the beta (OD-20). The keeper's probe is built and tested on a fake chain (`apps/keeper/src/canary.ts`); it has not run against a cluster.
 
 ## Its shape
 
