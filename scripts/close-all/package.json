@@ -1,0 +1,19 @@
+{
+  "name": "@ballast/close-all",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Close all from the command line (ADR 0013): the owner's way out of Ballast, step by step, with no Ballast server.",
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ballast/sdk": "workspace:*",
+    "@solana/kit": "8.6.0"
+  },
+  "devDependencies": {
+    "vite": "8.3.8"
+  }
+}
