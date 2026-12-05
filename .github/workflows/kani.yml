@@ -40,7 +40,7 @@ jobs:
     # (ADR 0016), and a runner is not that container: room for both.
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # `cargo install kani-verifier` builds with the toolchain rust-toolchain.toml pins; Kani's
       # setup then adds its own nightly beside it.
       - name: Install the pinned toolchain from rust-toolchain.toml
