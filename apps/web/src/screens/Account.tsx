@@ -95,7 +95,14 @@ function Read({
         </Card>
       );
     case "done":
-      return <Overview shown={state.account} />;
+      return (
+        <Overview
+          shown={state.account}
+          openStrategy={
+            account === EXAMPLE ? null : () => go({ screen: "account", account, page: "strategy" })
+          }
+        />
+      );
   }
 }
 
@@ -138,7 +145,14 @@ function AutopilotNow({ state, settings }: { readonly state: State; readonly set
   );
 }
 
-function Overview({ shown }: { readonly shown: AccountShown }) {
+function Overview({
+  shown,
+  openStrategy,
+}: {
+  readonly shown: AccountShown;
+  /** Where an empty account opens a strategy; `null` for the example. */
+  readonly openStrategy: (() => void) | null;
+}) {
   const i18n = useI18n();
   const { state, settings } = shown;
   const waits = shown.pendingAt === null ? 0 : shown.pendingAt - Date.now();
@@ -157,6 +171,11 @@ function Overview({ shown }: { readonly shown: AccountShown }) {
       {state === null || view === null ? (
         <Card title={i18n.t("account.empty.title")} className="card-empty">
           <p>{i18n.t("account.empty.body")}</p>
+          {openStrategy === null ? null : (
+            <div className="actions">
+              <Button onClick={openStrategy}>{i18n.t("account.openStrategy.button")}</Button>
+            </div>
+          )}
         </Card>
       ) : (
         <div className="overview-grid">

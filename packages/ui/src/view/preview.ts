@@ -81,6 +81,28 @@ export function modeChange(
 }
 
 /**
+ * New thresholds for the autopilot, in the mode `mode`: `before` and `after` are the account
+ * under the settings in force and under the new ones. Risk goes up exactly when the rule says
+ * the change weakens protection (`increase`), as for a new mode.
+ */
+export function settingsChange(
+  before: State | null,
+  after: State | null,
+  mode: Mode,
+  increase: boolean,
+  i18n: I18n,
+): Change {
+  if (before === null || after === null) {
+    return { risk: increase ? "up" : "same", rows: [], headroom: null };
+  }
+  const from = viewOf(before, mode).risk.headroom;
+  const to = viewOf(after, mode).risk.headroom;
+  const row = headroomRow(from, to, i18n);
+  const risk = increase ? "up" : row.before === row.after ? "same" : "down";
+  return { risk, rows: [row], headroom: moved(row, from, to) };
+}
+
+/**
  * The warn-only suggestion done by the owner: the venues' levels, headroom and net value.
  * It is the rule's remedy for a venue out of its band, so risk goes down; a row in which
  * the other venue gives up some room, such as Kamino's debt load after a top-up, says so.

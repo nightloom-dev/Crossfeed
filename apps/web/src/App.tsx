@@ -34,6 +34,9 @@ const AccountHistory = lazy(async () => ({
 }));
 const Help = lazy(async () => ({ default: (await import("./screens/Help.js")).Help }));
 const Loan = lazy(async () => ({ default: (await import("./screens/Loan.js")).Loan }));
+const Strategy = lazy(async () => ({
+  default: (await import("./screens/Strategy.js")).Strategy,
+}));
 const Withdraw = lazy(async () => ({ default: (await import("./screens/Withdraw.js")).Withdraw }));
 
 /** Whether `name` is an address or the example in its place. */
@@ -41,7 +44,13 @@ const named = (name: string): name is Address | typeof EXAMPLE =>
   name === EXAMPLE || isAddress(name);
 
 /** An account's screens its owner acts on: they need the account's address, not the example. */
-const OWNER_PAGES = { deposit: Deposit, withdraw: Withdraw, loan: Loan, autopilot: Autopilot };
+const OWNER_PAGES = {
+  deposit: Deposit,
+  withdraw: Withdraw,
+  loan: Loan,
+  autopilot: Autopilot,
+  strategy: Strategy,
+};
 
 const PAGE_TITLE = {
   history: "history.title",
@@ -49,6 +58,7 @@ const PAGE_TITLE = {
   withdraw: "funds.withdraw.title",
   loan: "loan.title",
   autopilot: "autopilot.title",
+  strategy: "strategy.hedgedJlp.name",
   close: "closeAll.title",
 } as const satisfies Record<AccountPage, string>;
 

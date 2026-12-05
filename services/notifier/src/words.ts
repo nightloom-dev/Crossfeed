@@ -83,6 +83,15 @@ export function eventMessage(event: KnownEvent, site: string | null): string {
   ]);
 }
 
+/** Whose account a message is about, and the way to its overview on `site`. */
+function about(account: string, site: string | null): string[] {
+  const overview = literal(i18n.t("notify.message.overview.label"));
+  return [
+    literal(i18n.t("notify.message.account.label", { account: shortAddress(account) })),
+    ...(site === null ? [] : [`<a href="${literal(site)}/account/${account}">${overview}</a>`]),
+  ];
+}
+
 /**
  * How `account` stands: its health in the site's words and its headroom, as the account's
  * header has them. `protecting`: the autopilot's mode in force is the one that acts.
@@ -97,7 +106,6 @@ export function standingMessage(
 ): string {
   const view = protecting ? state.protect : state.notActing;
   const level = i18n.t(`health.${state.health}`);
-  const overview = literal(i18n.t("notify.message.overview.label"));
   return message(
     [],
     {
@@ -115,10 +123,47 @@ export function standingMessage(
         headroomWords(view.risk.headroom, i18n).summary,
       ],
     },
-    [
-      literal(i18n.t("notify.message.account.label", { account: shortAddress(account) })),
-      ...(site === null ? [] : [`<a href="${literal(site)}/account/${account}">${overview}</a>`]),
-    ],
+    about(account, site),
+  );
+}
+
+/**
+ * The keeper is uncrossing Phoenix's books so that a reduction of `account`'s positions fits a
+ * transaction (T-87; ADR 0012, "a crossed book"): its status says `sent` or `landed` with
+ * `detail.what` `"uncross"`. Told once when that begins, not for every crank: the keeper sends
+ * them round after round while the book stays crossed.
+ */
+export function uncrossMessage(account: string, site: string | null): string {
+  return message(
+    [],
+    {
+      title: i18n.t("notify.message.uncross.title"),
+      details: [i18n.t("notify.message.uncross.body"), i18n.t("notify.message.uncross.note")],
+    },
+    about(account, site),
+  );
+}
+
+/**
+ * What the keeper's status says of `account` and the chain's events do not (`keeper.ts`): the
+ * rule names an action no instruction runs, a remedy waits on a pending withdrawal, or a
+ * venue refuses one.
+ */
+export function keeperMessage(
+  notice: "uncross" | "noInstruction" | "waiting" | "broken",
+  account: string,
+  site: string | null,
+): string {
+  if (notice === "uncross") {
+    return uncrossMessage(account, site);
+  }
+  return message(
+    [],
+    {
+      title: i18n.t(`notify.message.${notice}.title`),
+      details: [i18n.t(`notify.message.${notice}.body`)],
+    },
+    about(account, site),
   );
 }
 

@@ -10,7 +10,14 @@
 import { useCallback, useEffect, useState } from "react";
 
 /** An account's screens besides its overview. */
-export type AccountPage = "history" | "deposit" | "withdraw" | "loan" | "autopilot" | "close";
+export type AccountPage =
+  | "history"
+  | "deposit"
+  | "withdraw"
+  | "loan"
+  | "autopilot"
+  | "strategy"
+  | "close";
 
 export type Route =
   | { readonly screen: "home" }
@@ -27,7 +34,7 @@ export function parseRoute(path: string): Route {
     return { screen: plain[1] as "connect" | "new" | "crash-test" | "help" };
   }
   const match =
-    /^\/(check|account)\/([^/]+)(?:\/(history|deposit|withdraw|loan|autopilot|close))?\/?$/u.exec(
+    /^\/(check|account)\/([^/]+)(?:\/(history|deposit|withdraw|loan|autopilot|strategy|close))?\/?$/u.exec(
       path,
     );
   if (match?.[2] === undefined || (match[1] === "check" && match[3] !== undefined)) {

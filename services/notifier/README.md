@@ -20,8 +20,13 @@ beside it but `.env`.
 | `RPC_URL` | A Solana RPC endpoint. Without it the bot answers commands and plays the example, and reads no account. |
 | `SITE_URL` | The site's address, `https://…`. With it a message links the account's history or overview; the bot links nothing else. |
 | `NOTIFIER_STORE` | Where subscriptions are kept. `data/subscriptions.json` by default. |
+| `KEEPER_URL` | The keeper's address, `http://…` (`apps/keeper`, `http.host` and `http.port`). With it followers are told what only the keeper knows, once for each time an account needs something done: the autopilot needs help, the reduction on Phoenix is delayed by a crossed book, a remedy waits on a pending withdrawal, a venue refuses a remedy. Without it they are told what the chain's events say. |
 
-Neither the token nor the RPC's address is written to the log.
+Neither the token nor the RPC's or the keeper's address is written to the log.
+
+What the keeper's withdrawal step reports (`queued`, `windowOpen`) is not relayed yet, and a
+wait on a pending withdrawal is rarely seen: the keeper writes both into one field
+(`ballast-tech.md`, remark B13.1).
 
 ## Run on a server
 

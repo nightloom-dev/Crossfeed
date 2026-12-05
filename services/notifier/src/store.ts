@@ -22,10 +22,15 @@ interface Stored {
    * nothing or is not there. Absent until the account is first read.
    */
   health: Record<string, string | null>;
+  /**
+   * Per followed account, the episode its followers were last told about from the keeper's
+   * status, and what they were told in it (`keeper.ts`). Absent until something was told.
+   */
+  told: Record<string, { episode: string; notices: string[] }>;
 }
 
 export class Store {
-  private readonly state: Stored = { chats: {}, cursors: {}, health: {} };
+  private readonly state: Stored = { chats: {}, cursors: {}, health: {}, told: {} };
 
   /** `path`: the JSON file to keep it in; `null` keeps it in memory, as the tests do. */
   constructor(private readonly path: string | null) {
@@ -38,6 +43,7 @@ export class Store {
         chats: read.chats ?? {},
         cursors: read.cursors ?? {},
         health: read.health ?? {},
+        told: read.told ?? {},
       };
     } catch (error) {
       // No file yet is a first start; a file that can't be read is not to be overwritten.
@@ -117,7 +123,7 @@ export class Store {
     }
     // An account nobody follows is not read, so where its history stopped means nothing.
     const followed = new Set(this.accounts());
-    for (const kept of [this.state.cursors, this.state.health]) {
+    for (const kept of [this.state.cursors, this.state.health, this.state.told]) {
       for (const account of Object.keys(kept)) {
         if (!followed.has(account)) {
           delete kept[account];
@@ -149,5 +155,22 @@ export class Store {
       this.state.health[account] = health;
       this.save();
     }
+  }
+
+  /**
+   * Whether `notice` is news for `account`'s followers in `episode`, and from now on it is
+   * not: a notice is told once an episode. See {@link Stored.told}.
+   */
+  tell(account: string, episode: string, notice: string): boolean {
+    const told = this.state.told[account];
+    if (told?.episode === episode && told.notices.includes(notice)) {
+      return false;
+    }
+    this.state.told[account] = {
+      episode,
+      notices: told?.episode === episode ? [...told.notices, notice] : [notice],
+    };
+    this.save();
+    return true;
   }
 }

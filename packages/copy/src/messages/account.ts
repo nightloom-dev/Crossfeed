@@ -183,8 +183,8 @@ export const account = {
   "yield.fees": { ru: "Комиссии", en: "Fees" },
   "yield.total": { ru: "Итого", en: "Total" },
   "yield.estimate.note": {
-    ru: "По текущим ставкам. Ставки меняются, доход тоже.",
-    en: "At current rates. Rates change, and so does the yield.",
+    ru: "Оценка по условным ставкам: доход JLP 15\u00a0%, процент по займу 8,5\u00a0%, фандинг 4\u00a0% годовых. Живые ставки сайт пока не читает.",
+    en: "An estimate at fixed example rates: JLP yield 15%, loan interest 8.5%, funding 4% a year. The site does not read live rates yet.",
   },
 
   "money.title": { ru: "Где деньги", en: "Where your money is" },

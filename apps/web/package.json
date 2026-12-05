@@ -13,6 +13,7 @@
     "ux-check": "playwright test"
   },
   "dependencies": {
+    "@ballast/close-all": "workspace:*",
     "@ballast/copy": "workspace:*",
     "@ballast/math": "workspace:*",
     "@ballast/sdk": "workspace:*",

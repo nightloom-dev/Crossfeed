@@ -1,7 +1,7 @@
 /**
  * The notifier: answers the bot's commands, and tells an account's followers what the
  * autopilot did on it. Configured by the environment (`.env.example`); neither the bot's
- * token nor the RPC's address is ever written to the log.
+ * token nor the RPC's or the keeper's address is ever written to the log.
  */
 
 import { shortAddress } from "@ballast/copy";
@@ -10,10 +10,19 @@ import { BALLAST_PROGRAM_ADDRESS, readAccount, readHistory, readingState } from 
 import type { HealthLevel } from "@ballast/sdk/risk";
 import { type Address, createSolanaRpc, type Signature } from "@solana/kit";
 import { answer, MENU } from "./bot.js";
+import { noticeOf, readStatus } from "./keeper.js";
 import { Store } from "./store.js";
 import { TelegramError, telegram } from "./telegram.js";
 import { healthChanged, news } from "./watch.js";
-import { eventMessage, exampleMessages, i18n, literal, notable, standingMessage } from "./words.js";
+import {
+  eventMessage,
+  exampleMessages,
+  i18n,
+  keeperMessage,
+  literal,
+  notable,
+  standingMessage,
+} from "./words.js";
 
 /** How often followed accounts are read, in milliseconds. */
 const CHECK_EVERY = 20_000;
@@ -30,6 +39,18 @@ if (token === null) {
 }
 const rpcUrl = env("RPC_URL");
 const site = siteOf(env("SITE_URL"));
+const keeperUrl = keeperOf(env("KEEPER_URL"));
+
+/** The keeper's address without a slash at its end: `/accounts/{address}` is added to it. */
+function keeperOf(url: string | null): string | null {
+  if (url === null) {
+    return null;
+  }
+  if (!/^https?:$/u.test(new URL(url).protocol)) {
+    throw new Error("KEEPER_URL must be an http or https address");
+  }
+  return url.replace(/\/+$/u, "");
+}
 
 /** Messages link only to the site named in the configuration, and only over HTTPS. */
 function siteOf(url: string | null): string | null {
@@ -46,7 +67,7 @@ function siteOf(url: string | null): string | null {
 /** A line of the log, with nothing secret in it whatever an error quoted. */
 function log(what: string, error?: unknown): void {
   const why = error === undefined ? "" : `: ${error instanceof Error ? error.message : error}`;
-  const line = [token, rpcUrl].reduce<string>(
+  const line = [token, rpcUrl, keeperUrl].reduce<string>(
     (text, secret) => (secret === null ? text : text.replaceAll(secret, "[secret]")),
     `${what}${why}`,
   );
@@ -227,9 +248,42 @@ async function watching(chain: NonNullable<typeof rpc>): Promise<never> {
   }
 }
 
+/**
+ * Asks the keeper about followed accounts and tells their followers what only it knows, for
+ * as long as the process lives.
+ */
+async function keeping(keeper: string): Promise<never> {
+  for (;;) {
+    for (const account of store.accounts()) {
+      try {
+        const status = await readStatus(keeper, account);
+        const notice = status === null ? null : noticeOf(status, Date.now());
+        if (
+          status?.episode != null &&
+          notice !== null &&
+          store.tell(account, status.episode, notice)
+        ) {
+          for (const chat of store.followers(account)) {
+            await deliver(chat, keeperMessage(notice, account, site));
+          }
+        }
+      } catch (error) {
+        // A keeper that is down is down for every account: one line, and the next check.
+        log("the keeper's status was not read", error);
+        break;
+      }
+    }
+    await sleep(CHECK_EVERY);
+  }
+}
+
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => process.exit(0));
 }
 await bot.setCommands(MENU).catch((error: unknown) => log("the bot's menu was not set", error));
 log(rpc === null ? "started; RPC_URL is not set, so no account is read" : "started");
-await Promise.all([commands(), ...(rpc === null ? [] : [watching(rpc)])]);
+await Promise.all([
+  commands(),
+  ...(rpc === null ? [] : [watching(rpc)]),
+  ...(keeperUrl === null ? [] : [keeping(keeperUrl)]),
+]);

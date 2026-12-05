@@ -92,6 +92,19 @@ export const autopilot = {
   "autopilot.settings.order.hedgeFirst": { ru: "Сначала хедж", en: "Hedge first" },
   "autopilot.settings.order.collateralFirst": { ru: "Сначала залог", en: "Collateral first" },
   "autopilot.settings.save.button": { ru: "Сохранить", en: "Save" },
+  "autopilot.settings.edit.title": { ru: "Изменить настройки", en: "Change the settings" },
+  "autopilot.settings.edit.body": {
+    ru: "Значения, которые сейчас в силе. Поменяйте нужные: ниже появится, что изменится и когда.",
+    en: "These are the values in force. Change the ones you need: what changes, and when, shows below.",
+  },
+  "autopilot.settings.edit.pending.note": {
+    ru: "Одно изменение уже ждёт своего срока. Отмените его или дождитесь, прежде чем менять настройки снова.",
+    en: "One change is already waiting for its time. Cancel it or wait for it before changing the settings again.",
+  },
+  "autopilot.settings.invalid.number": {
+    ru: "Введите число, не больше двух знаков после запятой.",
+    en: "Enter a number with at most two decimal places.",
+  },
   "autopilot.settings.immediate.body": {
     ru: "Вступит в силу сразу: защита станет строже.",
     en: "Takes effect right away: protection gets stricter.",
