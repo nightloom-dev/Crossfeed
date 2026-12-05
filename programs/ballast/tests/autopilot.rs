@@ -669,3 +669,38 @@ fn a_repayment_runs_at_the_top_level_among_what_a_keeper_needs() {
         assert_refused(&outcome, &accounts, BallastError::CalledByProgram);
     }
 }
+
+/// Threat: T-86, T-29.
+#[test]
+fn a_remedy_refuses_lighthouses_assertions() {
+    // A clock assertion, as wallets add them: before the remedy, or after it.
+    let clock = (
+        guard::LIGHTHOUSE_ID,
+        vec![15, 1, 4, 128, 202, 17, 107, 0, 0, 0, 0, 3],
+    );
+    let top_up = (ballast_program::ID, vec![Tag::TopUpTrading as u8]);
+    for (instructions, current) in [
+        ([clock.clone(), top_up.clone()], 1),
+        ([top_up, clock.clone()], 0),
+    ] {
+        let accounts = in_transaction(&instructions, current);
+        let outcome = remedy(Tag::TopUpTrading, &accounts, BELOW, None);
+        assert_refused(&outcome, &accounts, BallastError::ForeignInstruction);
+    }
+    // Each repayment too, even beside the `finish_withdrawal` Lighthouse may run beside.
+    let finish = (ballast_program::ID, vec![Tag::FinishWithdrawal as u8]);
+    for tag in REPAYMENTS {
+        let own = (ballast_program::ID, vec![tag as u8]);
+        for (instructions, current) in [
+            (vec![clock.clone(), own.clone()], 1),
+            (vec![own.clone(), clock.clone()], 0),
+            (vec![clock.clone(), finish.clone(), own.clone()], 2),
+        ] {
+            let accounts = repayment_accounts(tag, |venues| {
+                venues.sysvar = autopilot::instructions_sysvar(&instructions, current);
+            });
+            let outcome = repayment(tag, &accounts);
+            assert_refused(&outcome, &accounts, BallastError::ForeignInstruction);
+        }
+    }
+}

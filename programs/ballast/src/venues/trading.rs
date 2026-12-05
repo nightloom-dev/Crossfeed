@@ -182,7 +182,7 @@ pub struct Reduction {
     /// How far from the venue's index price an order may fill: the settings' maximum
     /// slippage.
     pub max_slippage: Bps,
-    /// The slot the reduction runs in: the index price must be fresh in it.
+    /// The slot the reduction runs in: the prices the index is formed of must be fresh in it.
     pub slot: u64,
 }
 
@@ -432,10 +432,9 @@ impl Session<'_> {
         ballast: &AccountInfo,
         accounts: &[AccountInfo],
         reduction: &Reduction,
-        env: &impl Env,
     ) -> Result<[Option<MarketOrder>; MAX_MARKETS], ProgramError> {
         match self {
-            Self::Phoenix(trading) => trading.reduce(ballast, accounts, reduction, env),
+            Self::Phoenix(trading) => trading.reduce(ballast, accounts, reduction),
         }
     }
 }

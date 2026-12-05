@@ -27,13 +27,18 @@
 //! A [`Fork`] is cheap to clone: clones share nothing mutable, so a test can take a
 //! state, try something on a clone, and compare.
 
-use std::{collections::BTreeMap, sync::Arc, time::Duration};
+use std::{borrow::Cow, collections::BTreeMap, sync::Arc, time::Duration};
 
 use agave_feature_set::FeatureSet;
 use litesvm::{LiteSVM, types::TransactionMetadata};
 use sha2::{Digest, Sha256};
+use solana_address_lookup_table_interface::state::{
+    AddressLookupTable, LOOKUP_TABLE_MAX_ADDRESSES, LookupTableMeta,
+};
 use solana_epoch_schedule::EpochSchedule;
+use solana_message::{Hash, VersionedMessage, v0};
 use solana_transaction::Transaction;
+use solana_transaction::versioned::VersionedTransaction;
 
 mod error;
 pub mod kamino;
@@ -47,7 +52,9 @@ pub use kamino::{
     Kamino, KaminoObligation, KaminoReserve, Liquidation, ObligationHealth, PriceChecks,
     ReservePrice, ScopePrice,
 };
-pub use phoenix::{MarkPrice, Phoenix, PhoenixMarket, PhoenixTrader, Withdrawal, WithdrawalLimits};
+pub use phoenix::{
+    MarkPrice, Phoenix, PhoenixMarket, PhoenixTrader, RestingOrder, Withdrawal, WithdrawalLimits,
+};
 pub use scale::Scale;
 pub use snapshot::{Provenance, SNAPSHOT_DIR_VAR, Snapshot};
 // The types of this crate's interface, so that callers use the same versions.
@@ -56,7 +63,16 @@ pub use solana_address::Address;
 pub use solana_clock::Clock;
 pub use solana_instruction::{AccountMeta, Instruction};
 pub use solana_keypair::Keypair;
+pub use solana_message::AddressLookupTableAccount;
 pub use solana_signer::Signer;
+
+/// The most bytes a signed transaction may take on the wire: what one packet carries
+/// (`solana-packet`). A validator drops a larger one unread, and so does the fork.
+pub const MAX_TRANSACTION_SIZE: usize = solana_packet::PACKET_DATA_SIZE;
+/// A signature's bytes on the wire.
+const SIGNATURE_LEN: usize = 64;
+/// The largest count a compact-u16 writes in one byte.
+const ONE_BYTE_COUNT: usize = 0x7f;
 
 /// Mainnet produces a slot every 400 ms.
 const SLOT_MILLIS: u64 = 400;
@@ -68,6 +84,9 @@ const FAUCET_LAMPORTS: u64 = 2_000_000_000_000_000;
 const PAYER_SECRET: [u8; 32] = *b"ballast-fork fee payer for tests";
 /// Separates [`keypair`]'s seeds from other uses of SHA-256.
 const KEYPAIR_DOMAIN: &[u8] = b"ballast-fork keypair\0";
+/// The loader mainnet deploys upgradeable programs with, Ballast among them (ADR 0014).
+const UPGRADEABLE_LOADER: Address =
+    Address::from_str_const("BPFLoaderUpgradeab1e11111111111111111111111");
 
 /// A keypair derived from `name`: the same in every run, so that the addresses derived
 /// from it, and the compute units their derivation costs, are the same too.
@@ -99,6 +118,31 @@ pub struct Receipt {
     pub logs: Vec<String>,
     /// The last return data a program set, and that program; `None` if none did.
     pub return_data: Option<(Address, Vec<u8>)>,
+    /// The instructions programs called by CPI, in order, for each of the transaction's
+    /// instructions: where a program's self-CPI events land.
+    pub inner_instructions: Vec<Vec<InnerInstruction>>,
+    /// The bytes the signed transaction took on the wire, at most
+    /// [`MAX_TRANSACTION_SIZE`].
+    pub size: usize,
+    /// The fee its payer paid, in lamports.
+    pub fee: u64,
+    /// The bytes of account data it loaded, as the runtime counts them against a
+    /// transaction's limit (SIMD-0186).
+    pub loaded_bytes: u32,
+}
+
+/// An instruction a program called by CPI, as the runtime recorded it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InnerInstruction {
+    /// The program it called.
+    pub program: Address,
+    /// The accounts it passed, in order.
+    pub accounts: Vec<Address>,
+    /// Its data.
+    pub data: Vec<u8>,
+    /// How deep the call was: 2 for a call by one of the transaction's instructions, 3 for a
+    /// call inside that one, and so on.
+    pub stack_height: u8,
 }
 
 impl Fork {
@@ -218,6 +262,24 @@ impl Fork {
             .map_err(|error| load_error(&address.to_string(), &error))
     }
 
+    /// Deploys `elf` at `program` beside the snapshot's programs, as mainnet deploys an
+    /// upgradeable program: a program account and its program data under the upgradeable
+    /// loader, with no upgrade authority. The program is callable from the current slot on.
+    ///
+    /// This is how a test runs a program that mainnet does not have yet, such as Ballast's own
+    /// SBF build, against the venues' mainnet binaries.
+    ///
+    /// # Errors
+    ///
+    /// [`ForkError::Load`] if `LiteSVM` refuses the program: an ELF the runtime does not load
+    /// under the snapshot's features, such as one built for an SBPF version mainnet has not
+    /// enabled.
+    pub fn deploy(&mut self, program: Address, elf: &[u8]) -> Result<(), ForkError> {
+        self.svm
+            .add_program_with_loader(program, elf, UPGRADEABLE_LOADER)
+            .map_err(|error| load_error(&program.to_string(), &error))
+    }
+
     /// Moves time forward by `by`: the clock's unix time by whole seconds, its slot at
     /// mainnet's pace of one per 400 ms, and its epoch along with it.
     ///
@@ -290,15 +352,105 @@ impl Fork {
         signers: &[&Keypair],
     ) -> Result<Receipt, ForkError> {
         let transaction = self.transaction(instructions, signers)?;
+        let keys = transaction.message.account_keys.clone();
+        let size = sized(&VersionedMessage::Legacy(transaction.message.clone()))?;
         let result = self.svm.send_transaction(transaction);
         // The next transaction gets a new blockhash, so it is never a duplicate.
         self.svm.expire_blockhash();
         result
-            .map(receipt)
+            .map(|meta| receipt(meta, &keys, size))
             .map_err(|failed| ForkError::Transaction {
                 error: failed.err,
                 logs: failed.meta.logs,
             })
+    }
+
+    /// Sends a v0 transaction of `instructions` as a client compiles one: paid and signed
+    /// by `payer`, signed by `signers` too, each address that one of `tables` holds loaded
+    /// from it, unless the transaction calls it as a program or it signs. Like a validator,
+    /// the fork refuses a transaction larger than [`MAX_TRANSACTION_SIZE`].
+    ///
+    /// # Errors
+    ///
+    /// [`ForkError::Compile`] if the message cannot be compiled, [`ForkError::TooLarge`] if
+    /// it takes more bytes than a packet carries, [`ForkError::Sign`] if `signers` are not the
+    /// transaction's other signers, and [`ForkError::Transaction`] with the program logs if it
+    /// fails.
+    pub fn send_versioned(
+        &mut self,
+        payer: &Keypair,
+        instructions: &[Instruction],
+        signers: &[&Keypair],
+        tables: &[AddressLookupTableAccount],
+    ) -> Result<Receipt, ForkError> {
+        let message = compiled(
+            &payer.pubkey(),
+            instructions,
+            tables,
+            self.svm.latest_blockhash(),
+        )?;
+        let keys = loaded_keys(&message, tables)?;
+        let message = VersionedMessage::V0(message);
+        let size = sized(&message)?;
+        let mut keypairs: Vec<&Keypair> = vec![payer];
+        keypairs.extend_from_slice(signers);
+        let transaction = VersionedTransaction::try_new(message, &keypairs)
+            .map_err(|error| ForkError::Sign(error.to_string()))?;
+        let result = self.svm.send_transaction(transaction);
+        self.svm.expire_blockhash();
+        result
+            .map(|meta| receipt(meta, &keys, size))
+            .map_err(|failed| ForkError::Transaction {
+                error: failed.err,
+                logs: failed.meta.logs,
+            })
+    }
+
+    /// Writes an address lookup table at `address` holding `addresses`, as its program
+    /// leaves a table extended before this slot and then frozen: active, with no authority,
+    /// so that no one can extend, deactivate or close it. Transactions load its addresses
+    /// from this slot on.
+    ///
+    /// # Errors
+    ///
+    /// [`ForkError::OutOfRange`] for more addresses than a table holds, and
+    /// [`ForkError::Load`] if `LiteSVM` refuses the account.
+    pub fn set_lookup_table(
+        &mut self,
+        address: Address,
+        addresses: &[Address],
+    ) -> Result<AddressLookupTableAccount, ForkError> {
+        if addresses.len() > LOOKUP_TABLE_MAX_ADDRESSES {
+            return Err(ForkError::OutOfRange(format!(
+                "{} addresses: a lookup table holds at most {LOOKUP_TABLE_MAX_ADDRESSES}",
+                addresses.len()
+            )));
+        }
+        let table = AddressLookupTable {
+            meta: LookupTableMeta {
+                deactivation_slot: u64::MAX,
+                last_extended_slot: 0,
+                last_extended_slot_start_index: 0,
+                authority: None,
+                _padding: 0,
+            },
+            addresses: Cow::Borrowed(addresses),
+        };
+        let data = table
+            .serialize_for_tests()
+            .map_err(|error| load_error("a lookup table", &error))?;
+        let account = Account {
+            lamports: self.svm.minimum_balance_for_rent_exemption(data.len()),
+            data,
+            owner: solana_address_lookup_table_interface::program::ID,
+            executable: false,
+            rent_epoch: 0,
+        };
+        self.set_account(address, account)?;
+        Ok(AddressLookupTableAccount {
+            key: address,
+            addresses: addresses.to_vec(),
+        })
     }
 
     /// Runs a transaction of `instructions` without keeping its effects: for views
@@ -319,6 +471,8 @@ impl Fork {
         instructions: &[Instruction],
     ) -> Result<(Receipt, Vec<(Address, Account)>), ForkError> {
         let transaction = self.transaction(instructions, &[])?;
+        let keys = transaction.message.account_keys.clone();
+        let size = sized(&VersionedMessage::Legacy(transaction.message.clone()))?;
         self.svm
             .simulate_transaction(transaction)
             .map(|simulated| {
@@ -327,7 +481,7 @@ impl Fork {
                     .into_iter()
                     .map(|(address, account)| (address, Account::from(account)))
                     .collect();
-                (receipt(simulated.meta), accounts)
+                (receipt(simulated.meta, &keys, size), accounts)
             })
             .map_err(|failed| ForkError::Transaction {
                 error: failed.err,
@@ -371,13 +525,130 @@ impl Fork {
     }
 }
 
-fn receipt(meta: TransactionMetadata) -> Receipt {
+/// The bytes a v0 transaction of `instructions`, paid by `payer`, takes signed on the wire,
+/// each address that one of `tables` holds loaded from it as [`Fork::send_versioned`] does:
+/// for sizing a transaction without sending it.
+///
+/// # Errors
+///
+/// [`ForkError::Compile`] if the message cannot be compiled.
+pub fn transaction_size(
+    payer: &Address,
+    instructions: &[Instruction],
+    tables: &[AddressLookupTableAccount],
+) -> Result<usize, ForkError> {
+    let message = compiled(payer, instructions, tables, Hash::default())?;
+    Ok(signed_size(&VersionedMessage::V0(message)))
+}
+
+/// `instructions` compiled into a v0 message paid by `payer`, loading from `tables`.
+fn compiled(
+    payer: &Address,
+    instructions: &[Instruction],
+    tables: &[AddressLookupTableAccount],
+    blockhash: Hash,
+) -> Result<v0::Message, ForkError> {
+    v0::Message::try_compile(payer, instructions, tables, blockhash)
+        .map_err(|error| ForkError::Compile(error.to_string()))
+}
+
+/// The bytes `message` takes signed: a compact-u16 count of its signatures, the signatures,
+/// then the message.
+fn signed_size(message: &VersionedMessage) -> usize {
+    let signatures = usize::from(message.header().num_required_signatures);
+    let count = if signatures > ONE_BYTE_COUNT { 2 } else { 1 };
+    signatures
+        .saturating_mul(SIGNATURE_LEN)
+        .saturating_add(count)
+        .saturating_add(message.serialize().len())
+}
+
+/// [`signed_size`] of `message`, refused above what a packet carries.
+fn sized(message: &VersionedMessage) -> Result<usize, ForkError> {
+    let size = signed_size(message);
+    if size > MAX_TRANSACTION_SIZE {
+        return Err(ForkError::TooLarge {
+            size,
+            limit: MAX_TRANSACTION_SIZE,
+        });
+    }
+    Ok(size)
+}
+
+/// Every account `message` names, in the order the runtime indexes them: its own keys, then
+/// the writable addresses it loads from each table, then the read-only ones.
+fn loaded_keys(
+    message: &v0::Message,
+    tables: &[AddressLookupTableAccount],
+) -> Result<Vec<Address>, ForkError> {
+    let table = |key: &Address| {
+        tables
+            .iter()
+            .find(|table| table.key == *key)
+            .ok_or_else(|| ForkError::Compile(format!("no lookup table {key}")))
+    };
+    let mut keys = message.account_keys.clone();
+    for writable in [true, false] {
+        for lookup in &message.address_table_lookups {
+            let addresses = &table(&lookup.account_key)?.addresses;
+            let indexes = if writable {
+                &lookup.writable_indexes
+            } else {
+                &lookup.readonly_indexes
+            };
+            for index in indexes {
+                let address = addresses.get(usize::from(*index)).ok_or_else(|| {
+                    ForkError::Compile(format!(
+                        "no address {index} in table {}",
+                        lookup.account_key
+                    ))
+                })?;
+                keys.push(*address);
+            }
+        }
+    }
+    Ok(keys)
+}
+
+/// What a transaction of a message with `keys`, `size` bytes signed, did. The runtime
+/// records its inner instructions by the message's account indices; the receipt names the
+/// accounts.
+fn receipt(meta: TransactionMetadata, keys: &[Address], size: usize) -> Receipt {
     let return_data = (!meta.return_data.data.is_empty())
         .then_some((meta.return_data.program_id, meta.return_data.data));
+    // `keys` holds every account the message names, its own and those it loads, so every
+    // index the runtime recorded is one of them; the default address would show a runtime
+    // that broke that.
+    let key = |index: u8| keys.get(usize::from(index)).copied().unwrap_or_default();
+    let inner_instructions = meta
+        .inner_instructions
+        .into_iter()
+        .map(|called| {
+            called
+                .into_iter()
+                .map(|inner| InnerInstruction {
+                    program: key(inner.instruction.program_id_index),
+                    accounts: inner
+                        .instruction
+                        .accounts
+                        .iter()
+                        .copied()
+                        .map(key)
+                        .collect(),
+                    data: inner.instruction.data,
+                    stack_height: inner.stack_height,
+                })
+                .collect()
+        })
+        .collect();
     Receipt {
         compute_units: meta.compute_units_consumed,
         logs: meta.logs,
         return_data,
+        inner_instructions,
+        size,
+        fee: meta.fee,
+        loaded_bytes: meta.loaded_accounts_data_size,
     }
 }
 

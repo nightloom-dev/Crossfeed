@@ -4,6 +4,8 @@
 //!
 //! It runs in every mode, since it completes a decision taken under `Protect`, and in the
 //! transactions the remedies run in: the composition guard applies to it ([`crate::guard`]).
+//! The guard also lets Lighthouse's instructions, which wallets add to check what they sign,
+//! run beside it and beside no remedy: an owner may finish from a wallet.
 //! It checks every account first: the caller, the account, the event accounts, the account's
 //! USDC token account, its associated one ([`Frame`]), and the venues' accounts. It then:
 //! 1. refuses unless the account records a withdrawal of the autopilot's

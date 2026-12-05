@@ -383,7 +383,7 @@ fn module_file(src: &Path, parent: &Path, module: &ItemMod) -> Option<PathBuf> {
     }
     // The children of `lib.rs` and of a `mod.rs` sit beside it; those of `name.rs`, in `name/`.
     let dir = match parent.file_name().and_then(|name| name.to_str()) {
-        Some("lib.rs" | "mod.rs") => parent.parent().map_or_default(Path::to_path_buf),
+        Some("lib.rs" | "mod.rs") => parent.parent().map(Path::to_path_buf).unwrap_or_default(),
         _ => parent.with_extension(""),
     };
     let name = module.ident.to_string();

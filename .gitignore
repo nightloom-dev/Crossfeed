@@ -20,11 +20,14 @@ playwright-report/
 .env
 .env.*
 !.env.example
-*.keypair.json
+*keypair*.json
 id.json
 
 # What the notifier keeps: chats and the accounts they follow.
 /services/notifier/data/
+# A keeper's own configuration and secrets: keeper.example.json is the one in the repository.
+/apps/keeper/keeper.json
+/apps/keeper/secrets/
 
 # Misc
 *.log

@@ -2,10 +2,11 @@
 //! every position, with one reduce-only order on each pinned market that holds one.
 //!
 //! An order's limit is Phoenix's index price worsened by the settings' maximum slippage. The
-//! index is the asset's oracle price, which only Phoenix's oracle authority updates: no trade
-//! earlier in a bundle moves it, while the mark price takes the median with the book. Hawkeye's
-//! `ViewBbo` reports it with the slot it was last updated in ([`super::margin::Prices`]). An
-//! index older than [`INDEX_PRICE_MAX_AGE_SLOTS`] is refused, as is none.
+//! index is the median of the prices Phoenix's oracles last wrote for the asset, which only
+//! Phoenix's oracle authority updates: no trade earlier in a bundle moves it, while the mark
+//! price takes the median with the book. The program reads the oracles' prices from Phoenix's
+//! perp asset map ([`super::asset_map`]) and forms the median as Hawkeye's `ViewBbo` does
+//! ([`index_price`]), except that it refuses where too few prices are fresh.
 //!
 //! The arithmetic rounds the way the rule needs. The size rounds up, so that at least the
 //! fraction closes, and never past the position. A sell's limit rounds up and a buy's down, so
@@ -15,32 +16,69 @@ use core::cmp::Ordering;
 
 use ballast_math::Bps;
 
+use super::asset_map::{OraclePrice, Oracles};
 use super::error::PhoenixError;
-use super::margin::Prices;
 use crate::venues::trading::{Order, OrderSide};
 
-/// How old an index price may be, in slots: the threshold Phoenix's oracles keep to, which
-/// Hawkeye's `ViewMargin` applies to a trader with a position (about 20 seconds;
-/// `docs/research/phoenix.md` 4.3).
+/// How old an oracle's price may be to count for the index, in slots: the stale threshold
+/// Phoenix's oracles had on the snapshot of 2026-12-03, which Hawkeye's `ViewMargin` also
+/// applies to a trader with a position (about 20 seconds; `docs/research/phoenix.md` 4.3).
+/// Phoenix's own threshold applies where it is lower.
 pub const INDEX_PRICE_MAX_AGE_SLOTS: u64 = 50;
 
 /// One whole, in basis points.
 const BPS_ONE: u128 = 10_000;
 
-/// The index price `prices` report, in ticks, checked fresh in `slot`. Hawkeye reads the
-/// slot from the same clock as the program, so a price stamped after `slot` does not occur; it
-/// would count as fresh.
+/// A market's index price in `slot`, in ticks, from its oracles' last prices: the median of
+/// those that count, as Hawkeye's `ViewBbo` forms it (checked against the view on the fork,
+/// `fork/tests/program_index.rs`). A price counts if it is not zero, its oracle is not scored
+/// divergent, and it is at most [`INDEX_PRICE_MAX_AGE_SLOTS`] old in `slot`, and no older than
+/// Phoenix's stale threshold. Of an even number of prices, the median is the mean of the
+/// middle two, rounded down. Hawkeye reads the slot from the same clock as the program, so a
+/// price written after `slot` does not occur; it would count.
+///
+/// Phoenix forms the index of at least its quorum of fresh prices. Where fewer are fresh,
+/// Hawkeye's view takes the median of every price written, stale ones included; this program
+/// refuses.
 ///
 /// # Errors
-/// [`PhoenixError::IndexPriceUnavailable`] for an index of zero, which Hawkeye reports for an
-/// asset without one, or one last updated more than [`INDEX_PRICE_MAX_AGE_SLOTS`] slots before
-/// `slot`.
-pub fn index_price(prices: &Prices, slot: u64) -> Result<u64, PhoenixError> {
-    let age = slot.saturating_sub(prices.index_price_slot);
-    if prices.index_price == 0 || age > INDEX_PRICE_MAX_AGE_SLOTS {
+/// [`PhoenixError::IndexPriceUnavailable`] if fewer prices count than Phoenix's quorum, or
+/// none.
+pub fn index_price(oracles: &Oracles, slot: u64) -> Result<u64, PhoenixError> {
+    let max_age = INDEX_PRICE_MAX_AGE_SLOTS.min(oracles.stale_threshold);
+    let counts = |price: &OraclePrice| {
+        price.ticks != 0 && !price.divergent && slot.saturating_sub(price.slot) <= max_age
+    };
+    let counted = oracles.prices.iter().filter(|price| counts(price)).count();
+    if counted < usize::from(oracles.quorum.max(1)) {
         return Err(PhoenixError::IndexPriceUnavailable);
     }
-    Ok(prices.index_price)
+    // The prices that count, in order, then the largest price for each that does not: the
+    // first `counted` are the prices that count, whatever they are.
+    let mut ticks = oracles.prices.map(|price| {
+        if counts(&price) {
+            price.ticks
+        } else {
+            u64::MAX
+        }
+    });
+    ticks.sort_unstable();
+    ticks
+        .get(..counted)
+        .and_then(median)
+        .ok_or(PhoenixError::IndexPriceUnavailable)
+}
+
+/// The median of `sorted`, values in order: the middle one, or the mean of the middle two,
+/// rounded down. `None` for no values.
+fn median(sorted: &[u64]) -> Option<u64> {
+    let middle = sorted.len() / 2;
+    let upper = *sorted.get(middle)?;
+    if !sorted.len().is_multiple_of(2) {
+        return Some(upper);
+    }
+    let lower = *sorted.get(middle.checked_sub(1)?)?;
+    Some(lower.midpoint(upper))
 }
 
 /// The reduce-only order that closes `fraction` of a position of `base_lots`, its limit the
@@ -100,50 +138,201 @@ pub fn price_limit(side: OrderSide, index: u64, max_slippage: Bps) -> u64 {
 mod tests {
     use proptest::prelude::*;
 
+    use super::super::asset_map::MAX_ORACLES;
     use super::*;
 
     /// 0.5%: the fixtures' maximum slippage.
     const SLIPPAGE: Bps = Bps::new(50);
     const SLOT: u64 = 466_314_629;
 
-    fn prices(index_price: u64, index_price_slot: u64) -> Prices {
-        Prices {
-            best_bid: Some(16_409),
-            best_ask: Some(16_411),
-            mark_price: 16_410,
-            index_price,
-            mark_price_slot: SLOT,
-            index_price_slot,
+    /// A fresh price of `ticks`, written in [`SLOT`].
+    fn fresh(ticks: u64) -> OraclePrice {
+        written(ticks, SLOT)
+    }
+
+    /// A price of `ticks`, written in `slot`.
+    fn written(ticks: u64, slot: u64) -> OraclePrice {
+        OraclePrice {
+            slot,
+            ticks,
+            divergent: false,
         }
     }
 
-    /// Threat: T-37.
+    /// A price that never counts: never written.
+    const NONE: OraclePrice = OraclePrice {
+        slot: 0,
+        ticks: 0,
+        divergent: false,
+    };
+
+    /// Oracles with `prices`, Phoenix's threshold of 50 slots and quorum of one, as on the
+    /// snapshot of 2026-12-03.
+    fn oracles(prices: [OraclePrice; MAX_ORACLES]) -> Oracles {
+        Oracles {
+            prices,
+            stale_threshold: 50,
+            quorum: 1,
+        }
+    }
+
+    /// Threat: T-27, T-38.
     #[test]
-    fn an_index_is_fresh_up_to_phoenixs_threshold() {
-        assert_eq!(index_price(&prices(16_405, SLOT), SLOT), Ok(16_405));
-        let oldest = SLOT - INDEX_PRICE_MAX_AGE_SLOTS;
-        assert_eq!(index_price(&prices(16_405, oldest), SLOT), Ok(16_405));
-        assert_eq!(
-            index_price(&prices(16_405, oldest - 1), SLOT),
-            Err(PhoenixError::IndexPriceUnavailable)
-        );
-        // Stamped after the slot: the same clock never does it, and it counts as fresh.
-        assert_eq!(index_price(&prices(16_405, SLOT + 1), SLOT), Ok(16_405));
+    fn the_index_is_the_median_of_the_oracles() {
+        // SOL on the snapshot of 2026-12-03: Hawkeye's `ViewBbo` reported 7,019.
+        let sol = [
+            written(7_020, SLOT - 13),
+            written(7_019, SLOT),
+            written(7_019, SLOT - 7),
+            written(7_019, SLOT - 7),
+            written(7_019, SLOT - 3),
+        ];
+        assert_eq!(index_price(&oracles(sol), SLOT), Ok(7_019));
+        // In any order, and one far price moves nothing.
+        let prices = [
+            fresh(7_040),
+            fresh(7_000),
+            fresh(7_030),
+            fresh(7_010),
+            fresh(7_020),
+        ];
+        assert_eq!(index_price(&oracles(prices), SLOT), Ok(7_020));
+        let far = [
+            fresh(7_000),
+            fresh(7_010),
+            fresh(7_020),
+            fresh(7_030),
+            fresh(u64::MAX),
+        ];
+        assert_eq!(index_price(&oracles(far), SLOT), Ok(7_020));
+        let two_far = [fresh(1), fresh(2), fresh(7_020), fresh(7_030), fresh(7_040)];
+        assert_eq!(index_price(&oracles(two_far), SLOT), Ok(7_020));
     }
 
     #[test]
-    fn no_index_is_refused() {
+    fn of_an_even_number_the_index_is_the_mean_of_the_middle_two_rounded_down() {
+        // As Hawkeye rounds them on the fork: 7,005.5 is 7,005, 7,000.5 is 7,000.
+        let four = [fresh(7_000), fresh(7_010), fresh(7_020), fresh(7_030), NONE];
+        assert_eq!(index_price(&oracles(four), SLOT), Ok(7_015));
+        let two = [fresh(7_000), fresh(7_011), NONE, NONE, NONE];
+        assert_eq!(index_price(&oracles(two), SLOT), Ok(7_005));
+        let adjacent = [fresh(7_000), fresh(7_001), NONE, NONE, NONE];
+        assert_eq!(index_price(&oracles(adjacent), SLOT), Ok(7_000));
+        // At the top of the range, without overflow.
+        let top = [fresh(u64::MAX), fresh(u64::MAX - 1), NONE, NONE, NONE];
+        assert_eq!(index_price(&oracles(top), SLOT), Ok(u64::MAX - 1));
+    }
+
+    /// Threat: T-24, T-37.
+    #[test]
+    fn a_price_counts_up_to_the_threshold() {
+        let oldest = SLOT - INDEX_PRICE_MAX_AGE_SLOTS;
+        let at_threshold = [
+            fresh(7_000),
+            fresh(7_010),
+            fresh(7_020),
+            fresh(7_030),
+            written(7_040, oldest),
+        ];
+        assert_eq!(index_price(&oracles(at_threshold), SLOT), Ok(7_020));
+        let past = [
+            fresh(7_000),
+            fresh(7_010),
+            fresh(7_020),
+            fresh(7_030),
+            written(7_040, oldest - 1),
+        ];
+        assert_eq!(index_price(&oracles(past), SLOT), Ok(7_015));
+        // Phoenix's threshold applies where it is lower; a higher one changes nothing.
+        let mut lower = oracles(at_threshold);
+        lower.stale_threshold = 10;
+        let recent = [
+            fresh(7_000),
+            fresh(7_010),
+            fresh(7_020),
+            fresh(7_030),
+            written(7_040, SLOT - 10),
+        ];
         assert_eq!(
-            index_price(&prices(0, SLOT), SLOT),
-            Err(PhoenixError::IndexPriceUnavailable)
+            index_price(
+                &Oracles {
+                    prices: recent,
+                    ..lower
+                },
+                SLOT
+            ),
+            Ok(7_020)
         );
-        // Nor does the mark stand in for it: the book moves the mark.
-        let mut only_mark = prices(0, SLOT);
-        only_mark.mark_price = 16_410;
+        assert_eq!(index_price(&lower, SLOT), Ok(7_015));
+        let mut higher = oracles(past);
+        higher.stale_threshold = u64::MAX;
+        assert_eq!(index_price(&higher, SLOT), Ok(7_015));
+        // Written after the slot: the same clock never does it, and it counts.
+        let later = [written(7_000, SLOT + 1), NONE, NONE, NONE, NONE];
+        assert_eq!(index_price(&oracles(later), SLOT), Ok(7_000));
+        // A threshold of zero leaves only the slot's own prices.
+        let mut zero = oracles([fresh(7_000), written(7_010, SLOT - 1), NONE, NONE, NONE]);
+        zero.stale_threshold = 0;
+        assert_eq!(index_price(&zero, SLOT), Ok(7_000));
+    }
+
+    #[test]
+    fn a_price_never_written_or_scored_divergent_does_not_count() {
+        let unwritten = [
+            fresh(7_000),
+            fresh(7_010),
+            written(0, SLOT),
+            fresh(7_030),
+            fresh(7_040),
+        ];
+        assert_eq!(index_price(&oracles(unwritten), SLOT), Ok(7_020));
+        let mut divergent = [
+            fresh(7_000),
+            fresh(7_010),
+            fresh(7_020),
+            fresh(7_030),
+            fresh(7_040),
+        ];
+        divergent[4].divergent = true;
+        assert_eq!(index_price(&oracles(divergent), SLOT), Ok(7_015));
+    }
+
+    /// Threat: T-24, T-37.
+    #[test]
+    fn too_few_prices_for_phoenixs_quorum_are_refused() {
+        let unavailable = Err(PhoenixError::IndexPriceUnavailable);
+        // Every price stale: Hawkeye still reports their median, stamped with its own slot,
+        // which the program's freshness check refused before.
+        let stale = [written(7_000, SLOT - 100); MAX_ORACLES];
+        assert_eq!(index_price(&oracles(stale), SLOT), unavailable);
         assert_eq!(
-            index_price(&only_mark, SLOT),
-            Err(PhoenixError::IndexPriceUnavailable)
+            index_price(&oracles([NONE; MAX_ORACLES]), SLOT),
+            unavailable
         );
+        let mut every_divergent = oracles([fresh(7_000); MAX_ORACLES]);
+        for price in &mut every_divergent.prices {
+            price.divergent = true;
+        }
+        assert_eq!(index_price(&every_divergent, SLOT), unavailable);
+        // Two fresh against a quorum of three: Hawkeye falls back on all five, stale ones
+        // included (7,030 on the fork); the program refuses.
+        let mut short = oracles([
+            fresh(7_000),
+            fresh(7_100),
+            written(7_020, SLOT - 100),
+            written(7_030, SLOT - 100),
+            written(7_040, SLOT - 100),
+        ]);
+        short.quorum = 3;
+        assert_eq!(index_price(&short, SLOT), unavailable);
+        short.quorum = 2;
+        assert_eq!(index_price(&short, SLOT), Ok(7_050));
+        // A quorum of zero still needs a price, and one above the oracles none can meet.
+        short.quorum = 0;
+        assert_eq!(index_price(&short, SLOT), Ok(7_050));
+        let mut all = oracles([fresh(7_000); MAX_ORACLES]);
+        all.quorum = 6;
+        assert_eq!(index_price(&all, SLOT), unavailable);
     }
 
     #[test]
@@ -241,6 +430,56 @@ mod tests {
             let buy = u128::from(price_limit(OrderSide::Buy, index, Bps::new(slippage)));
             prop_assert!(buy >= index_wide);
             prop_assert!(buy * BPS_ONE <= index_wide * (BPS_ONE + slippage_wide));
+        }
+
+        /// The index lies within the prices that count, and is their median: no fewer than
+        /// half of them at or below it, and no fewer than half at or above it.
+        #[test]
+        fn the_index_is_a_median_of_the_prices_that_count(
+            prices in proptest::array::uniform5((any::<u64>(), 0_u64..=120, any::<bool>())),
+            stale_threshold in 0_u64..=100,
+            quorum in 0_u8..=6,
+        ) {
+            let mut oracles = Oracles { stale_threshold, quorum, ..Oracles::default() };
+            for (price, (ticks, age, divergent)) in oracles.prices.iter_mut().zip(prices) {
+                *price = OraclePrice { slot: SLOT - age, ticks, divergent };
+            }
+            let max_age = INDEX_PRICE_MAX_AGE_SLOTS.min(stale_threshold);
+            let counted: Vec<u64> = oracles
+                .prices
+                .iter()
+                .filter(|price| price.ticks != 0 && !price.divergent && SLOT - price.slot <= max_age)
+                .map(|price| price.ticks)
+                .collect();
+            match index_price(&oracles, SLOT) {
+                Ok(index) => {
+                    prop_assert!(counted.len() >= usize::from(quorum.max(1)));
+                    let below = counted.iter().filter(|ticks| **ticks <= index).count();
+                    let above = counted.iter().filter(|ticks| **ticks >= index).count();
+                    prop_assert!(2 * below >= counted.len() && 2 * above >= counted.len());
+                    prop_assert!(index >= *counted.iter().min().unwrap());
+                    prop_assert!(index <= *counted.iter().max().unwrap());
+                }
+                Err(error) => {
+                    prop_assert_eq!(error, PhoenixError::IndexPriceUnavailable);
+                    prop_assert!(counted.len() < usize::from(quorum.max(1)));
+                }
+            }
+        }
+
+        /// The oracles' order does not matter.
+        #[test]
+        fn the_index_does_not_depend_on_the_oracles_order(
+            ticks in proptest::array::uniform5(any::<u64>()),
+            rotation in 0_usize..MAX_ORACLES,
+        ) {
+            let prices = ticks.map(fresh);
+            let mut rotated = prices;
+            rotated.rotate_left(rotation);
+            prop_assert_eq!(
+                index_price(&oracles(prices), SLOT),
+                index_price(&oracles(rotated), SLOT)
+            );
         }
     }
 }

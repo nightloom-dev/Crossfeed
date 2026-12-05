@@ -22,6 +22,7 @@ use phoenix_rise_ix::{
     market_order::{MarketOrderParams, create_place_market_order_ix},
     register_trader::{RegisterTraderParams, create_register_trader_ix},
     types::Side,
+    uncross_crank::{UncrossCrankParams, create_uncross_crank_ix},
     withdraw_funds::{WithdrawFundsParams, create_withdraw_funds_ix},
 };
 use solana_compute_budget_interface::ComputeBudgetInstruction;
@@ -48,6 +49,12 @@ const MAX_POSITIONS: u64 = 128;
 /// Orders and liquidations match against the book, whose depth sets what they cost: a
 /// transaction's maximum leaves room for any.
 const MATCH_COMPUTE_UNITS: u32 = 1_400_000;
+/// The crossed orders each uncross crank matches. One costs about 12,000 compute units on the
+/// snapshot's SOL market, so a crank of this many leaves room in a transaction.
+const UNCROSS_MATCHES: u64 = 32;
+/// The most uncross cranks [`Phoenix::uncross`] sends before it gives up on a book that keeps
+/// changing.
+const MAX_UNCROSS_CRANKS: usize = 64;
 
 /// Where a trader account's header ends: its positions follow.
 const TRADER_HEADER_LEN: usize = size_of::<TraderHeader>();
@@ -428,6 +435,22 @@ impl Phoenix<'_> {
         trader: &PhoenixTrader,
         destination: Address,
     ) -> Result<Receipt, ForkError> {
+        let crank = self.consume_withdraw_queue_instruction(trader, destination)?;
+        self.fork.send(&[crank])
+    }
+
+    /// Phoenix's withdraw queue crank for the trader's queued request, naming `destination`
+    /// as the token account to pay, for a transaction of the caller's: a keeper sends it
+    /// beside the instruction that takes the payout.
+    ///
+    /// # Errors
+    ///
+    /// [`ForkError::UnknownName`] if the snapshot lacks one of Phoenix's accounts.
+    pub fn consume_withdraw_queue_instruction(
+        &self,
+        trader: &PhoenixTrader,
+        destination: Address,
+    ) -> Result<Instruction, ForkError> {
         let crank = Crank {
             global_vault: self.fork.address("phoenix.global_vault")?,
             withdraw_queue: self.fork.address("phoenix.withdraw_queue")?,
@@ -436,8 +459,10 @@ impl Phoenix<'_> {
             destination,
             trader: trader.address,
         };
-        let crank = instructions::consume_withdraw_queue(&self.exchange()?, &crank);
-        self.fork.send(&[crank])
+        Ok(instructions::consume_withdraw_queue(
+            &self.exchange()?,
+            &crank,
+        ))
     }
 
     /// Phoenix's withdrawal budget and fees.
@@ -582,6 +607,50 @@ impl Phoenix<'_> {
         );
         self.fork
             .send_signed(&[match_budget(), transfer], &[liquidator])
+    }
+
+    /// Uncrosses `symbol`'s book: matches each order resting on it that crosses its market
+    /// makers' quotes against them, by Phoenix's uncross crank, which any wallet may send.
+    /// Each crank matches at most 32 orders; cranks follow until one leaves
+    /// the book's resting orders as they were. Returns each crank's receipt.
+    ///
+    /// A move of the price ([`Phoenix::scale_mark_prices`]) moves the market makers' quotes
+    /// past orders resting at the old prices, as a fast market does on mainnet. Phoenix
+    /// uncrosses such a book at the start of a taker's order, all of it whatever the order's
+    /// own match limit, and the order pays for it: on the snapshot, a buy on SOL after a 15%
+    /// rise paid about 350,000 compute units for 29 crossed asks. The crank does that work in
+    /// transactions of its own.
+    ///
+    /// # Errors
+    ///
+    /// As [`Phoenix::market`] and [`Phoenix::resting_orders`], [`ForkError::Transaction`] if
+    /// Phoenix refuses a crank, and [`ForkError::Unexpected`] if the book still changes after
+    /// 64 cranks.
+    pub fn uncross(&mut self, symbol: &str) -> Result<Vec<Receipt>, ForkError> {
+        let market = self.market(symbol)?;
+        let exchange = self.exchange()?;
+        let params = UncrossCrankParams::builder()
+            .perp_asset_map(exchange.perp_asset_map)
+            .orderbook(market.orderbook)
+            .spline_collection(market.splines)
+            .global_trader_index(vec![exchange.global_trader_index])
+            .active_trader_buffer(vec![exchange.active_trader_buffer])
+            .match_limit(UNCROSS_MATCHES)
+            .build()?;
+        let crank = self.eternal(create_uncross_crank_ix(params)?)?;
+        let mut resting = self.resting_orders(symbol)?;
+        let mut receipts = Vec::new();
+        while receipts.len() < MAX_UNCROSS_CRANKS {
+            receipts.push(self.fork.send(&[match_budget(), crank.clone()])?);
+            let now = self.resting_orders(symbol)?;
+            if now == resting {
+                return Ok(receipts);
+            }
+            resting = now;
+        }
+        Err(ForkError::Unexpected(format!(
+            "the {symbol} book still changed after {MAX_UNCROSS_CRANKS} uncross cranks"
+        )))
     }
 
     /// The trader account at `address` and its header, checked to be Phoenix's.

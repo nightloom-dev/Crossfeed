@@ -2,6 +2,7 @@
 //! whose authority is the Ballast account's PDA.
 //!
 //! - [`address`]: Phoenix's programs and the exchange's shared accounts, as constants;
+//! - [`asset_map`]: Phoenix's perp asset map, read for a market's oracle prices;
 //! - [`config`]: what a Ballast account pins when its owner opens the venue;
 //! - [`accounts`]: the checked accounts of each operation;
 //! - [`cpi`]: the operations, as calls to Phoenix, Ember and Hawkeye;
@@ -14,6 +15,7 @@
 
 pub mod accounts;
 pub mod address;
+pub mod asset_map;
 pub mod config;
 pub mod cpi;
 pub mod error;

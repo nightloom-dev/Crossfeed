@@ -33,6 +33,8 @@ const DEPOSIT: u64 = 1_000 * DOLLAR;
 const ETH: &str = "ETH";
 /// Basis points.
 const BPS: u64 = 10_000;
+/// The market whose book holds the most resting orders on recent snapshots: SOL.
+const SOL: &str = "SOL";
 
 fn mints(fork: &Fork) -> (Address, Address) {
     (
@@ -106,6 +108,36 @@ fn rise_to(fork: &Fork, trader: &PhoenixTrader, symbol: &str, tier: RiskTier) ->
         }
     }
     scale(at)
+}
+
+/// The asks resting on `symbol`'s book below 99% of its mark price: orders a move of the
+/// price left crossed with the market makers' quotes, which sit within a fraction of a percent
+/// of it.
+fn crossed_asks(fork: &mut Fork, symbol: &str) -> usize {
+    let mark = fork.phoenix().mark_price(symbol).unwrap().ticks;
+    fork.phoenix()
+        .resting_orders(symbol)
+        .unwrap()
+        .iter()
+        .filter(|order| order.side == Side::Ask && order.ticks * 100 < mark * 99)
+        .count()
+}
+
+/// A rise of `symbol`'s price that leaves its cheapest resting ask well below the market
+/// makers' moved quotes: 15%, or more where the book's asks sit further up.
+fn crossing_rise(fork: &mut Fork, symbol: &str) -> Scale {
+    let mark = fork.phoenix().mark_price(symbol).unwrap().ticks;
+    let cheapest = fork
+        .phoenix()
+        .resting_orders(symbol)
+        .unwrap()
+        .iter()
+        .filter(|order| order.side == Side::Ask)
+        .map(|order| order.ticks)
+        .min()
+        .expect("the book holds a resting ask");
+    let target = (mark * 115 / 100).max(cheapest * 110 / 100);
+    Scale::ratio(target, NonZeroU64::new(mark).unwrap())
 }
 
 fn phoenix_error(result: Result<impl std::fmt::Debug, ForkError>) -> Vec<String> {
@@ -522,5 +554,56 @@ fn a_reduce_only_trader_may_move_collateral_but_not_add_risk() -> Result<(), For
     let withdrawal = fork.phoenix().withdraw(&trader, &authority, DOLLAR)?;
     assert!(matches!(withdrawal, Withdrawal::Paid(_)), "{withdrawal:?}");
     assert_eq!(fork.phoenix().collateral(&trader)?, collateral);
+    Ok(())
+}
+
+/// A fast rise moves the market makers' quotes past asks resting at the old prices. Phoenix
+/// uncrosses such a book at the start of the next taker's order, all of it, and the order
+/// pays for it; Phoenix's uncross crank, which any wallet may send, does the work in
+/// transactions of its own, after which an order costs what it does on a quiet book. Ballast's
+/// reduction is such an order (T-76).
+#[test]
+#[ignore = "needs the mainnet snapshot: make fork-test"]
+fn a_taker_pays_to_uncross_a_crossed_book_unless_the_crank_did() -> Result<(), ForkError> {
+    let mut costs = Vec::new();
+    for crank in [false, true] {
+        let mut fork = fork();
+        let (authority, trader) = funded_trader(&mut fork, "crossed-book trader", DEPOSIT);
+        let lots = lots_for(&mut fork, &trader, SOL, 1);
+        fork.phoenix()
+            .market_order(&trader, &authority, SOL, Side::Ask, lots)?;
+        let rise = crossing_rise(&mut fork, SOL);
+        fork.phoenix().scale_mark_price(SOL, rise)?;
+        let crossed = crossed_asks(&mut fork, SOL);
+        assert!(crossed > 0, "the rise left no ask crossed");
+
+        if crank {
+            let cranks = fork.phoenix().uncross(SOL)?;
+            // Cranks until one finds nothing more to match.
+            assert!(cranks.len() >= 2, "{} cranks", cranks.len());
+            assert_eq!(crossed_asks(&mut fork, SOL), 0);
+            let units: Vec<u64> = cranks.iter().map(|receipt| receipt.compute_units).collect();
+            println!("{crossed} crossed asks uncrossed by cranks of {units:?} compute units");
+        }
+        let order = fork
+            .phoenix()
+            .market_order(&trader, &authority, SOL, Side::Bid, lots / 2)?;
+        assert_eq!(
+            crossed_asks(&mut fork, SOL),
+            0,
+            "the order uncrossed the book"
+        );
+        costs.push(order.compute_units);
+    }
+    let [on_crossed, after_crank] = costs[..] else {
+        panic!("{costs:?}");
+    };
+    println!(
+        "an order on the crossed book: {on_crossed} compute units; after the crank: {after_crank}"
+    );
+    assert!(
+        on_crossed > after_crank,
+        "{on_crossed} against {after_crank}"
+    );
     Ok(())
 }

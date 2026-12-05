@@ -340,6 +340,46 @@ fn a_finish_runs_at_the_top_level_among_what_a_keeper_needs() {
     assert_refused(&outcome, &accounts, BallastError::CalledByProgram);
 }
 
+/// Threat: T-86, T-33.
+#[test]
+fn a_finish_runs_beside_lighthouses_assertions() {
+    let own = (ballast_program::ID, vec![Tag::FinishWithdrawal as u8]);
+    let in_transaction = |instructions: &[(Pubkey, Vec<u8>)], current: u16| {
+        accounts(&Venues {
+            sysvar: autopilot::instructions_sysvar(instructions, current),
+            ..Venues::finishing(our_withdrawal(), REPAID)
+        })
+    };
+    // As a wallet signs it: an account written to Lighthouse's memory before, a change
+    // asserted against it after, and the clock.
+    let write = (
+        guard::LIGHTHOUSE_ID,
+        vec![0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0],
+    );
+    let delta = (guard::LIGHTHOUSE_ID, vec![4, 0, 0]);
+    let clock = (
+        guard::LIGHTHOUSE_ID,
+        vec![15, 1, 4, 128, 202, 17, 107, 0, 0, 0, 0, 3],
+    );
+    let compute_budget = (guard::COMPUTE_BUDGET_ID, vec![2, 0, 0, 0, 0]);
+    let accounts = in_transaction(&[compute_budget, write, own.clone(), delta, clock], 2);
+    let outcome = finish(&accounts);
+    assert_eq!(finished(&outcome).requested.get(), REPAID);
+
+    // A program whose address differs from Lighthouse's by a bit is anyone's.
+    let mut like = guard::LIGHTHOUSE_ID;
+    like[31] ^= 1;
+    let accounts = in_transaction(&[(like, vec![15]), own.clone()], 1);
+    let outcome = finish(&accounts);
+    assert_refused(&outcome, &accounts, BallastError::ForeignInstruction);
+
+    // Lighthouse may run beside it, not call it.
+    let caller = (guard::LIGHTHOUSE_ID, vec![Tag::FinishWithdrawal as u8]);
+    let accounts = in_transaction(&[caller, own], 0);
+    let outcome = finish(&accounts);
+    assert_refused(&outcome, &accounts, BallastError::CalledByProgram);
+}
+
 /// Threat: T-42, T-66.
 #[test]
 fn anyone_may_finish_a_withdrawal() {

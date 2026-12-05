@@ -1,10 +1,11 @@
 //! `reduce_trading` on the host (ADR 0009): the orders it sends when the rule reduces, the
 //! checks after them, its events, and when it refuses.
 //!
-//! Off-chain Phoenix fills nothing: a test says what Hawkeye's views return before, what the
-//! markets' prices are, and what the views return after, as if the orders had filled
-//! ([`TestEnv::will_return`]). The orders themselves are checked against Phoenix's builders in
-//! `tests/phoenix`; what Phoenix fills needs the venue: the fork, with an SBF build (ADR 0003).
+//! Off-chain Phoenix fills nothing: a test says what Hawkeye's views return before and after,
+//! as if the orders had filled ([`TestEnv::will_return`]). The markets' oracle prices are in
+//! Phoenix's perp asset map, one of the reduction's accounts. The orders themselves are checked
+//! against Phoenix's builders in `tests/phoenix`; what Phoenix fills, and the index Hawkeye
+//! reports beside the program's, need the venue: the fork, with an SBF build (ADR 0003).
 #![allow(
     clippy::indexing_slicing,
     clippy::unwrap_used,
@@ -25,6 +26,7 @@ use ballast_program::state::{BallastAccount, PendingWithdrawal};
 use ballast_program::venues::kamino::KLEND_PROGRAM_ID;
 use ballast_program::venues::phoenix::PhoenixError;
 use ballast_program::venues::phoenix::address::ETERNAL;
+use ballast_program::venues::phoenix::asset_map::{ASSET_MAP_LEN, OraclePrice, Oracles};
 use ballast_program::venues::phoenix::reduce::INDEX_PRICE_MAX_AGE_SLOTS;
 use common::autopilot::{
     self, ABOVE_TRIGGER, AT_CAP, HEDGE_REDUCED, HEDGED, HEDGED_IN_BAND, INDEX_PRICES, KEEPER,
@@ -128,7 +130,7 @@ fn a_reduction_sells_longs_buys_back_shorts_and_emits_each_order() {
     // The rule closes 45.08% of each position, rounded up to a lot. SOL: 451 of the 1,000 lots
     // long sold, at no less than its index price of 16,000 less the slippage of 0.5%. ETH: 181
     // of the 400 lots short bought back, at no more than 3,000 plus 0.5%. BTC: no position, no
-    // order, and no view of its prices.
+    // order.
     assert_eq!(protected.fraction_bps.get(), 4_508);
     assert_eq!(order(&sol), (MARKETS[0].asset_id, 1, 451, 15_920));
     assert_eq!(order(&eth), (MARKETS[2].asset_id, 0, 181, 3_015));
@@ -277,42 +279,102 @@ fn a_reduction_below_the_minimum_runs_whatever_is_pending() {
     }
 }
 
-/// The views of a reduction of [`HEDGED`] to [`REDUCED`], SOL's prices replaced by `sol`.
-fn with_sol_prices(sol: &phoenix_rise_ix::hawkeye::ViewBboReturn) -> Vec<Vec<u8>> {
-    let mut prices = HEDGED.prices();
-    prices[0] = bytemuck::bytes_of(sol).to_vec();
-    [HEDGED.views(), prices, REDUCED.views()].concat()
+/// The oldest slot an oracle's price may have been written in and count for a reduction in
+/// [`TestEnv::SLOT`].
+const OLDEST: u64 = TestEnv::SLOT - INDEX_PRICE_MAX_AGE_SLOTS;
+
+/// The reduction's accounts with the lending venue [`AT_CAP`], SOL's oracle prices in
+/// Phoenix's map `sol`, the other markets' fresh.
+fn with_sol_oracles(sol: Oracles) -> Vec<Account> {
+    let mut oracles = autopilot::oracles_in(TestEnv::SLOT);
+    oracles[0] = sol;
+    accounts_with(&Venues {
+        asset_map: autopilot::asset_map(&oracles),
+        ..Venues::at(TAG, AT_CAP)
+    })
 }
 
 /// Threat: T-27, T-37, T-38.
 #[test]
 fn every_limit_comes_from_a_fresh_index_price() {
-    let accounts = accounts_with(&Venues::at(TAG, AT_CAP));
+    let views = autopilot::reduction_views(&HEDGED, &REDUCED);
     let index = INDEX_PRICES[0];
-    // As old as Phoenix lets an index price be for its own checks: fresh.
-    let oldest = phoenix_fixtures::prices(index, TestEnv::SLOT - INDEX_PRICE_MAX_AGE_SLOTS);
-    let outcome = reduce(&accounts, &with_sol_prices(&oldest));
-    assert_eq!(outcome.result, Ok(()));
+    let limit = |accounts: &[Account]| {
+        let outcome = reduce(accounts, &views);
+        assert_eq!(outcome.result, Ok(()));
+        let sol: OrderSent = event(&outcome.events[0]);
+        sol.price_limit.get()
+    };
+    // Written as long ago as a price may be and count: the limit is the index's, less 0.5%.
+    let sol = phoenix_fixtures::oracles(index, OLDEST);
+    assert_eq!(limit(&with_sol_oracles(sol)), 15_920);
 
-    // A slot older, or no index price: no order is sent, ETH's included.
-    let stale = phoenix_fixtures::prices(index, TestEnv::SLOT - INDEX_PRICE_MAX_AGE_SLOTS - 1);
-    let none = phoenix_fixtures::prices(0, TestEnv::SLOT);
-    for prices in [stale, none] {
-        let outcome = reduce(&accounts, &with_sol_prices(&prices));
+    // The median of the prices that count: two far off on either side move nothing, nor do
+    // a stale one, a divergent one and one never written, whatever they hold.
+    let mut outliers = sol;
+    outliers.prices[0].ticks = 1;
+    outliers.prices[2].ticks = 1_000_000;
+    assert_eq!(limit(&with_sol_oracles(outliers)), 15_920);
+    let mut ignored = outliers;
+    ignored.prices[0].slot = OLDEST - 1;
+    ignored.prices[2].divergent = true;
+    ignored.prices[3] = OraclePrice::default();
+    assert_eq!(limit(&with_sol_oracles(ignored)), 15_920);
+
+    // A slot older; Phoenix's threshold a slot shorter; no price written; every oracle
+    // divergent; fewer prices that count than Phoenix's quorum: no order is sent, ETH's
+    // included.
+    let stale = phoenix_fixtures::oracles(index, OLDEST - 1);
+    let shorter = Oracles {
+        stale_threshold: INDEX_PRICE_MAX_AGE_SLOTS - 1,
+        ..sol
+    };
+    let unwritten = phoenix_fixtures::oracles(0, TestEnv::SLOT);
+    let mut divergent = sol;
+    for price in &mut divergent.prices {
+        price.divergent = true;
+    }
+    let mut below_quorum = Oracles { quorum: 5, ..sol };
+    below_quorum.prices[3].slot = OLDEST - 1;
+    for oracles in [stale, shorter, unwritten, divergent, below_quorum] {
+        let accounts = with_sol_oracles(oracles);
+        let outcome = reduce(&accounts, &views);
         assert_refused(&outcome, &accounts, PhoenixError::IndexPriceUnavailable);
     }
 
-    // The book's prices play no part: a book far from the index changes no limit.
-    let far = phoenix_rise_ix::hawkeye::ViewBboReturn {
-        best_bid_ticks: 1,
-        best_ask_ticks: 1_000_000,
-        mark_price_ticks: 1,
-        ..phoenix_fixtures::prices(index, TestEnv::SLOT)
-    };
-    let outcome = reduce(&accounts, &with_sol_prices(&far));
-    assert_eq!(outcome.result, Ok(()));
-    let sol: OrderSent = event(&outcome.events[0]);
-    assert_eq!(sol.price_limit.get(), 15_920);
+    // SOL missing from the map, as when Phoenix delists it.
+    let others: Vec<_> = MARKETS
+        .iter()
+        .zip(autopilot::oracles_in(TestEnv::SLOT))
+        .skip(1)
+        .collect();
+    let accounts = accounts_with(&Venues {
+        asset_map: phoenix_fixtures::asset_map(&others),
+        ..Venues::at(TAG, AT_CAP)
+    });
+    let outcome = reduce(&accounts, &views);
+    assert_refused(&outcome, &accounts, PhoenixError::IndexPriceUnavailable);
+}
+
+/// The index prices come from Phoenix's own map alone: the account at its address must be
+/// Eternal's and read as the map.
+///
+/// Threat: T-27, T-38.
+#[test]
+fn the_index_prices_come_from_phoenixs_map_alone() {
+    let accounts = accounts_with(&Venues::at(TAG, AT_CAP));
+    let views = autopilot::reduction_views(&HEDGED, &REDUCED);
+    let map = place("perp_asset_map");
+    let mut another_owner = accounts.clone();
+    another_owner[map].owner = [0x77; 32];
+    let mut shorter = accounts.clone();
+    shorter[map].data.truncate(ASSET_MAP_LEN - 1);
+    let mut another_discriminant = accounts.clone();
+    another_discriminant[map].data[0] ^= 1;
+    for accounts in [another_owner, shorter, another_discriminant] {
+        let outcome = reduce(&accounts, &views);
+        assert_refused(&outcome, &accounts, PhoenixError::WrongExchangeAccount);
+    }
 }
 
 /// Threat: T-19.
@@ -465,4 +527,33 @@ fn a_reduction_runs_at_the_top_level_among_what_a_keeper_needs() {
     let accounts = in_transaction(&[caller, own], 0);
     let outcome = reduce(&accounts, &views);
     assert_refused(&outcome, &accounts, BallastError::CalledByProgram);
+}
+
+/// Threat: T-86, T-29.
+#[test]
+fn a_reduction_refuses_lighthouses_assertions() {
+    let own = (ballast_program::ID, vec![TAG as u8]);
+    let in_transaction = |instructions: &[(Pubkey, Vec<u8>)], current: u16| {
+        accounts_with(&Venues {
+            sysvar: autopilot::instructions_sysvar(instructions, current),
+            ..Venues::at(TAG, AT_CAP)
+        })
+    };
+    let views = autopilot::reduction_views(&HEDGED, &REDUCED);
+    // A clock assertion, as wallets add them, before the reduction or after it; and beside a
+    // `finish_withdrawal`, which Lighthouse may run beside.
+    let clock = (
+        guard::LIGHTHOUSE_ID,
+        vec![15, 1, 4, 128, 202, 17, 107, 0, 0, 0, 0, 3],
+    );
+    let finish = (ballast_program::ID, vec![Tag::FinishWithdrawal as u8]);
+    for (instructions, current) in [
+        (vec![clock.clone(), own.clone()], 1),
+        (vec![own.clone(), clock.clone()], 0),
+        (vec![clock, finish, own], 2),
+    ] {
+        let accounts = in_transaction(&instructions, current);
+        let outcome = reduce(&accounts, &views);
+        assert_refused(&outcome, &accounts, BallastError::ForeignInstruction);
+    }
 }

@@ -2,9 +2,9 @@
 //! (ADR 0009): an account with both venues open and its token accounts the associated ones;
 //! the USDC reserve lending the USDC Phoenix takes, refreshed with every price check and far
 //! from its limits; the instructions sysvar of the transaction; Phoenix's withdraw queue as
-//! Phoenix writes it; the token account that holds a queued withdrawal's payout; and what
-//! Hawkeye's views return before and after the action, the markets' prices for a reduction
-//! among them.
+//! Phoenix writes it; the token account that holds a queued withdrawal's payout; Phoenix's
+//! perp asset map, with the markets' oracle prices a reduction reads; and what Hawkeye's views
+//! return before and after the action.
 //!
 //! A remedy's accounts are built by name from the groups that list them, each the first
 //! group's, as the program merges its lists ([`by_name`]). The places of markets the
@@ -25,6 +25,7 @@ use ballast_program::venues::kamino::{PriceChecks, SYSVAR_INSTRUCTIONS_ID};
 use ballast_program::venues::phoenix::address::{
     ETERNAL, PHOENIX_USDC_MINT, SPL_TOKEN, USDC_MINT, WITHDRAW_QUEUE,
 };
+use ballast_program::venues::phoenix::asset_map::Oracles;
 use ballast_program::venues::phoenix::queue::{QUEUE_DISCRIMINANT, QUEUE_LEN};
 use ballast_program::venues::phoenix::{MAX_MARKETS, PhoenixConfig};
 use klend_interface::state::{PodU128, Reserve};
@@ -35,7 +36,7 @@ use solana_instruction::{BorrowedAccountMeta, BorrowedInstruction};
 
 use super::fixtures::{ACCOUNT, ballast_with, event_authority, program, settings, state};
 use super::kamino::{self, DOLLAR, HEALTHY, ReserveKeys, USDC, Values};
-use super::phoenix::{self, MARKETS, PHOENIX_USDC_HELD, TRADER, USDC_HELD};
+use super::phoenix::{self, MARKETS, Market, PHOENIX_USDC_HELD, TRADER, USDC_HELD};
 use super::{Account, TestEnv};
 
 /// Whoever calls a remedy: a keeper's wallet.
@@ -259,6 +260,8 @@ pub struct Venues {
     pub queue: Account,
     /// The token account `finish_withdrawal` reads the payout in.
     pub payout: Account,
+    /// Phoenix's perp asset map, where a reduction reads the markets' index prices.
+    pub asset_map: Account,
 }
 
 impl Venues {
@@ -272,6 +275,7 @@ impl Venues {
             sysvar: alone(tag),
             queue: withdraw_queue(&[]),
             payout: payout_account(PHOENIX_USDC_HELD),
+            asset_map: asset_map(&oracles_in(TestEnv::SLOT)),
         }
     }
 
@@ -316,6 +320,7 @@ pub fn accounts(tag: Tag, venues: &Venues) -> Vec<Account> {
     named.insert("usdc_account", usdc_account());
     named.insert("phoenix_usdc_account", phoenix_usdc_account());
     named.insert("payout_account", venues.payout.clone());
+    named.insert("perp_asset_map", venues.asset_map.clone());
     named.insert("event_authority", event_authority());
     named.insert("program", program());
     by_name(&mut named, &lending_specs, lending);
@@ -410,21 +415,22 @@ impl Trader {
         views.truncate(1 + pinned);
         views
     }
-
-    /// What `ViewBbo` returns for each market the trader holds a position in, in order: the
-    /// market's index price ([`INDEX_PRICES`]), updated in this slot.
-    pub fn prices(&self) -> Vec<Vec<u8>> {
-        self.positions
-            .iter()
-            .zip(INDEX_PRICES)
-            .filter(|((lots, _), _)| *lots != 0)
-            .map(|(_, index)| bytemuck::bytes_of(&phoenix::prices(index, TestEnv::SLOT)).to_vec())
-            .collect()
-    }
 }
 
 /// The index prices of the fixtures' markets, SOL, BTC and ETH, in ticks.
 pub const INDEX_PRICES: [u64; MAX_MARKETS] = [16_000, 1_000_000, 3_000];
+
+/// The fixtures' markets' oracle prices, in order: each market's oracles all at its index
+/// price ([`INDEX_PRICES`]), written in `slot`.
+pub fn oracles_in(slot: u64) -> [Oracles; MAX_MARKETS] {
+    INDEX_PRICES.map(|index| phoenix::oracles(index, slot))
+}
+
+/// Phoenix's perp asset map with the fixtures' markets, in order, each with its `oracles`.
+pub fn asset_map(oracles: &[Oracles; MAX_MARKETS]) -> Account {
+    let entries: Vec<(&Market, Oracles)> = MARKETS.iter().zip(*oracles).collect();
+    phoenix::asset_map(&entries)
+}
 
 /// A trader below the fixtures' minimum of 600%, at 500%: $1,000 of equity against $200 of
 /// maintenance margin, with a long of 1,000 lots of SOL worth $3,000 and a short of 400 lots of
@@ -462,13 +468,13 @@ pub const HEDGE_REDUCED: Trader = Trader {
 };
 
 /// What Hawkeye's views return in a reduction of `before` that leaves `after`: the trader
-/// before, the prices of the markets it holds positions in, the trader after.
+/// before, then after.
 pub fn reduction_views(before: &Trader, after: &Trader) -> Vec<Vec<u8>> {
-    [before.views(), before.prices(), after.views()].concat()
+    [before.views(), after.views()].concat()
 }
 
 /// As [`reduction_views`], with Phoenix open on the first two markets only: a trader without a
 /// position in the third.
 pub fn two_market_reduction_views(before: &Trader, after: &Trader) -> Vec<Vec<u8>> {
-    [before.views_on(2), before.prices(), after.views_on(2)].concat()
+    [before.views_on(2), after.views_on(2)].concat()
 }

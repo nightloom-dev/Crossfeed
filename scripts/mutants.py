@@ -96,8 +96,14 @@ MUTATIONS = [
     (
         "guard-allows-all",
         SRC + "guard.rs",
-        "if !allowed(&instruction?) {",
-        "if false && !allowed(&instruction?) {",
+        "if !allowed(&instruction?, running) {",
+        "if false && !allowed(&instruction?, running) {",
+    ),
+    (
+        "guard-lighthouse-beside-remedies",
+        SRC + "guard.rs",
+        "return running == Tag::FinishWithdrawal;",
+        "return true;",
     ),
     (
         "top-up-not-healthier",

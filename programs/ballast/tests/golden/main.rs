@@ -94,7 +94,6 @@ fn place(name: &str, here: &str) -> Option<String> {
             "PhoenixMarket" => ("accounts.md", "phoenixconfig".to_owned()),
             "Margin" => ("venues.md", "viewmargin".to_owned()),
             "AssetMargin" => ("venues.md", "viewmarginforasset".to_owned()),
-            "Prices" => ("venues.md", "viewbbo".to_owned()),
             "INDEX_PRICE_MAX_AGE_SLOTS" => ("venues.md", "constants-1".to_owned()),
             "decision_health" | "no_position" | "borrow_factor_sf" | "Weight" | "in_units"
             | "with_room" | "ReserveRoom" | "WithdrawalCap" | "OriginationFee" | "PriceChecks" => {

@@ -19,7 +19,8 @@ pub enum PhoenixError {
     WrongProgram = 0xBA11_0500,
     /// An account of the exchange is not Phoenix's: its global configuration, log authority,
     /// perp asset map, trader index, active trader buffer, global vault, withdraw queue,
-    /// Ember's state or vault, or a mint.
+    /// Ember's state or vault, or a mint. Also a perp asset map a reduction reads that does
+    /// not read as Phoenix's: another owner than Eternal, another size or discriminant.
     WrongExchangeAccount = 0xBA11_0501,
     /// The trader account is not the one pinned in the venue's configuration.
     WrongTraderAccount = 0xBA11_0502,
@@ -78,9 +79,11 @@ pub enum PhoenixError {
     WithdrawalNotQueued = 0xBA11_0512,
 
     // Reductions.
-    /// Hawkeye reports no index price for a market a reduction trades, or one older than
-    /// [`super::reduce::INDEX_PRICE_MAX_AGE_SLOTS`]: the order's limit would rest on a price
-    /// Phoenix's oracle no longer vouches for.
+    /// A market a reduction trades has no index price: no entry in Phoenix's perp asset map,
+    /// or fewer of its oracles' prices count than Phoenix's quorum, a price counting if it is
+    /// not zero, its oracle is not scored divergent, and it is at most
+    /// [`super::reduce::INDEX_PRICE_MAX_AGE_SLOTS`] old and within Phoenix's own stale
+    /// threshold. The order's limit would rest on prices Phoenix's oracles no longer vouch for.
     IndexPriceUnavailable = 0xBA11_0513,
 }
 

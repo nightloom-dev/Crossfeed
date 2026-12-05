@@ -91,10 +91,9 @@ pub fn process(accounts: &[AccountInfo], args: &[u8], env: &impl Env) -> Program
         max_slippage: autopilot.settings.max_slippage,
         slot: autopilot.now.slot,
     };
-    let orders =
-        autopilot
-            .trading
-            .reduce(autopilot.account(), &reduce_accounts, &reduction, env)?;
+    let orders = autopilot
+        .trading
+        .reduce(autopilot.account(), &reduce_accounts, &reduction)?;
 
     let after = autopilot.trading.read(env)?;
     if autopilot.positions.grew(&after.positions) {

@@ -1,10 +1,11 @@
 //! `docs/reference/venues.md`: the venues' data the program reads in place rather than through
-//! an instruction's accounts, for clients that read the same bytes: Phoenix's withdraw queue
-//! and Hawkeye's views, Kamino's obligation and reserve as the autopilot's decision reads them,
-//! and the order of that read.
+//! an instruction's accounts, for clients that read the same bytes: Phoenix's withdraw queue,
+//! its perp asset map and Hawkeye's views, Kamino's obligation and reserve as the autopilot's
+//! decision reads them, and the order of that read.
 //!
-//! Phoenix's offsets are the program's: the queue's are the ranges its reader takes, the return
-//! data's the layouts it decodes them with. Kamino's are klend's ([`kamino`]). The program's
+//! Phoenix's offsets are the program's: the queue's and the map's are the ranges its readers
+//! take, the return data's the layouts it decodes them with. Kamino's are klend's ([`kamino`]).
+//! The program's
 //! unit tests check them against the venues' crates; here each value the page shows is checked
 //! against the compiled program, where the program has it as a value.
 
@@ -13,21 +14,21 @@ mod kamino;
 use std::fmt::Write;
 
 use ballast_program::instruction::AccountSpec;
-use ballast_program::venues::phoenix::accounts::{Market, Views};
-use ballast_program::venues::phoenix::address::{
-    ACTIVE_TRADER_BUFFER, ETERNAL, GLOBAL_CONFIG, GLOBAL_TRADER_INDEX, HAWKEYE, PERP_ASSET_MAP,
-    WITHDRAW_QUEUE,
+use ballast_program::venues::phoenix::accounts::Views;
+use ballast_program::venues::phoenix::address::{ETERNAL, HAWKEYE, PERP_ASSET_MAP, WITHDRAW_QUEUE};
+use ballast_program::venues::phoenix::asset_map::{
+    ASSET_ID_LOWER, ASSET_ID_UPPER, ASSET_MAP_CAPACITY, ASSET_MAP_DISCRIMINANT, ASSET_MAP_LEN,
+    DIVERGENCE_SCORES_AT, ENTRIES_AT, ENTRIES_USED, ENTRY_LEN, MAX_ORACLES, ORACLE_DATA_LEN,
+    ORACLE_PRICE_LEN, ORACLE_PRICES_AT, ORDERBOOK, PERP, QUORUM_AT, STALE_THRESHOLD, TOMBSTONE_AT,
+    VARIANT_AT,
 };
 use ballast_program::venues::phoenix::cpi::view_asset_data;
 use ballast_program::venues::phoenix::margin::{
-    ASSET_MAGIC, ASSET_RETURN_LEN, BBO_MAGIC, BBO_RETURN_LEN, MARGIN_MAGIC, MARGIN_RETURN_LEN,
-    RETURN_VERSION,
+    ASSET_MAGIC, ASSET_RETURN_LEN, MARGIN_MAGIC, MARGIN_RETURN_LEN, RETURN_VERSION,
 };
 use ballast_program::venues::phoenix::queue::{QUEUE_CAPACITY, QUEUE_DISCRIMINANT, QUEUE_LEN};
 use ballast_program::venues::phoenix::reduce::INDEX_PRICE_MAX_AGE_SLOTS;
 use phoenix_rise_ix::HawkeyeInstruction;
-use phoenix_rise_ix::hawkeye::{HawkeyeBboViewAccounts, create_hawkeye_view_bbo_ix};
-use pinocchio::pubkey::Pubkey;
 
 use crate::json::key;
 use crate::markdown::{self, Places};
@@ -35,11 +36,11 @@ use crate::source::SOURCE;
 
 /// The page's first paragraphs, before its sections.
 const LEAD: &str = "Phoenix's data the program reads at offsets of its own: the withdraw \
-                    queue, where it finds the trader's waiting withdrawal, and the return data \
-                    of Hawkeye's views, which give it the trader's margin and a market's \
-                    prices. A client that reads the same bytes at the same offsets sees what \
-                    the program sees. The program's tests check \
-                    each offset against Phoenix's own crates, `phoenix-rise-accounts` and \
+                    queue, where it finds the trader's waiting withdrawal; the perp asset map, \
+                    where it finds a market's oracle prices; and the return data of Hawkeye's \
+                    views, which give it the trader's margin. A client that reads the same \
+                    bytes at the same offsets sees what the program sees. The program's tests \
+                    check each offset against Phoenix's own crates, `phoenix-rise-accounts` and \
                     `phoenix-rise-ix` 0.15.0.\n\nKamino's obligation and its debt reserve are \
                     read in place too, for the autopilot's decision, in klend's own layout as \
                     `klend-interface` publishes it. The last section gives the order a decision \
@@ -47,6 +48,8 @@ const LEAD: &str = "Phoenix's data the program reads at offsets of its own: the 
 
 /// The file of the withdraw queue's reader, from `src/`.
 const QUEUE: &str = "venues/phoenix/queue.rs";
+/// The file of the perp asset map's reader.
+const ASSET_MAP: &str = "venues/phoenix/asset_map.rs";
 /// The file of the views' decoder.
 const MARGIN: &str = "venues/phoenix/margin.rs";
 /// The file of a reduction's orders.
@@ -58,6 +61,7 @@ pub(crate) fn reference() -> String {
     let mut text = markdown::title("Venues");
     writeln!(text, "\n{LEAD}").unwrap();
     text.push_str(&queue(&places));
+    text.push_str(&asset_map(&places));
     text.push_str(&views(&places));
     text.push_str(&kamino::section(&places));
     text.push_str(&decision(&places));
@@ -181,41 +185,99 @@ fn queue(places: Places<'_>) -> String {
     text
 }
 
-/// The accounts of `ViewBbo`, in the order Phoenix's builder lists them, each the entry of its
-/// name in the accounts of an order on the market ([`Market`]): all read-only.
-fn bbo_accounts() -> Vec<&'static AccountSpec> {
-    const ORDERBOOK: Pubkey = [0x0B; 32];
-    const SPLINES: Pubkey = [0x05; 32];
-    let instruction = create_hawkeye_view_bbo_ix(HawkeyeBboViewAccounts {
-        phoenix_program_id: ETERNAL.into(),
-        global_config: GLOBAL_CONFIG.into(),
-        global_trader_index: vec![GLOBAL_TRADER_INDEX.into()],
-        active_trader_buffer: vec![ACTIVE_TRADER_BUFFER.into()],
-        perp_asset_map: PERP_ASSET_MAP.into(),
-        orderbook: ORDERBOOK.into(),
-        spline_collection: SPLINES.into(),
-    });
-    assert_eq!(instruction.program_id.to_bytes(), HAWKEYE);
-    assert_eq!(instruction.data, HawkeyeInstruction::ViewBbo.discriminant());
-    instruction
-        .accounts
-        .iter()
-        .map(|meta| {
-            assert!(!meta.is_writable && !meta.is_signer);
-            let name = match meta.pubkey.to_bytes() {
-                ORDERBOOK => Some("orderbook"),
-                SPLINES => Some("splines"),
-                _ => None,
-            };
-            Market::ACCOUNTS
-                .iter()
-                .find(|spec| match name {
-                    Some(name) => spec.name == name,
-                    None => spec.address == Some(meta.pubkey.to_bytes()),
-                })
-                .unwrap()
-        })
-        .collect()
+/// The section of Phoenix's perp asset map: its constants, the offsets the reader takes in the
+/// account and in an entry, and the limits of a reduction the program makes of a market's
+/// oracle prices.
+fn asset_map(places: Places<'_>) -> String {
+    let as_range = |range: core::ops::Range<usize>| (range.start as u64, range.end as u64);
+    for (name, range) in [
+        ("ENTRIES_USED", ENTRIES_USED),
+        ("STALE_THRESHOLD", STALE_THRESHOLD),
+        ("ORDERBOOK", ORDERBOOK),
+        ("ASSET_ID_LOWER", ASSET_ID_LOWER),
+        ("ASSET_ID_UPPER", ASSET_ID_UPPER),
+    ] {
+        assert_eq!(SOURCE.range(name), as_range(range), "{name}");
+    }
+    let mut text = format!(
+        "\n## Phoenix's perp asset map\n\n{}\n\nThe map is the account `{}`, owned by \
+         Eternal, `{}`, and {ASSET_MAP_LEN} bytes long. Its integers are little-endian and \
+         unsigned.\n",
+        markdown::block(SOURCE.module(ASSET_MAP), places),
+        key(&PERP_ASSET_MAP),
+        key(&ETERNAL),
+    );
+    text.push_str(&markdown::constants(
+        "###",
+        [
+            (
+                "ASSET_MAP_DISCRIMINANT",
+                markdown::bytes(&ASSET_MAP_DISCRIMINANT),
+            ),
+            ("ASSET_MAP_CAPACITY", ASSET_MAP_CAPACITY.to_string()),
+            ("ENTRY_LEN", ENTRY_LEN.to_string()),
+            ("ASSET_MAP_LEN", ASSET_MAP_LEN.to_string()),
+            ("MAX_ORACLES", MAX_ORACLES.to_string()),
+            ("ORACLE_PRICE_LEN", ORACLE_PRICE_LEN.to_string()),
+            ("ORACLE_DATA_LEN", ORACLE_DATA_LEN.to_string()),
+            ("PERP", PERP.to_string()),
+            (
+                "INDEX_PRICE_MAX_AGE_SLOTS",
+                INDEX_PRICE_MAX_AGE_SLOTS.to_string(),
+            ),
+        ],
+        places,
+    ));
+    let at = |offset: usize| offset as u64;
+    let account = [
+        offset(
+            0,
+            ASSET_MAP_DISCRIMINANT.len() as u64,
+            "ASSET_MAP_DISCRIMINANT",
+            places,
+        ),
+        ranged("ENTRIES_USED", places),
+        offset(
+            at(ENTRIES_AT),
+            at(ENTRY_LEN) * u64::from(ASSET_MAP_CAPACITY),
+            "ENTRIES_AT",
+            places,
+        ),
+    ];
+    let entry = [
+        offset(
+            at(ORACLE_PRICES_AT),
+            at(ORACLE_PRICE_LEN * MAX_ORACLES),
+            "ORACLE_PRICES_AT",
+            places,
+        ),
+        ranged("STALE_THRESHOLD", places),
+        offset(at(DIVERGENCE_SCORES_AT), 1, "DIVERGENCE_SCORES_AT", places),
+        offset(at(QUORUM_AT), 1, "QUORUM_AT", places),
+        ranged("ORDERBOOK", places),
+        ranged("ASSET_ID_LOWER", places),
+        ranged("ASSET_ID_UPPER", places),
+        offset(at(TOMBSTONE_AT), 1, "TOMBSTONE_AT", places),
+        offset(at(VARIANT_AT), 1, "VARIANT_AT", places),
+    ];
+    assert_eq!(
+        SOURCE.constant("INDEX_PRICE_MAX_AGE_SLOTS"),
+        INDEX_PRICE_MAX_AGE_SLOTS
+    );
+    write!(
+        text,
+        "\n### Offsets in the account\n\n{}\n### Offsets in an entry\n\nFrom the entry's \
+         first byte.\n\n{}\n### A reduction's limits\n\n{}\n\n{}\n",
+        offsets(account),
+        offsets(entry),
+        markdown::block(SOURCE.module(REDUCE), places),
+        markdown::block(
+            before_sections(SOURCE.doc_in(REDUCE, "index_price")),
+            places
+        ),
+    )
+    .unwrap();
+    text
 }
 
 /// A table of a view's accounts: their places, names, addresses and what they are.
@@ -238,8 +300,8 @@ fn accounts_table<'a>(
 }
 
 /// The section of Hawkeye's views: the accounts and data the program calls them with, the
-/// constants of their return data, its layout for each view, the health the program makes of
-/// the trader's, and the limits of a reduction it makes of a market's prices.
+/// constants of their return data, its layout for each view, and the health the program makes
+/// of the trader's.
 fn views(places: Places<'_>) -> String {
     assert_eq!(SOURCE.constant("RETURN_VERSION"), u64::from(RETURN_VERSION));
     let [hawkeye, accounts @ ..] = &Views::ACCOUNTS;
@@ -248,13 +310,10 @@ fn views(places: Places<'_>) -> String {
         "\n## Hawkeye's views\n\n{}\n\nHawkeye is `{}`. The program calls the views of the \
          trader, `ViewMargin` and `ViewMarginForAsset`, with these accounts, all read-only, and \
          reads the return data right after each call; return data another program set is \
-         refused.\n\n{}\nIt calls `ViewBbo` with these accounts of the market, all read-only, \
-         in the order Phoenix's builder lists them: those of an order on the market, less the \
-         log authority and the trader account.\n\n{}\n{}",
+         refused.\n\n{}\n{}",
         markdown::block(SOURCE.module(MARGIN), places),
         key(&HAWKEYE),
         accounts_table(accounts, places),
-        accounts_table(bbo_accounts(), places),
         data_table(),
     );
     text.push_str(&markdown::constants(
@@ -265,12 +324,6 @@ fn views(places: Places<'_>) -> String {
             ("MARGIN_RETURN_LEN", MARGIN_RETURN_LEN.to_string()),
             ("ASSET_MAGIC", markdown::bytes(&ASSET_MAGIC.to_le_bytes())),
             ("ASSET_RETURN_LEN", ASSET_RETURN_LEN.to_string()),
-            ("BBO_MAGIC", markdown::bytes(&BBO_MAGIC.to_le_bytes())),
-            ("BBO_RETURN_LEN", BBO_RETURN_LEN.to_string()),
-            (
-                "INDEX_PRICE_MAX_AGE_SLOTS",
-                INDEX_PRICE_MAX_AGE_SLOTS.to_string(),
-            ),
         ],
         places,
     ));
@@ -286,12 +339,6 @@ fn views(places: Places<'_>) -> String {
         "AssetMargin",
         places,
     ));
-    text.push_str(&view(
-        "ViewBbo",
-        ("BboLayout", BBO_RETURN_LEN, "BBO_VERSION_AT"),
-        "Prices",
-        places,
-    ));
     writeln!(
         text,
         "\n### The trading health\n\n{}",
@@ -299,16 +346,6 @@ fn views(places: Places<'_>) -> String {
             before_sections(SOURCE.doc_in(MARGIN, "trading_health")),
             places
         )
-    )
-    .unwrap();
-    assert_eq!(
-        SOURCE.constant("INDEX_PRICE_MAX_AGE_SLOTS"),
-        INDEX_PRICE_MAX_AGE_SLOTS
-    );
-    writeln!(
-        text,
-        "\n### A reduction's limits\n\n{}",
-        markdown::block(SOURCE.module(REDUCE), places)
     )
     .unwrap();
     text
@@ -343,10 +380,6 @@ fn data_table() -> String {
                      bytes",
                     markdown::bytes(&asset[..8]),
                 ),
-            ],
-            [
-                "`ViewBbo`".to_owned(),
-                discriminant(HawkeyeInstruction::ViewBbo),
             ],
         ],
     )

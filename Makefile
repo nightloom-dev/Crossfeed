@@ -1,7 +1,7 @@
 # Single entry point for every check. CI runs exactly these targets.
 # `make check` must pass on a clean machine before any merge.
 
-.PHONY: help check rust-check ts-check ux-check fmt install test stress fuzz mutants coverage wasm vectors copy tokens prototype-data prototype-html fork fork-snapshot fork-test backtest backtest-data replay-data
+.PHONY: help check rust-check ts-check ux-check fmt install test stress fuzz mutants coverage wasm vectors copy tokens prototype-data prototype-html sbf kani fork fork-snapshot fork-test compute-reference backtest backtest-data backtest-history backtest-crashes backtest-rates backtest-yields replay-data keeper-image keeper-rules
 
 # The decision rule as WebAssembly for the TypeScript clients (ADR 0002).
 WASM_TARGET := wasm32-unknown-unknown
@@ -75,15 +75,46 @@ coverage: ## ballast-math coverage gate (needs cargo-llvm-cov and rustup's llvm-
 	cargo llvm-cov --package ballast-math --locked --lib --test scenarios --test extremes --json --output-path $(COVERAGE_JSON)
 	python3 -I scripts/coverage_gate.py $(COVERAGE_JSON) crates/ballast-math/src
 
+# The keeper's image (apps/keeper/README.md, "Container"), run by test/image.test.ts as the
+# README says: with docker run, and with compose.example.yaml. Behind a proxy that inspects
+# TLS, give the build its CA: make keeper-image KEEPER_BUILD_CA=proxy-ca.crt
+KEEPER_IMAGE ?= ballast-keeper:local
+comma := ,
+
+keeper-image: install ## Build the keeper's image and run it with docker run and Compose (needs Docker)
+	docker build $(if $(KEEPER_BUILD_CA),--secret id=ca$(comma)src=$(KEEPER_BUILD_CA)) --file apps/keeper/Dockerfile --tag $(KEEPER_IMAGE) .
+	KEEPER_IMAGE=$(KEEPER_IMAGE) pnpm --filter @ballast/keeper exec vitest run test/image.test.ts
+
+keeper-rules: install ## Rewrite the keeper's Prometheus rules from apps/keeper/src/rules.ts; review the diff
+	BALLAST_UPDATE_RULES=1 pnpm --filter @ballast/keeper exec vitest run test/rules.test.ts
+
+# The program for SBF (P-3.6), built with Solana's own tools: downloaded once into .cache/sbf/,
+# checked against the sizes and SHA-256 pinned in scripts/toolchains.py, never committed. `make check`
+# does not need them; CI builds the program in a job of its own.
+sbf: ## Build the program for SBF into target/deploy/ballast_program.so (Linux x86-64)
+	python3 -I scripts/toolchains.py sbf
+
+# The proofs of ballast-math (plan 1.5), with Kani: its driver from crates.io at the pinned
+# version, its bundle checked like Solana's tools, into .cache/kani/. More flags for
+# `cargo kani` go in KANI_ARGS, for example KANI_ARGS="--harness name".
+kani: ## Prove ballast-math's harnesses with Kani (Linux x86-64)
+	python3 -I scripts/toolchains.py kani -- $(KANI_ARGS)
+
 # The mainnet fork (ADR 0003). Its tests need a snapshot, which is fetched, never
-# committed; `make check` skips them. Set BALLAST_FORK_RPC to use a private RPC.
+# committed; `make check` skips them. Set BALLAST_FORK_RPC to use a private RPC. The tests
+# of fork/tests/deployed/ run the program's SBF build, which `make fork-test` builds first.
 fork: fork-snapshot fork-test ## Fetch a fresh mainnet snapshot and run the fork tests on it
 
 fork-snapshot: ## Fetch the mainnet state the fork loads into fork/snapshot/
 	python3 -I fork/snapshot.py
 
-fork-test: ## Run the fork tests on the snapshot in fork/snapshot/
+fork-test: sbf ## Run the fork tests on the snapshot in fork/snapshot/, the program's SBF build among them
 	cargo test --package ballast-fork --locked --tests -- --include-ignored
+
+# What each instruction costs on the fork (plan 2.6). The numbers move with the snapshot, so
+# `make check` does not compare them; the fork tests hold each instruction to its ceiling.
+compute-reference: sbf ## Rewrite docs/reference/compute.md from the fork tests on the snapshot in fork/snapshot/; review the diff
+	BALLAST_UPDATE_REFERENCE=1 cargo test --package ballast-fork --locked --test deployed budget -- --include-ignored
 
 # The backtest of the decision rule on price history (docs/research/backtest.md). Its
 # prices are Binance's market data: fetched, never committed. The months are pinned so
@@ -96,6 +127,29 @@ backtest-data: ## Fetch the minute prices the backtest replays into crates/balla
 
 backtest: ## Replay the decision rule on the fetched prices; rewrites docs/research/backtest-results.md
 	cargo run --package ballast-backtest --release --locked -- --out docs/research/backtest-results.md
+
+# The crashes and rallies of 2021–2026 that the strategies of phase 9 must survive
+# (docs/research/crash-scenarios.md) start before the backtest's months: their older
+# prices go to a directory of their own.
+BACKTEST_HISTORY_FROM := 2020-09
+BACKTEST_HISTORY_TO := 2023-12
+
+backtest-history: ## Fetch the minute prices of 2020–2023 into crates/ballast-backtest/data-history/
+	python3 -I crates/ballast-backtest/fetch_prices.py --from $(BACKTEST_HISTORY_FROM) --to $(BACKTEST_HISTORY_TO) --out crates/ballast-backtest/data-history
+
+backtest-crashes: ## Run the strategies' scenario tests on both price histories; rewrites docs/research/crash-scenarios-results.md
+	cargo test --package ballast-backtest --release --locked --test history -- --ignored
+	cargo run --package ballast-backtest --release --locked -- crashes --out docs/research/crash-scenarios-results.md
+
+# What the same strategies earn (docs/research/yield-backtest.md): Kamino's daily rates
+# and prices of its reserves, and Binance's funding, over the backtest's months. Fetched,
+# never committed, into a directory of their own.
+backtest-rates: ## Fetch Kamino's rates and Binance's funding into crates/ballast-backtest/data-rates/
+	python3 -I crates/ballast-backtest/fetch_rates.py --from $(BACKTEST_FROM) --to $(BACKTEST_TO) --out crates/ballast-backtest/data-rates
+
+backtest-yields: ## Hold the strategies on the fetched prices and rates; rewrites docs/research/yield-backtest-results.md
+	cargo test --package ballast-backtest --release --locked --test yields -- --ignored
+	cargo run --package ballast-backtest --release --locked -- yields --out docs/research/yield-backtest-results.md
 
 # The two days the wallet check replays (docs/ux/flows.md, 2): 5 and 6 February 2026, as
 # levels of their opening price, from the fetched minute prices. Committed, unlike the

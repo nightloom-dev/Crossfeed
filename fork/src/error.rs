@@ -54,6 +54,20 @@ pub enum ForkError {
     #[error("cannot sign the transaction: {0}")]
     Sign(String),
 
+    /// A transaction could not be compiled: more accounts than a message can name, or a
+    /// lookup table that does not resolve.
+    #[error("cannot compile the transaction: {0}")]
+    Compile(String),
+
+    /// A transaction is larger than a packet carries, so no validator would take it.
+    #[error("the transaction takes {size} bytes, more than the {limit} a packet carries")]
+    TooLarge {
+        /// Its size, signed, on the wire.
+        size: usize,
+        /// The most a transaction may take.
+        limit: usize,
+    },
+
     /// A transaction failed; its logs say why.
     #[error("transaction failed: {error}\n{}", logs.join("\n"))]
     Transaction {

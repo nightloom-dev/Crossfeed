@@ -3,7 +3,9 @@ name = "ballast-program"
 version = "0.1.0"
 description = "The Ballast on-chain program: one account per owner across Kamino and Phoenix, with permissionless protection."
 edition.workspace = true
-rust-version.workspace = true
+# Built into the program with the Rust of Solana's platform tools, not the workspace's
+# (scripts/toolchains.py: v1.57 ships 1.95.0). `make sbf` and clippy's `incompatible_msrv` hold it.
+rust-version = "1.95"
 publish.workspace = true
 
 [lib]
