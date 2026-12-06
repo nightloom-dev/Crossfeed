@@ -93,72 +93,77 @@ export function Flow() {
         ))}
       </div>
       <div className="flow-panel">
-        {/* The title first, for a phone and a screen reader: what the slider under it moves. */}
-        <div className="flow-head">
-          <h2 id={titleId} className="section-title">
-            {i18n.t("home.flow.title")}
-          </h2>
-          <p className="flow-lead">{i18n.t("home.flow.lead")}</p>
+        {/* The title first, for a phone and a screen reader: what the slider under it moves.
+            Side by side, the title and the slider make one column, what happens the other. */}
+        <div className="flow-side">
+          <div className="flow-head">
+            <h2 id={titleId} className="section-title">
+              {i18n.t("home.flow.title")}
+            </h2>
+            <p className="flow-lead">{i18n.t("home.flow.lead")}</p>
+          </div>
+          <div className={`flow-control${live ? " has-pause" : ""}`}>
+            <div className="flow-control-head">
+              <label id={labelId} className="label" htmlFor={sliderId}>
+                {i18n.t("home.flow.move.label")}
+              </label>
+              {/* The slider says its own value, in words. */}
+              <span className="flow-value" aria-hidden="true">
+                {i18n.move(percent * 100)}
+              </span>
+            </div>
+            {/* Where the drawing moves, it can be stopped (WCAG 2.2.2), and started again. */}
+            {live ? (
+              <Button
+                className="button-small flow-pause"
+                describedBy={labelId}
+                onClick={() => {
+                  // Played again, the price moves by itself again, from where it stands.
+                  setFree(free || !playing);
+                  setPlaying(!playing);
+                }}
+              >
+                {i18n.t(playing ? "home.flow.pause.button" : "home.flow.play.button")}
+              </Button>
+            ) : null}
+            <input
+              id={sliderId}
+              type="range"
+              className="flow-slider"
+              min={-MAX_MOVE}
+              max={MAX_MOVE}
+              step={1}
+              value={percent}
+              aria-valuetext={moveValueText(percent * 100, i18n)}
+              // A value that changes under the keyboard can't be set: it stops where it is.
+              onFocus={() => setFree(false)}
+              onChange={(event) => take(Number(event.target.value))}
+            />
+            <div className="flow-ends" aria-hidden="true">
+              <span>{i18n.t("home.flow.move.fall")}</span>
+              <span>{i18n.t("home.flow.move.rise")}</span>
+            </div>
+          </div>
         </div>
-        <div className={`flow-control${live ? " has-pause" : ""}`}>
-          <div className="flow-control-head">
-            <label id={labelId} className="label" htmlFor={sliderId}>
-              {i18n.t("home.flow.move.label")}
-            </label>
-            {/* The slider says its own value, in words. */}
-            <span className="flow-value" aria-hidden="true">
-              {i18n.move(percent * 100)}
-            </span>
+        <div className="flow-side">
+          {/* Said when a visitor's move changes its direction, not while the price moves by itself. */}
+          <p className="flow-action" aria-live={live && free ? "off" : "polite"}>
+            {i18n.t(move === null ? "home.flow.flat.action" : `home.flow.${move}.action`)}
+          </p>
+          <div className="flow-detail">
+            <div className="flow-venues">
+              {VENUES.map((venue) => (
+                <article key={venue} className={`flow-venue${short === venue ? " is-short" : ""}`}>
+                  <p className="label">{i18n.t(`home.flow.${venue}.role`)}</p>
+                  <h3 className="flow-venue-name">{NAMES[venue]}</h3>
+                  {move === null ? null : (
+                    <p className="flow-venue-text">{i18n.t(`home.flow.${move}.${venue}`)}</p>
+                  )}
+                </article>
+              ))}
+            </div>
+            <p className="note">{i18n.t("home.flow.note")}</p>
           </div>
-          {/* Where the drawing moves, it can be stopped (WCAG 2.2.2), and started again. */}
-          {live ? (
-            <Button
-              className="button-small flow-pause"
-              describedBy={labelId}
-              onClick={() => {
-                // Played again, the price moves by itself again, from where it stands.
-                setFree(free || !playing);
-                setPlaying(!playing);
-              }}
-            >
-              {i18n.t(playing ? "home.flow.pause.button" : "home.flow.play.button")}
-            </Button>
-          ) : null}
-          <input
-            id={sliderId}
-            type="range"
-            className="flow-slider"
-            min={-MAX_MOVE}
-            max={MAX_MOVE}
-            step={1}
-            value={percent}
-            aria-valuetext={moveValueText(percent * 100, i18n)}
-            // A value that changes under the keyboard can't be set: it stops where it is.
-            onFocus={() => setFree(false)}
-            onChange={(event) => take(Number(event.target.value))}
-          />
-          <div className="flow-ends" aria-hidden="true">
-            <span>{i18n.t("home.flow.move.fall")}</span>
-            <span>{i18n.t("home.flow.move.rise")}</span>
-          </div>
-        </div>
-        {/* Said when a visitor's move changes its direction, not while the price moves by itself. */}
-        <p className="flow-action" aria-live={live && free ? "off" : "polite"}>
-          {i18n.t(move === null ? "home.flow.flat.action" : `home.flow.${move}.action`)}
-        </p>
-        <div className="flow-detail">
-          <div className="flow-venues">
-            {VENUES.map((venue) => (
-              <article key={venue} className={`flow-venue${short === venue ? " is-short" : ""}`}>
-                <p className="label">{i18n.t(`home.flow.${venue}.role`)}</p>
-                <h3 className="flow-venue-name">{NAMES[venue]}</h3>
-                {move === null ? null : (
-                  <p className="flow-venue-text">{i18n.t(`home.flow.${move}.${venue}`)}</p>
-                )}
-              </article>
-            ))}
-          </div>
-          <p className="note">{i18n.t("home.flow.note")}</p>
         </div>
       </div>
     </section>
