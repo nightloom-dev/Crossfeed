@@ -118,6 +118,7 @@ export interface MessageArgs {
   readonly "closeAll.run.signing": { readonly number: string };
   readonly "closeAll.run.stoppedAt.body": { readonly number: string; readonly step: string };
   readonly "closeAll.run.waiting": { readonly number: string };
+  readonly "closeAll.run.wrongWallet": { readonly number: string; readonly owner: string };
   readonly "closeAll.sellCollateral.body": { readonly slippage: string };
   readonly "closeAll.send.body": { readonly amount: string };
   readonly "closeAll.send.value": { readonly amount: string };

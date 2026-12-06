@@ -28,6 +28,8 @@ interface ChoiceProps<T extends string> {
   /** `row` for a few short words, `stack` for options with descriptions. */
   readonly layout?: "row" | "stack" | undefined;
   readonly className?: string | undefined;
+  /** While what was chosen is being signed: the choice can't change under the signature. */
+  readonly disabled?: boolean | undefined;
 }
 
 export function Choice<T extends string>({
@@ -38,10 +40,14 @@ export function Choice<T extends string>({
   onChange,
   layout = "row",
   className,
+  disabled = false,
 }: ChoiceProps<T>) {
   const name = useId();
   return (
-    <fieldset className={["choice", `choice-${layout}`, className].filter(Boolean).join(" ")}>
+    <fieldset
+      className={["choice", `choice-${layout}`, className].filter(Boolean).join(" ")}
+      disabled={disabled}
+    >
       <legend className={legendHidden ? "visually-hidden" : "choice-legend"}>{legend}</legend>
       <div className="choice-options">
         {options.map((option) => {

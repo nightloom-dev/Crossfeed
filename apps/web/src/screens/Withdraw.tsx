@@ -24,7 +24,7 @@ import {
 } from "../funds.js";
 import { type Problem, useTransaction } from "../tx.js";
 import { AmountField, Done, FundsTabs, Owned, OwnerForm, Sending } from "./fundsParts.js";
-import type { Go } from "./parts.js";
+import { type Go, useFocusedHeading } from "./parts.js";
 
 const SOURCES = ["free", "kamino", "phoenix"] as const satisfies readonly Source[];
 
@@ -112,6 +112,10 @@ function Form({
   // Taking funds from a venue brings it closer to its limit; free USDC backs nothing.
   const stale = useStaleReason(account, i18n);
   const unavailable = from === "free" ? null : stale;
+  // Phoenix would queue it: the question takes the button's place, and focus.
+  const queueId = useFocusedHeading(
+    from === "phoenix" && !queued && !state.busy && wouldQueue(state.problem),
+  );
   const name = (source: Source) =>
     source === "free" ? i18n.t("funds.from.free") : i18n.t(`funds.to.${source}`);
   const submit = (queue: boolean) => {
@@ -183,7 +187,7 @@ function Form({
       locked={state.busy}
       send={
         queueing ? (
-          <Card title={i18n.t("funds.withdraw.queued.done.title")}>
+          <Card title={i18n.t("funds.withdraw.queued.done.title")} headingId={queueId}>
             <p>{i18n.t("funds.withdraw.queue.body")}</p>
             <div className="actions">
               <Button variant="primary" unavailable={unavailable} onClick={() => submit(true)}>

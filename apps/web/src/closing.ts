@@ -13,7 +13,7 @@ import type { Address } from "@solana/kit";
 import { useEffect, useRef, useState } from "react";
 import { forgetAccounts } from "./account.js";
 import { rpc } from "./rpc.js";
-import { signTransaction } from "./wallet.js";
+import { signTransaction, WrongWallet } from "./wallet.js";
 
 export interface Closing {
   /** `stopped`: the run waits for the owner, or for Phoenix longer than a page should. */
@@ -38,6 +38,8 @@ export interface Closing {
   readonly signing: boolean;
   /** The wallet's last request was refused: nothing was signed, and the step asks again. */
   readonly refused: boolean;
+  /** The refusal was the page's: the wallet connected now isn't the owner. */
+  readonly wrongWallet: boolean;
 }
 
 const IDLE: Closing = {
@@ -52,6 +54,7 @@ const IDLE: Closing = {
   asking: false,
   signing: false,
   refused: false,
+  wrongWallet: false,
 };
 
 /** The tool's reason when the owner said no to a transaction. */
@@ -117,11 +120,15 @@ export function useClosing(owner: Address | undefined, account: Address | null) 
         address: owner,
         // What the wallet is doing is the page's to say: asked to sign, or refused.
         sign: async (transaction) => {
-          setClosing((now) => ({ ...now, signing: true, refused: false }));
+          setClosing((now) => ({ ...now, signing: true, refused: false, wrongWallet: false }));
           try {
-            return await signTransaction(transaction);
+            return await signTransaction(transaction, owner);
           } catch (error) {
-            setClosing((now) => ({ ...now, refused: true }));
+            setClosing((now) => ({
+              ...now,
+              refused: true,
+              wrongWallet: error instanceof WrongWallet,
+            }));
             throw error;
           } finally {
             setClosing((now) => ({ ...now, signing: false }));

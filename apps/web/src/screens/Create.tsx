@@ -7,11 +7,12 @@ import { shortAddress } from "@ballast/copy";
 import { Button, Card, Stepper, TxStatus, useI18n } from "@ballast/ui";
 import { useEffect, useState } from "react";
 import { type Creation, STEPS, useCreation } from "../create.js";
+import { rememberMine } from "../mine.js";
 import { problemOf, useTransaction } from "../tx.js";
 import { useWallet } from "../wallet.js";
 import { FEE_BOUND, ProblemCard, Report, SigningNote, TxLink } from "./fundsParts.js";
 import { Risks } from "./Help.js";
-import { type Go, PreviewNote, ReadError, Reading, Title } from "./parts.js";
+import { type Go, PreviewNote, ReadError, Reading, Title, useFocusedHeading } from "./parts.js";
 
 const SOL_DECIMALS = 9;
 
@@ -111,10 +112,18 @@ function Plan({
       go({ screen: "account", account }, true);
     }
   }, [step, took, account, go]);
+  // A step was signed, so the account exists: the bars lead back to it from now on.
+  useEffect(() => {
+    if (took) {
+      rememberMine(owner, account);
+    }
+  }, [took, owner, account]);
+  // After a step, the next one (or the end) takes its place: focus goes to its title.
+  const headingId = useFocusedHeading(took);
 
   if (step === null) {
     return took ? (
-      <Card title={i18n.t("create.done.title")}>
+      <Card title={i18n.t("create.done.title")} headingId={headingId}>
         <p>{i18n.t("create.done.body")}</p>
         <div className="actions">
           <Button variant="primary" onClick={() => go({ screen: "account", account })}>
@@ -155,7 +164,7 @@ function Plan({
           <Risks />
         </Card>
       ) : (
-        <Card title={i18n.t(`create.${step}.title`)}>
+        <Card title={i18n.t(`create.${step}.title`)} headingId={headingId}>
           <p>{i18n.t(`create.${step}.body`)}</p>
         </Card>
       )}

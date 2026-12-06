@@ -6,6 +6,7 @@
  */
 
 import type { Phase } from "@ballast/close-all";
+import { shortAddress } from "@ballast/copy";
 import { readTokenBalances, USDC_MINT } from "@ballast/sdk";
 import type { CloseAllView, CloseStep, State } from "@ballast/sdk/risk";
 import {
@@ -19,10 +20,11 @@ import {
   SEARCH_LIMIT,
   StatusLine,
   usdcUp,
+  useAnnounce,
   useI18n,
 } from "@ballast/ui";
 import type { Address as SolanaAddress } from "@solana/kit";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { forgetAccounts, useAccount } from "../account.js";
 import { type Closing, useClosing } from "../closing.js";
 import { EXAMPLE, rpc } from "../rpc.js";
@@ -47,6 +49,14 @@ export function CloseAll({
   // the run is done, the account holds nothing, and what it held stays on screen.
   const frozen = useRef<Snapshot | null>(null);
   const held = useWalletUsdc(account === EXAMPLE ? null : (connected?.address ?? null));
+  // The step that waits for the owner takes focus: its button is what to press next.
+  const signId = useId();
+  const asking = run.closing.stepAsked && run.closing.question !== null;
+  useEffect(() => {
+    if (asking) {
+      document.getElementById(signId)?.focus();
+    }
+  }, [asking, signId]);
   const title = (
     <>
       <BackToOverview account={account} go={go} />
@@ -233,15 +243,22 @@ export function CloseAll({
                   </span>
                 ) : null}
                 {asked && run.closing.refused ? (
-                  <span className="close-step-ask" role="status">
-                    <StatusLine tone="warning">
-                      {i18n.t("closeAll.run.refused", { number: String(index + 1) })}
-                    </StatusLine>
+                  <span className="close-step-ask">
+                    <Said
+                      text={
+                        run.closing.wrongWallet && now.owner !== null
+                          ? i18n.t("closeAll.run.wrongWallet", {
+                              number: String(index + 1),
+                              owner: shortAddress(now.owner),
+                            })
+                          : i18n.t("closeAll.run.refused", { number: String(index + 1) })
+                      }
+                    />
                   </span>
                 ) : null}
                 {asked ? (
                   <span className="actions close-step-ask">
-                    <Button variant="primary" onClick={() => run.answer(true)}>
+                    <Button id={signId} variant="primary" onClick={() => run.answer(true)}>
                       {i18n.t("strategy.step.sign.button", { number: String(index + 1) })}
                     </Button>
                     {/* Between the hedge closed and the loan repaid, stopping is the risk:
@@ -299,6 +316,15 @@ export function CloseAll({
  * The one risk of closing, with the number: how far crypto can fall while the loan is open
  * without its hedge, before Kamino liquidates it on its own.
  */
+/** A warning read out as it appears: focus stays on the button to press again. */
+function Said({ text }: { readonly text: string }) {
+  const announce = useAnnounce();
+  useEffect(() => {
+    announce(text);
+  }, [announce, text]);
+  return <StatusLine tone="warning">{text}</StatusLine>;
+}
+
 function gapNote(state: State, i18n: I18n): string {
   const kamino = state.notActing.risk.headroom.kamino;
   return kamino === null
@@ -382,30 +408,35 @@ function Run({
           </div>
         </fieldset>
       )}
-      {status === "running" && question === null ? (
-        closing.signing && at >= 0 ? (
-          <StatusLine tone="info">
-            {i18n.t("closeAll.run.signing", { number: String(at + 1) })}
-          </StatusLine>
-        ) : closing.stepAsked && closing.question !== null && at >= 0 ? (
-          // The run waits for the owner, not the network: no spinner.
-          <StatusLine tone="info">
-            {i18n.t("closeAll.run.waiting", { number: String(at + 1) })}
-          </StatusLine>
-        ) : (
-          <Reading>{i18n.t("closeAll.run.working")}</Reading>
-        )
-      ) : null}
-      {status === "done" ? (
-        <StatusLine tone="good">{i18n.t("closeAll.done.title")}</StatusLine>
-      ) : null}
-      {status === "stopped" || status === "failed" ? (
-        <>
+      {/* One live region from the run's first frame: what changes in it is read out. */}
+      <div role="status">
+        {status === "running" && question === null ? (
+          closing.signing && at >= 0 ? (
+            <StatusLine tone="info">
+              {i18n.t("closeAll.run.signing", { number: String(at + 1) })}
+            </StatusLine>
+          ) : closing.stepAsked && closing.question !== null && at >= 0 ? (
+            // The run waits for the owner, not the network: no spinner.
+            <StatusLine tone="info">
+              {i18n.t("closeAll.run.waiting", { number: String(at + 1) })}
+            </StatusLine>
+          ) : (
+            <Reading>{i18n.t("closeAll.run.working")}</Reading>
+          )
+        ) : null}
+        {status === "done" ? (
+          <StatusLine tone="good">{i18n.t("closeAll.done.title")}</StatusLine>
+        ) : null}
+        {status === "stopped" || status === "failed" ? (
           <StatusLine tone={status === "failed" ? "critical" : "warning"}>
             {i18n.t(
               status === "failed" ? "closeAll.run.failed.title" : "closeAll.run.stopped.title",
             )}
           </StatusLine>
+        ) : null}
+      </div>
+      {status === "stopped" || status === "failed" ? (
+        <>
           {closing.byOwner && at >= 0 ? (
             <p>
               {i18n.t("closeAll.run.stoppedAt.body", {

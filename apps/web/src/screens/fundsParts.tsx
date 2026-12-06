@@ -182,8 +182,14 @@ export function AmountField({
   const errorId = useId();
   const tokens = (amount: bigint) => i18n.token(amount, DECIMALS, { symbol });
   const parsed = parseAmount(text, max);
-  // Nothing is wrong with a field the owner has not typed in yet.
-  const problem = text === "" || "amount" in parsed ? null : parsed.problem;
+  // Nothing is wrong with a field the owner has not typed in yet, nor with "0." on the way
+  // to "0.5".
+  const problem =
+    text === "" ||
+    "amount" in parsed ||
+    (parsed.problem === "positive" && /^0*[.,]?0*$/u.test(text.trim()))
+      ? null
+      : parsed.problem;
   return (
     <div className="check-form">
       <label htmlFor={fieldId}>

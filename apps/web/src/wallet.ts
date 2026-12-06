@@ -162,13 +162,22 @@ export async function disconnect(): Promise<void> {
   await wallet?.features["standard:disconnect"]?.disconnect();
 }
 
+/** The wallet connected now isn't the one the transaction is for, or none is. */
+export class WrongWallet extends Error {}
+
 /**
  * Asks the connected wallet to sign `transaction` (wire bytes, unsigned). Returns the signed
  * transaction, which a wallet may have added instructions of its own to. Throws what the
- * wallet throws when the owner refuses.
+ * wallet throws when the owner refuses, and `WrongWallet` when `signer` isn't connected.
  */
-export async function signTransaction(transaction: Uint8Array): Promise<Uint8Array> {
+export async function signTransaction(
+  transaction: Uint8Array,
+  signer?: Address,
+): Promise<Uint8Array> {
   const connected = state.connected;
+  if (signer !== undefined && connected?.address !== signer) {
+    throw new WrongWallet("the connected wallet isn't the signer");
+  }
   const signing = connected?.wallet.features["solana:signTransaction"];
   if (connected === null || signing === undefined) {
     throw new Error("no wallet is connected");

@@ -789,6 +789,10 @@ export const operations = {
     ru: "Подтвердите шаг {number} в кошельке.",
     en: "Confirm step {number} in your wallet.",
   },
+  "closeAll.run.wrongWallet": {
+    ru: "Кошелёк сейчас не тот: шаг {number} подписывает владелец счёта, {owner}. Переключитесь в кошельке на него и подпишите снова.",
+    en: "The wallet connected now isn’t the owner: step {number} is signed by {owner}. Switch back to it in your wallet and sign again.",
+  },
   "closeAll.run.refused": {
     ru: "Подпись отменена. Ничего не изменилось: шаг {number} всё ещё ждёт.",
     en: "Signature cancelled. Nothing changed: step {number} is still waiting.",

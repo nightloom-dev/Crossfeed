@@ -1987,9 +1987,17 @@ a.hedge-tag:hover {
   color: var(--color-ink-primary);
 }
 
-/* Under a finger the sections' switch grows to a touch target, as buttons do. */
+/* Under a finger the sections' switch and the cards' links grow to a touch target, as
+   buttons do. */
 @media (pointer: coarse) {
   .subnav a {
+    min-height: var(--target-touch);
+  }
+
+  .card-links a:not(.button),
+  a.hedge-tag {
+    display: inline-flex;
+    align-items: center;
     min-height: var(--target-touch);
   }
 }

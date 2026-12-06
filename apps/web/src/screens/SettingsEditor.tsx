@@ -25,6 +25,7 @@ import { useStaleReason } from "../account.js";
 import { type Funds, stateFor } from "../funds.js";
 import { useTransaction } from "../tx.js";
 import { FEE_BOUND, Problem, SigningNote, TxLink } from "./fundsParts.js";
+import { useFocusedHeading } from "./parts.js";
 
 /** The autopilot's settings Hedged JLP opens with: the editor's defaults. */
 const STRATEGY_DEFAULTS = HEDGED_JLP.settings;
@@ -190,8 +191,11 @@ export function SettingsEditor({
   useEffect(() => {
     document.getElementById(`${id}-title`)?.focus();
   }, [id]);
+  // Once signed, the result takes the form's place: focus goes to it.
+  const doneId = useFocusedHeading(state.phase === "confirmed");
 
-  if (funds.reading.account.pending !== null) {
+  // A weaker change, once signed, is itself the pending change: its result is said first.
+  if (funds.reading.account.pending !== null && state.phase !== "confirmed") {
     return (
       <Card title={title} className="card-settings-edit" headingId={`${id}-title`}>
         <p>{i18n.t("autopilot.settings.edit.pending.note")}</p>
@@ -304,7 +308,7 @@ export function SettingsEditor({
     // A weaker change waits: said as scheduled, with when, not as done.
     const at = new Date(Date.now() + SETTINGS_DELAY_SECONDS * 1_000);
     return (
-      <Card title={title} className="card-settings-edit" headingId={`${id}-title`}>
+      <Card title={title} className="card-settings-edit" headingId={doneId}>
         {increase ? (
           <>
             <StatusLine tone="info">
@@ -341,6 +345,8 @@ export function SettingsEditor({
         autoComplete="off"
         className={`field${wrong.includes(field) ? " is-invalid" : ""}`}
         value={text[field]}
+        // Under a signature the values are what is signed: read, not changed.
+        readOnly={state.busy}
         aria-invalid={wrong.includes(field) || undefined}
         aria-describedby={
           wrong.includes(field) ? `${id}-problem ${id}-${field}-default` : `${id}-${field}-default`
@@ -362,7 +368,8 @@ export function SettingsEditor({
   const first = wrong[0];
   const error = (fields: readonly Field[]) =>
     problem === null || first === undefined || !fields.includes(first) ? null : (
-      <p id={`${id}-problem`} className="field-error tone-critical" role="alert">
+      // Not an alert: it changes as the owner types, and the field already points to it.
+      <p id={`${id}-problem`} className="field-error tone-critical">
         {problem}
       </p>
     );
@@ -521,6 +528,7 @@ export function SettingsEditor({
             }))}
             value={order}
             onChange={setOrder}
+            disabled={state.busy}
           />
           <p className="note">{i18n.t("autopilot.settings.order.hint")}</p>
           {atDefaults ? null : (

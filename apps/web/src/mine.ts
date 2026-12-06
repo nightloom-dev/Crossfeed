@@ -5,12 +5,29 @@
  */
 import { findOwnerAccounts } from "@ballast/sdk";
 import type { Address } from "@solana/kit";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { accountReading } from "./account.js";
 import { rpc } from "./rpc.js";
 
 /** Accounts found per owner. Only a find is kept: an owner without one may create it. */
 const found = new Map<Address, Promise<Address | null>>();
+/** Counts accounts created on this page, so the bars look again for their owner. */
+let created = 0;
+const listeners = new Set<() => void>();
+
+/** `owner` has just created `account`: every bar that looks for it finds it now. */
+export function rememberMine(owner: Address, account: Address): void {
+  found.set(owner, Promise.resolve(account));
+  created += 1;
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
 
 function lookUp(owner: Address): Promise<Address | null> {
   const kept = found.get(owner);
@@ -34,7 +51,10 @@ function lookUp(owner: Address): Promise<Address | null> {
 /** The account of `owner`, once it is found; `null` while looking, and if there is none. */
 export function useMine(owner: Address | null): Address | null {
   const [mine, setMine] = useState<{ readonly owner: Address; readonly account: Address | null }>();
+  const round = useSyncExternalStore(subscribe, () => created);
   useEffect(() => {
+    // Looked up again after an account is created on this page.
+    void round;
     if (owner === null) {
       return undefined;
     }
@@ -47,7 +67,7 @@ export function useMine(owner: Address | null): Address | null {
     return () => {
       live = false;
     };
-  }, [owner]);
+  }, [owner, round]);
   return owner !== null && mine?.owner === owner ? mine.account : null;
 }
 

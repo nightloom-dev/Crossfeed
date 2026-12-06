@@ -140,6 +140,9 @@ function Look({ go }: { readonly go: Go }) {
   const errorId = useId();
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (busy) {
+      return;
+    }
     const address = text.trim();
     if (!isAddress(address)) {
       setProblem(address === "" ? "empty" : "invalid");

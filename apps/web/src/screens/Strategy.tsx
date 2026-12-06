@@ -598,8 +598,10 @@ function Finished({
   readonly landed: readonly Landed[];
 }) {
   const i18n = useI18n();
+  // The last step's card is gone: focus comes to what it ended in.
+  const headingId = useFocusedHeading();
   return (
-    <Card title={title}>
+    <Card title={title} headingId={headingId}>
       <p>{body}</p>
       <TxList landed={landed} />
       <div className="actions">

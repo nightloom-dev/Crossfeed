@@ -33,7 +33,7 @@ import { RouteLink } from "../shell.js";
 import { useTransaction } from "../tx.js";
 import { useWallet } from "../wallet.js";
 import { FEE_BOUND, Problem, SigningNote, TxLink } from "./fundsParts.js";
-import { type Go, ReadError, Reading, ReadingCards, Title } from "./parts.js";
+import { type Go, ReadError, Reading, ReadingCards, Title, useFocusedHeading } from "./parts.js";
 import { SettingsEditor } from "./SettingsEditor.js";
 
 const MODES = ["protect", "warnOnly", "off"] as const satisfies readonly Mode[];
@@ -305,12 +305,14 @@ function ModeCard({
   );
   const account = funds.reading.address;
   const stale = useStaleReason(account, i18n);
+  // Once signed, the result takes the button's place: focus goes to it.
+  const doneId = useFocusedHeading(state.phase === "confirmed");
 
   if (state.phase === "confirmed") {
     // A weaker mode waits: said as scheduled, with when, not as done.
     const at = new Date(Date.now() + SETTINGS_DELAY_SECONDS * 1_000);
     return (
-      <Card title={i18n.t("autopilot.mode.label")}>
+      <Card title={i18n.t("autopilot.mode.label")} headingId={doneId}>
         {increase ? (
           <>
             <StatusLine tone="info">
@@ -365,6 +367,8 @@ function ModeCard({
         }))}
         value={draft}
         onChange={setDraft}
+        // The mode being signed stays the one chosen.
+        disabled={state.busy}
       />
       {/* Warnings that reach no one protect no one: where they come, as soon as it's chosen. */}
       {draft === "warnOnly" ? (
@@ -464,6 +468,7 @@ function PendingCard({
   const i18n = useI18n();
   const { state, send } = useTransaction();
   const { pending } = funds.reading.account;
+  const doneId = useFocusedHeading(state.phase === "confirmed");
   if (pending === null) {
     return null;
   }
@@ -480,7 +485,7 @@ function PendingCard({
       : i18n.t("autopilot.change.settings");
   if (state.phase === "confirmed") {
     return (
-      <Card title={i18n.t("autopilot.pending.title")}>
+      <Card title={i18n.t("autopilot.pending.title")} headingId={doneId}>
         <TxStatus phase={state.phase} />
         <TxLink signature={state.signature} />
         <div className="actions">
