@@ -8,8 +8,8 @@
 //!
 //! - [`config`]: what the account pins when the venue is opened, and what it reads instead;
 //! - [`encode`]: klend's instructions as plain bytes, compared with `klend-interface` in tests;
-//! - [`reserve`] and [`obligation`]: klend's accounts read in place, and the obligation's
-//!   health in the scale of `ballast-math`;
+//! - [`reserve`], [`obligation`] and [`market`]: klend's accounts read in place, and the
+//!   obligation's health in the scale of `ballast-math`;
 //! - [`accounts`]: the checks of the accounts each operation is given;
 //! - [`cpi`]: the calls into klend, signed by the PDA;
 //! - [`decision`]: the lending health an autopilot decision reads, in base units of USDC;
@@ -32,6 +32,7 @@ pub mod decision;
 pub mod encode;
 pub mod error;
 mod last_update;
+pub mod market;
 pub mod obligation;
 pub mod ops;
 pub mod protect;

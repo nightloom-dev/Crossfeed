@@ -1192,8 +1192,9 @@ USDC token account, its associated one (`Frame`), and the venues' accounts. It t
 4. if it holds at least the amount requested, the venue paid: it turns that amount into
    the account's USDC, repays lending debt with what reached it, and clears the record. It
    repays nothing if the lending venue closed the obligation or the account owes nothing,
-   and at most the debt: the rest stays in the account
-   (`Repayment::repay_if_owed`);
+   and at most the debt: the rest stays in the account. Where what reached it would leave
+   less debt than the lending venue lets a repayment leave, it repays the whole debt if the
+   account holds it, or leaves that floor (`Repayment::repay_if_owed`);
 5. if not, and the payout was not missed before, it notes the slot: the venue may have
    dropped the request, or paid it into another account;
 6. if not, and it was missed at least [`PAYOUT_WINDOW_SLOTS`](#constants) slots ago, it clears the

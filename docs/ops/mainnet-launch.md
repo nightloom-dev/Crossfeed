@@ -4,24 +4,37 @@ How the program goes to mainnet for the submission (8 December 2026), and how th
 
 **This is not ADR 0014's deployment.** The multisig, its time lock and the verifiable build come after the hackathon (plan 10.5, 2.7). Until then **one key the team holds can upgrade the program**, and the deployed bytes are checked against a local build, not a reproducible one. So no one but the team deposits until [program-upgrade.md](program-upgrade.md) has moved the authority to the multisig. Users must be told before they deposit. The beta limits (ADR 0015) are not in this deployment either (part B's ask, same journal entry).
 
-**Status: rehearsed on a local validator.** Every `solana` command below ran on `solana-test-validator`, Agave 4.4.1, against the program's current SBF build (277,776 bytes), on 2026-12-05. The steps were deploy, read-back, dump comparison, authority handover, an upgrade through a buffer, and closing a stray buffer. Mainnet has not run them yet.
+**Status: deployed on mainnet on 2026-12-06 (steps 1–6).**
+
+| | |
+|---|---|
+| Program | `HAxZYrQ5WtbvsoooEEYGDKY7q9oYLgmHpNnNcEkExXJp` |
+| Program data | `D817sJ5tEkXSPmW68GWvRtNbnBmAcfLCRi6SAAMDzGnw` |
+| Event authority | `9XKqnyUEVwH6nXGFKPutzo7HcEuY98PMzhCApirKwoKh` |
+| Build | commit `0230d45`, 277,768 bytes, sha256 `f34774936878563030fb76473916c013a17c635522bd3fe982cbf77e65fd8516`; the dump equals it |
+| Deployed | slot 478,234,808, transaction `5wfGb9KXdufo85GvS3e1bQoHenbheUixgEzUTunFp3YaBa8iCANSs3W1FfWHSnNURiMTYKijiQH3V8YzVeXXXeUX` |
+| Upgrade authority | `HDfhfv1PsokDS3ZtG5gd46evJDtQGDxRQubSnxowGKog`, the key holder's key file |
+| Cost | 1.4146 SOL: 1.4119 of rent in the program data, 0.0008 in the program account, about 0.002 of fees |
+
+Before that, every `solana` command below was rehearsed on `solana-test-validator`, Agave 4.4.1: on 2026-12-05 with every feature active, and on 2026-12-06 with mainnet's features (`--clone-feature-set`), the extend among them. The commands below are the ones that worked on mainnet; the first tries that did not are under their steps.
 
 ## Roles
 
 | Role | Who | Holds |
 |---|---|---|
 | Key holder | A person on the team | The program's upgrade authority: a hardware wallet if there is one, else a key file kept offline. Also the program's keypair, needed once. |
-| Deployer | Anyone on the team | A hot key that pays for the deployment, about 1.95 SOL, and nothing after. |
+| Deployer | Anyone on the team | A hot key that pays for the deployment, about 1.65 SOL, and nothing after. |
 | Keeper operator | Anyone on the team | The keeper's hot key and the machine it runs on. |
 | Agent | — | Code and documents only. Never a key. |
 
 ## What you need
 
-- **Agave CLI 4.4.1**, the version `make sbf` builds with. `make sbf` installs it under `.cache/sbf/agave-v4.4.1/solana-release/bin/`; put that on `PATH`, or use another install of the same version.
-- **A mainnet RPC of your own** (`$URL`). The first deployment sends about 280 transactions, and the public endpoint limits them.
+- **Agave CLI 4.4.1**, the version `make sbf` builds with. `make sbf` installs it under `.cache/sbf/agave-v4.4.1/solana-release/bin/`; put that on `PATH`, or use another install of the same version. **Check `solana --version` in the shell you deploy from:** a `source ~/.bashrc` put a system CLI 3.1.10 first again, and it refuses the build before sending anything: `ELF error: Detected sbpf_version required by the executable which are not enabled`.
+- **An RPC** (`$URL`). The public endpoint (`-u mainnet-beta`) was enough: without `--use-rpc` the writes go to the leaders, and the RPC only serves blockhashes and statuses. A provider's free tier (Alchemy's) answered `429 Too Many Requests` once the writes went through it.
 - **SOL:**
-  - **Deployer: 1.95 SOL** was enough in the rehearsal. 1.9345 SOL stays in the program's data account as rent until the program is closed. The program account takes 0.0011 SOL, and fees about 0.0015 SOL. The buffer's rent passes through the deployment and is not spent.
-  - **Re-measure on the build you deploy**: `solana rent $((size + 45)) -u $URL`. The program has grown since part B's estimate of 1.89 SOL for 272,032 bytes.
+  - **Deployer: 1.65 SOL.** Mainnet's rent is 5,080 lamports a byte; the local validator's default, 6,960, made the rehearsal's figures a third higher. 1.4119 SOL stays in the program's data account as rent until the program is closed, 0.0008 SOL in the program account, and the fees are about 0.002 SOL. The buffer's rent passes through the deployment and is not spent.
+  - **Why 1.65 and not 1.42:** before it sends, the CLI checks the balance as if every one of its 292 transactions used 1.4M compute units. At `--with-compute-unit-price 500000` that asks 0.21 SOL above the rent, at 1,000,000 it asks 0.41 and refuses with `insufficient funds`. The writes then use about 2,670 compute units each.
+  - **Re-measure on the build you deploy**: `solana rent $((size + 45)) -u $URL`.
   - **Keeper key: 0.1 SOL** or more: the lookup table's rent (under 0.02 SOL, kept for good) and fees.
 
 `$PROGRAM_ID` is the program's address and `$URL` the RPC. `holder` stands for the key holder's signer: `usb://ledger`, or the key file's path.
@@ -64,14 +77,17 @@ Write the hash and the commit into the release notes. Without the verifiable bui
 ## 4. Deploy — the deployer
 
 ```bash
-solana program deploy target/deploy/ballast_program.so --program-id ballast-program-keypair.json -k deployer.json -u $URL --use-rpc --with-compute-unit-price 10000 --max-sign-attempts 20
+solana program deploy target/deploy/ballast_program.so --program-id ballast-program-keypair.json -k deployer.json -u $URL --with-compute-unit-price 500000 --max-sign-attempts 20
 ```
 
-- `--use-rpc` sends the buffer's writes through your RPC. `--with-compute-unit-price` sets the priority fee, in micro-lamports per compute unit. If writes stall, raise it and run again.
+This is the command that landed, from the key holder's machine with the deployer's key beside the program's: the program's keypair then never moves.
+
+- **The writes go to the leaders**, not through the RPC. The first try sent them through Alchemy's free tier with `--use-rpc` and a price of 10,000: about 1% landed before each blockhash expired.
+- **`--with-compute-unit-price`** is the priority fee, in micro-lamports per compute unit. The CLI sets each write's compute limit by simulation, about 2,670 units, so 500,000 costs about 1,300 lamports a write, 0.0018 SOL in all; 10,000 was too little to land. Mind the balance check under "What you need" before raising it.
 - The deployer is the upgrade authority until step 6. The program's keypair signs only here.
-- **If the deployment stops halfway**, the buffer keeps its rent. The CLI prints a seed phrase for the buffer's key ("Recover the intermediate account's ephemeral keypair file…"). You have two choices:
-  - **Resume:** `solana-keygen recover -o buffer.json`, then the same command with `--buffer buffer.json`. Resuming was not rehearsed.
-  - **Give it up:** `solana program show --buffers -k deployer.json -u $URL`, then `solana program close <buffer> -k deployer.json -u $URL`. The rent comes back; this was rehearsed.
+- **If the deployment stops halfway**, the buffer keeps its rent, and the next try needs that rent again. When the CLI gives up, it prints a seed phrase for the buffer's key ("Recover the intermediate account's ephemeral keypair file…"); stopped with Ctrl+C, it prints nothing. The seed phrase goes into no chat. You have two choices:
+  - **Resume:** `solana-keygen recover -o buffer.json`, then the same command with `--buffer buffer.json`. The CLI writes only the chunks the buffer does not hold yet. Resuming was not rehearsed.
+  - **Give it up:** `solana program show --buffers -k deployer.json -u mainnet-beta`, then `solana program close <buffer> -k deployer.json -u mainnet-beta`. The rent comes back; this ran on mainnet. The deployer, the buffer's authority, signs it: the seed phrase is not needed. Run the two commands one at a time: the buffer's address goes in place of `<buffer>`, which the shell would otherwise read as a redirection. A free tier may refuse `--buffers` with a 429; the public endpoint answers it.
 
 ## 5. Check what landed
 
@@ -94,7 +110,11 @@ solana program dump $PROGRAM_ID dumped.so -k deployer.json -u $URL
 cmp dumped.so target/deploy/ballast_program.so && echo "on chain == build"
 ```
 
-In the rehearsal the dump equalled the build byte for byte.
+On mainnet the dump equalled the build byte for byte. That holds while the program's data is the build's length: after an extend, or a deployment with `--max-len`, the dump carries zeros past the build, and `cmp` stops at the build's end. Compare that much, then check the rest is zeros:
+
+```bash
+cmp -n $(stat -c %s target/deploy/ballast_program.so) dumped.so target/deploy/ballast_program.so
+```
 
 ## 6. Hand the upgrade authority to the key holder
 
@@ -143,9 +163,9 @@ Follow [`apps/keeper/README.md`](../../apps/keeper/README.md) ("Run", "Container
 
 - **Owners leave with close-all.** It needs no server or keeper, only an RPC. Incidents follow [incident-response.md](incident-response.md).
 - **To ship a fix**, upgrade through a buffer, so the key holder signs one transaction. This was rehearsed.
-  1. The deployer writes the buffer:
+  1. The deployer writes the buffer. It needs the buffer's rent, about 1.42 SOL, back at step 4, and the CLI's balance check asks 0.21 SOL more ("What you need"): about 1.65 SOL, as for the first deployment.
      ```bash
-     solana program write-buffer target/deploy/ballast_program.so -k deployer.json -u $URL --use-rpc --with-compute-unit-price 10000
+     solana program write-buffer target/deploy/ballast_program.so -k deployer.json -u $URL --with-compute-unit-price 500000
      ```
      It prints `<buffer>`.
   2. The deployer hands the buffer to the key holder:
@@ -168,7 +188,7 @@ Follow [`apps/keeper/README.md`](../../apps/keeper/README.md) ("Run", "Container
   ```bash
   solana program extend $PROGRAM_ID <more bytes> -k deployer.json -u $URL
   ```
-  The extend step was not rehearsed.
+  On mainnet an extend adds 10,240 bytes at least (SIMD-0431): a smaller one fails with `ExtendProgram requires a minimum of 10240 additional bytes`. 10,240 bytes cost 0.052 SOL of rent. The deployer pays and signs alone: `ExtendProgramChecked`, which would ask the upgrade authority's signature, is not active on mainnet. Rehearsed on 2026-12-06 with mainnet's features. After an extend, step 5 compares with `cmp -n`.
 
 ## After the hackathon
 

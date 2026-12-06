@@ -81,7 +81,7 @@ fn decision(places: Places<'_>) -> String {
          1. the lending venue: an obligation klend has closed reads as no position, with \
          nothing refreshed; otherwise both reserves and the obligation are refreshed in the \
          slot, and [`decision_health`](#decision_health) reads the obligation and its debt \
-         reserve under the lending band in force;\n\
+         reserve under the lending band in force, and the lending market's flags;\n\
          2. Phoenix's withdraw queue, for the trader's active requests ([the \
          queue](#phoenixs-withdraw-queue));\n\
          3. Hawkeye's [`ViewMargin`](#viewmargin), then, if it counts a position, \
@@ -98,6 +98,7 @@ fn decision(places: Places<'_>) -> String {
          - `now`: the slot and the Unix time the program reads in;\n\
          - `settings`: the settings in force, as the other vectors give them;\n\
          - `markets`: the asset ids of the markets the configuration pins, in its order;\n\
+         - `lendingMarket`: the lending market's data;\n\
          - `obligation` and `debtReserve`: their data as klend's refresh leaves it in the \
          slot, `null` for an obligation klend has closed;\n\
          - `queue`: Phoenix's withdraw queue;\n\

@@ -50,6 +50,10 @@ export const RESERVE_DISCRIMINATOR = new Uint8Array([
 export const OBLIGATION_DISCRIMINATOR = new Uint8Array([
   0xa8, 0xce, 0x8d, 0x6a, 0x58, 0x4c, 0xac, 0xa7,
 ]);
+/** `sha256("account:LendingMarket")[..8]`. */
+export const LENDING_MARKET_DISCRIMINATOR = new Uint8Array([
+  0xf6, 0x72, 0x32, 0x62, 0x48, 0x9d, 0x1c, 0x78,
+]);
 const RESERVE_SIZE = 8 + 8616;
 const OBLIGATION_SIZE = 8 + 3336;
 const NO_KEY = address("11111111111111111111111111111111");

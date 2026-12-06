@@ -14,12 +14,15 @@ use ballast_program::events::{WithdrawalFinished, WithdrawalUnpaid};
 use ballast_program::instruction::Tag;
 use ballast_program::instructions::finish_withdrawal::PAYOUT_WINDOW_SLOTS;
 
+use ballast_program::venues::phoenix::address::USDC_MINT;
+use klend_interface::state::LendingMarket;
+
 use crate::account::Ballast;
 use crate::autopilot::{
     EXCESS_MARGIN, crank_and_finish, debt, fill_withdraw_budget, keeper, margin, protection, set_up,
 };
 use crate::capabilities::Holdings;
-use crate::client::{Places, code, refused};
+use crate::client::{Places, TOKEN, code, refused};
 use crate::trading::wait;
 
 /// What the market does while the return waits: SOL up 10%, which the trader's margin still
@@ -167,4 +170,73 @@ fn a_late_payout_the_margin_no_longer_allows_is_dropped_whole() {
     let (_, protected) = protection(&ballast, &receipt);
     assert_eq!(protected.queued, 0);
     assert!(protected.amount.get() < requested, "{protected:#?}");
+}
+
+/// Sets the JLP market's smallest value a position may keep after a partial repayment
+/// (`min_net_value_in_obligation_sf`) a dollar above what repaying `requested` leaves of the
+/// debt: klend then refuses that repayment (`NetValueRemainingTooSmall`), as it does on
+/// mainnet when interest leaves less than a cent after a repayment of the debt as it was.
+fn floor_above_what_is_left(ballast: &mut Ballast, requested: u64) {
+    let left = debt(ballast) - requested;
+    let address = ballast.fork.address("kamino.jlp_market").unwrap();
+    let mut market = ballast.fork.account(&address).unwrap();
+    let at = 8 + core::mem::offset_of!(LendingMarket, min_net_value_in_obligation_sf);
+    let dollars_sf = (u128::from(left + TOKEN) << 60) / u128::from(TOKEN);
+    market.data[at..at + 16].copy_from_slice(&dollars_sf.to_le_bytes());
+    ballast.fork.set_account(address, market).unwrap();
+}
+
+/// A payout that would leave less of the debt than klend lets a repayment leave, with the
+/// whole debt in the account's token account: `finish_withdrawal` repays the whole debt, more
+/// than the payout, rather than fail at every try.
+#[test]
+#[ignore = "needs the mainnet snapshot and the SBF build: make fork-test"]
+fn a_payout_that_would_leave_too_little_debt_repays_all_of_it() {
+    let mut ballast = set_up("withdrawals: dust, held", &EXCESS_MARGIN);
+    let keeper = keeper();
+    let requested = queued_then(&mut ballast, ALLOWED);
+    floor_above_what_is_left(&mut ballast, requested);
+    let owed = debt(&mut ballast);
+    ballast.fund(&USDC_MINT, owed);
+
+    let payout = payout(&ballast);
+    let receipt = crank_and_finish(&mut ballast, &keeper, &payout).unwrap();
+    let finished: WithdrawalFinished = ballast.emitted(&receipt);
+    assert_eq!(finished.unwrapped.get(), requested);
+    assert!(finished.repaid.get() >= owed, "{owed}: {finished:#?}");
+    assert_eq!(debt(&mut ballast), 0);
+    assert_eq!(
+        ballast.balance(&USDC_MINT),
+        owed + requested - finished.repaid.get()
+    );
+    assert_eq!(ballast.state().withdrawal.get(), None);
+}
+
+/// The same payout without the whole debt in the account: `finish_withdrawal` repays what
+/// leaves klend's floor and a unit, keeps the rest of the payout in the account's token
+/// account, and clears the record.
+#[test]
+#[ignore = "needs the mainnet snapshot and the SBF build: make fork-test"]
+fn a_payout_that_would_leave_too_little_debt_leaves_the_floor() {
+    let mut ballast = set_up("withdrawals: dust, short", &EXCESS_MARGIN);
+    let keeper = keeper();
+    let requested = queued_then(&mut ballast, ALLOWED);
+    floor_above_what_is_left(&mut ballast, requested);
+    let owed = debt(&mut ballast);
+
+    let payout = payout(&ballast);
+    let receipt = crank_and_finish(&mut ballast, &keeper, &payout).unwrap();
+    let finished: WithdrawalFinished = ballast.emitted(&receipt);
+    let repaid = finished.repaid.get();
+    assert_eq!(finished.unwrapped.get(), requested);
+    assert!(0 < repaid && repaid < requested, "{requested}: {finished:#?}");
+    // The floor: a dollar above what the payout would have left, in USDC near a dollar.
+    let left = debt(&mut ballast);
+    let would_have_left = owed - requested;
+    assert!(
+        would_have_left + TOKEN <= left && left < would_have_left + 2 * TOKEN,
+        "{owed} {requested} {left}"
+    );
+    assert_eq!(ballast.balance(&USDC_MINT), requested - repaid);
+    assert_eq!(ballast.state().withdrawal.get(), None);
 }

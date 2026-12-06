@@ -125,7 +125,7 @@ reserve needs a new table: make one and change `lookupTable`.
 | Path | What it answers |
 |---|---|
 | `GET /health` | 200 once the accounts were listed, while every account was checked within twice `intervals.check` and the key holds at least `alerts.minBalance`; 503 with the reasons otherwise. |
-| `GET /metrics` | Prometheus' text format: `keeper_ticks_total`, `keeper_accounts{state}`, `keeper_simulations_total{answer}`, `keeper_transactions_total{what,status}`, `keeper_due_to_landed_seconds`, `keeper_oldest_check_seconds`, `keeper_healthy` (1 while `/health` passes), `keeper_balance_lamports`, `keeper_rpc_errors_total{provider}`, `keeper_token_accounts_created_total`, `keeper_alerts_total{kind}`; the watch's `keeper_program_deployed_slot{program}`, `keeper_program_authority{program,authority}`, `keeper_multisig_latest_slot` and `keeper_multisig_transactions_total`; the canary's `keeper_canary_operation{operation,state}`, `keeper_canary_broken_rounds{operation}` and `keeper_canary_rounds_total`. |
+| `GET /metrics` | Prometheus' text format: `keeper_ticks_total`, `keeper_accounts{state}`, `keeper_simulations_total{answer}`, `keeper_transactions_total{what,status}`, `keeper_due_to_landed_seconds`, `keeper_oldest_check_seconds`, `keeper_healthy` (1 while `/health` passes), `keeper_balance_lamports`, `keeper_rpc_errors_total{provider}`, `keeper_token_accounts_created_total`, `keeper_alerts_total{kind}`; the watch's `keeper_program_deployed_slot{program}`, `keeper_program_authority{program,authority}`, `keeper_multisig_latest_slot`, `keeper_multisig_transactions_total` and `keeper_phoenix_arenas{group}`; the canary's `keeper_canary_operation{operation,state}`, `keeper_canary_broken_rounds{operation}` and `keeper_canary_rounds_total`. |
 | `GET /accounts/{address}` | The account as the keeper last found it: its outcome, what was sent or why not, since when, and since when it has been out of band (`outOfBandSince`, `null` in band). 404 for an account it does not follow. |
 
 They tell nothing the chain does not; they listen on `127.0.0.1` unless configured.
@@ -147,6 +147,7 @@ operation breaks. What to do:
 | `unreadable` | An account the program owns does not decode. | A newer program than this keeper: upgrade the keeper. |
 | `programChanged` | A watched program was deployed again, its data closed, or who may upgrade it changed ("Watch"). The line names the program and its slot and authority, before and now. | Ballast's: an upgrade executed by the multisig after its time lock is expected, and the runbook's step 7 (`docs/ops/program-upgrade.md`); anything else is SEV-1 (`docs/ops/incident-response.md`, "The multisig or the program changed when nobody expected it"). A venue's: run the fork tests on a fresh snapshot now (the `fork` workflow, "Run workflow"), and watch for `broken`. Lighthouse's: nobody could upgrade it when Ballast's program let it in beside `finish_withdrawal`, so a change means the reasons for that (ADR 0009, refinement of 2026-12-05) may no longer hold. Read what changed, and propose an upgrade that takes Lighthouse off the guard's list (`docs/ops/program-upgrade.md`) unless its code is still the one reviewed and nobody can change it. |
 | `multisig` | The upgrade multisig took part in a transaction: a proposal, an approval, a cancellation, an execution, or a change of its members, threshold or time lock. The line names the signature and whether it failed. | Match it with a change the members planned (`docs/ops/program-upgrade.md`). One nobody planned is SEV-1: the members cancel the proposal within the time lock. |
+| `phoenixArenas` | One of Phoenix's groups of accounts (the global trader index, the active trader buffer) spans more arenas than the one Ballast's program passes ("Watch"). The line names the group and its count, before and now. | Every call of the program that names the group now fails, the remedies on Phoenix among them: SEV-1 (`docs/ops/incident-response.md`). Ship the version of the program that passes the group's arenas (`programs/ballast/src/venues/phoenix/address.rs`; `docs/ops/program-upgrade.md`). |
 | `canary` | An owner's operation failed in simulation on the canary otherwise than the program may refuse it for the canary's own state ("Canary"). The line names the `operation`, whether it is a step of the way out (`exit`), the `reason`, and an order's `market`. | `docs/ops/canary.md`, "An operation fails on the canary". A step of the way out broken for every owner is SEV-1. |
 
 ## Watch
@@ -167,6 +168,12 @@ Beside the accounts, each keeper reads, every `watch.every`:
 - **The upgrade multisig,** once `watch.multisig` names it: every transaction that names it,
   which every proposal, approval, cancellation and execution of Squads does. What happened
   before the keeper started is not told.
+- **Phoenix's arenas:** the count of arenas in the header of the global trader index and of the
+  active trader buffer, `keeper_phoenix_arenas{group}`. Ballast's program passes each group as
+  its header alone; a count other than one is `phoenixArenas`, told at the first read too.
+  Phoenix adds an arena with `InitializeArena`, which a redeploy of Eternal (`programChanged`)
+  may precede: on mainnet (2026-12) each group spans one, and the trader index holds 170 of
+  its 163,838 nodes, the buffer 810 of 119,155.
 
 A keeper remembers nothing across a restart: its alerts tell what one run saw change. The
 metrics are state, and Prometheus keeps them: its rules ("Monitoring") compare the slots and
@@ -234,6 +241,7 @@ keeper exports. To use them:
 | `BallastProgramChanged`, `BallastUpgradeAuthorityChanged` | page | Ballast's program was deployed, its data closed, or who may upgrade it changed. |
 | `VenueProgramChanged`, `VenueUpgradeAuthorityChanged` | ticket | The same for a program Ballast calls, or Lighthouse ("Watch"). |
 | `UpgradeMultisigActive` | page | The multisig's newest transaction is not the one before. |
+| `PhoenixArenaAdded` | page | A Phoenix group spans other than one arena: the alert `phoenixArenas`. |
 | `CanaryExitBroken` | page | Two rounds in a row, a step of the way out was broken on the canary: a withdrawal of collateral, margin or tokens, or a repayment ("Canary"). |
 | `CanaryBroken` | ticket | The same for the canary's other operations: a deposit, a borrow, an order. |
 | `CanaryNotProbed` | ticket | For ten minutes, no keeper had finished a round of the canary's probes in the thirty before. Silence it until the canary exists. |

@@ -97,9 +97,16 @@ pub fn their<T: Pod>(key: Pubkey) -> T {
 
 /// The JLP market.
 pub fn market() -> Account {
+    market_with(|_| {})
+}
+
+/// The JLP market, `edit`ed.
+pub fn market_with(edit: impl FnOnce(&mut LendingMarket)) -> Account {
+    let mut market = LendingMarket::zeroed();
+    edit(&mut market);
     let data = [
         &LENDING_MARKET_DISCRIMINATOR[..],
-        bytemuck::bytes_of(&LendingMarket::zeroed()),
+        bytemuck::bytes_of(&market),
     ]
     .concat();
     Account::owned(JLP_MARKET, KLEND_PROGRAM_ID, data)
@@ -250,8 +257,13 @@ pub fn refresh_with(obligation: Account) -> Vec<Account> {
 /// The accounts of `accounts::Refresh`, in its order, with `obligation` and `debt_reserve`, a
 /// reserve at [`USDC_RESERVE`] as [`reserve_with`] builds one.
 pub fn refresh_of(obligation: Account, debt_reserve: Account) -> Vec<Account> {
+    refresh_in(market(), obligation, debt_reserve)
+}
+
+/// [`refresh_of`], in `market`, a market at [`JLP_MARKET`] as [`market_with`] builds one.
+pub fn refresh_in(market: Account, obligation: Account, debt_reserve: Account) -> Vec<Account> {
     [
-        vec![market(), obligation, reserve(&JLP)],
+        vec![market, obligation, reserve(&JLP)],
         JLP.oracles.map(oracle).to_vec(),
         vec![debt_reserve],
         USDC.oracles.map(oracle).to_vec(),

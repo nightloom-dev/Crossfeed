@@ -76,6 +76,10 @@ pub struct MarkPrice {
     pub ticks: u64,
     /// The slot it was set at.
     pub slot: u64,
+    /// The slot of the oldest oracle price that is written (spot prices with ticks):
+    /// Phoenix's freshness rules age from the oracles, which may lag the mark price by a
+    /// few slots. `None` if no oracle has written a price.
+    pub oracle_slot: Option<u64>,
 }
 
 /// A perp market of Phoenix: see [`Phoenix::market`].
@@ -418,6 +422,15 @@ impl PriceSlot {
             symbol: self.symbol.clone(),
             ticks: mark.ticks.as_inner(),
             slot: mark.slot,
+            oracle_slot: self
+                .price
+                .mark_price
+                .spot_price_component
+                .last_exchange_spot_price
+                .iter()
+                .filter(|price| price.ticks.as_inner() != 0)
+                .map(|price| price.slot)
+                .min(),
         }
     }
 }

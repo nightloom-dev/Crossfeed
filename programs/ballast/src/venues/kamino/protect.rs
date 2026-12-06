@@ -200,26 +200,33 @@ impl Repayment<'_> {
     /// that took no decision: it refreshes both reserves and the obligation first, as klend
     /// requires. Nothing is sent if `amount` is zero, if klend closed the obligation, or if it
     /// has no debt: the USDC then stays in the token account. klend repays at most the debt.
-    /// Returns what left the token account.
+    /// Where `amount` would leave a debt klend refuses to leave, worth less than the market's
+    /// smallest net value, it repays the whole debt if the token account holds it, or less
+    /// ([`repayable`]). Returns what left the token account.
     ///
     /// # Errors
     /// - what klend returns;
-    /// - an error of [`Refresh::positions`];
+    /// - an error of [`Refresh::positions`] or [`Refresh::debt_floor`];
     /// - [`BallastError::UnexpectedBalance`] if the token account's balance rose.
     pub fn repay_if_owed(&self, amount: u64) -> Result<u64, ProgramError> {
         if amount == 0 || self.refresh.obligation_closed() {
             return Ok(0);
         }
         cpi::refresh(&self.refresh)?;
-        let owed = self
+        let Some(borrowed_sf) = self
             .refresh
             .positions()?
             .borrow
-            .is_some_and(|borrow| borrow.borrowed_amount_sf > 0);
-        if !owed {
+            .map(|borrow| borrow.borrowed_amount_sf)
+            .filter(|borrowed_sf| *borrowed_sf > 0)
+        else {
             return Ok(0);
+        };
+        let balance = token::balance(self.debt.token_account)?;
+        match repayable(amount, balance, borrowed_sf, &self.refresh.debt_floor()?) {
+            0 => Ok(0),
+            amount => self.send(amount),
         }
-        self.send(amount)
     }
 
     /// Sends klend's repayment of `amount` and measures what left the token account.
@@ -233,5 +240,202 @@ impl Repayment<'_> {
                 amount,
             )
         })
+    }
+}
+
+/// klend's `_sf` values are fixed point with 60 fraction bits.
+const SF_BITS: u32 = 60;
+
+/// What a partial repayment must leave of the debt, and what the debt's token is worth, as the
+/// last refresh left them ([`Refresh::debt_floor`]): klend refuses a repayment that leaves a
+/// debt worth more than nothing but less than the market's smallest net value
+/// (`NetValueRemainingTooSmall`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DebtFloor {
+    /// The market's smallest net value, in dollars times 2^60
+    /// (`min_net_value_in_obligation_sf`).
+    pub min_value_sf: u128,
+    /// The debt token's price, in dollars times 2^60 (`liquidity.market_price_sf`).
+    pub price_sf: u128,
+    /// The debt token's decimals (`liquidity.mint_decimals`).
+    pub decimals: u64,
+}
+
+impl DebtFloor {
+    /// Base units in a whole token; `None` beyond a `u128`.
+    fn unit_scale(&self) -> Option<u128> {
+        10_u128.checked_pow(u32::try_from(self.decimals).ok()?)
+    }
+
+    /// What `units` of the debt's token are worth, in dollars times 2^60, rounded down: no
+    /// more than klend values them. `None` beyond a `u128`, a value far above any floor.
+    fn value_sf(&self, units: u64) -> Option<u128> {
+        u128::from(units)
+            .checked_mul(self.price_sf)?
+            .checked_div(self.unit_scale()?)
+    }
+
+    /// The fewest units worth at least the floor, and one more for klend's rounding; `None`
+    /// for a price of zero or numbers beyond a `u64`.
+    fn least_units(&self) -> Option<u64> {
+        let scaled = self.min_value_sf.checked_mul(self.unit_scale()?)?;
+        let units = scaled.checked_div(self.price_sf)?;
+        let units = if units.checked_mul(self.price_sf)? < scaled {
+            units.checked_add(1)?
+        } else {
+            units
+        };
+        u64::try_from(units).ok()?.checked_add(1)
+    }
+}
+
+/// What to send klend to repay up to `amount` of a debt of `borrowed_sf`, base units times
+/// 2^60, from a token account holding `balance`:
+/// - `amount` if it covers the debt, which klend then repays whole, or if it leaves a debt
+///   worth at least the floor with a unit to spare for klend's rounding;
+/// - otherwise `u64::MAX`, klend's "the whole debt", if the balance covers it;
+/// - otherwise the most of `amount` that leaves the floor's least units, which may be nothing.
+#[must_use]
+pub fn repayable(amount: u64, balance: u64, borrowed_sf: u128, floor: &DebtFloor) -> u64 {
+    let owed = borrowed_sf.div_ceil(1 << SF_BITS);
+    if u128::from(amount) >= owed {
+        return amount;
+    }
+    let whole = u64::try_from(borrowed_sf >> SF_BITS).unwrap_or(u64::MAX);
+    // A unit to spare, and the debt's fraction dropped: no more than klend counts.
+    let left = whole.saturating_sub(amount).saturating_sub(1);
+    if floor
+        .value_sf(left)
+        .is_none_or(|value| value >= floor.min_value_sf)
+    {
+        return amount;
+    }
+    if u128::from(balance) >= owed {
+        return u64::MAX;
+    }
+    floor
+        .least_units()
+        .map_or(0, |keep| whole.saturating_sub(keep).min(amount))
+}
+
+#[cfg(test)]
+#[allow(
+    clippy::arithmetic_side_effects,
+    reason = "test amounts far inside u64 and u128"
+)]
+mod tests {
+    use super::*;
+
+    /// A dollar, as an `_sf` value.
+    const DOLLAR: u128 = 1 << SF_BITS;
+    /// A dollar in base units of USDC.
+    const USDC: u64 = 1_000_000;
+
+    /// The JLP market's floor on the snapshot, a cent, with USDC at a dollar.
+    const CENT: DebtFloor = DebtFloor {
+        min_value_sf: DOLLAR / 100,
+        price_sf: DOLLAR,
+        decimals: 6,
+    };
+
+    /// A debt of `units`, with a third of a unit of interest.
+    fn debt(units: u64) -> u128 {
+        u128::from(units) * DOLLAR + DOLLAR / 3
+    }
+
+    #[test]
+    fn an_amount_that_covers_the_debt_or_leaves_enough_is_sent() {
+        // klend repays at most the debt, its fraction rounded up.
+        assert_eq!(
+            repayable(101 * USDC, 0, debt(100 * USDC), &CENT),
+            101 * USDC
+        );
+        assert_eq!(
+            repayable(100 * USDC + 1, 0, debt(100 * USDC), &CENT),
+            100 * USDC + 1
+        );
+        // A dollar left.
+        assert_eq!(repayable(99 * USDC, 0, debt(100 * USDC), &CENT), 99 * USDC);
+        // A cent and a unit left, the unit spared for klend's rounding.
+        assert_eq!(
+            repayable(100 * USDC - 10_001, 0, debt(100 * USDC), &CENT),
+            100 * USDC - 10_001
+        );
+        // No floor.
+        let none = DebtFloor {
+            min_value_sf: 0,
+            ..CENT
+        };
+        assert_eq!(
+            repayable(100 * USDC, 0, debt(100 * USDC), &none),
+            100 * USDC
+        );
+    }
+
+    #[test]
+    fn a_dust_debt_is_repaid_whole_where_the_balance_covers_it() {
+        // Interest of a third of a unit since the withdrawal was asked for: the debt's units,
+        // its fraction, left. The balance holds the debt rounded up.
+        let borrowed = debt(100 * USDC);
+        assert_eq!(
+            repayable(100 * USDC, 100 * USDC + 1, borrowed, &CENT),
+            u64::MAX
+        );
+        // Less than a cent left, or a cent without a unit to spare.
+        assert_eq!(
+            repayable(100 * USDC - 9_999, 100 * USDC + 1, borrowed, &CENT),
+            u64::MAX
+        );
+        assert_eq!(
+            repayable(100 * USDC - 10_000, 100 * USDC + 1, borrowed, &CENT),
+            u64::MAX
+        );
+    }
+
+    #[test]
+    fn a_dust_debt_the_balance_does_not_cover_keeps_the_floor() {
+        let borrowed = debt(100 * USDC);
+        // The floor's 10,000 units and one: what klend's rounding could take.
+        assert_eq!(
+            repayable(100 * USDC, 100 * USDC, borrowed, &CENT),
+            100 * USDC - 10_001
+        );
+        // A debt below the floor: nothing to leave above it, so nothing is repaid.
+        assert_eq!(repayable(5_000, 5_000, debt(5_000), &CENT), 0);
+        // A weightless price: no units are worth the floor.
+        let unpriced = DebtFloor {
+            price_sf: 0,
+            ..CENT
+        };
+        assert_eq!(repayable(100 * USDC, 0, borrowed, &unpriced), 0);
+    }
+
+    #[test]
+    fn what_is_left_is_never_dust() {
+        // Whatever is sent short of the whole debt leaves at least the floor: the debt left is
+        // worth the floor or more, rounded down.
+        for units in [1, 9_999, 10_000, 10_001, 20_000, 100 * USDC] {
+            for amount in [
+                1,
+                units / 2,
+                units.saturating_sub(10_001),
+                units.saturating_sub(1),
+                units,
+            ] {
+                for balance in [0, units, units + 1] {
+                    let borrowed = debt(units);
+                    let sent = repayable(amount, balance, borrowed, &CENT);
+                    if sent == 0 || sent == u64::MAX || u128::from(sent) * DOLLAR >= borrowed {
+                        continue;
+                    }
+                    let left = (borrowed - u128::from(sent) * DOLLAR) >> SF_BITS;
+                    assert!(
+                        u128::from(u64::try_from(left).unwrap()) * CENT.price_sf / 1_000_000
+                            >= CENT.min_value_sf,
+                        "{units} {amount} {balance} {sent}"
+                    );
+                }
+            }
+        }
     }
 }

@@ -56,7 +56,7 @@ import { MAX_TRANSACTION_SIZE } from "../src/executor.js";
 import type { RemedyName } from "../src/remedies.js";
 import type { SolanaRpc } from "../src/rpc.js";
 import { ADDRESS_LOOKUP_TABLE_PROGRAM_ADDRESS } from "../src/table.js";
-import { PROGRAM_DATA_HEAD, UPGRADEABLE_LOADER_ADDRESS } from "../src/watch.js";
+import { ARENAS_OFFSET, PROGRAM_DATA_HEAD, UPGRADEABLE_LOADER_ADDRESS } from "../src/watch.js";
 
 /** A test address: 32 bytes of `n`. */
 export const KEY = (n: number): Address => getAddressDecoder().decode(new Uint8Array(32).fill(n));
@@ -349,6 +349,13 @@ export class FakeChain {
       head.set(encoder.encode(authority), 13);
     }
     this.stored.set(data, { owner: UPGRADEABLE_LOADER_ADDRESS, data: head, lamports: 1_000_000n });
+  }
+
+  /** Puts Phoenix's header of a group at `at`, spanning `arenas`: mainnet's span 1 each. */
+  arenas(at: Address, arenas: number): void {
+    const data = new Uint8Array(ARENAS_OFFSET + 30);
+    new DataView(data.buffer).setUint16(ARENAS_OFFSET, arenas, true);
+    this.stored.set(at, { owner: PHOENIX_ETERNAL_ADDRESS, data, lamports: 1_000_000n });
   }
 
   /**

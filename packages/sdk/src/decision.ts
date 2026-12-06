@@ -17,7 +17,11 @@ import type { Address } from "@solana/kit";
 import { ByteReader } from "./core.js";
 import type { ProgramErrorName } from "./errors.js";
 import { hawkeyeView, readWithdrawQueue, VenueDataError } from "./venues/hawkeye.js";
-import { OBLIGATION_DISCRIMINATOR, RESERVE_DISCRIMINATOR } from "./venues/kamino.js";
+import {
+  LENDING_MARKET_DISCRIMINATOR,
+  OBLIGATION_DISCRIMINATOR,
+  RESERVE_DISCRIMINATOR,
+} from "./venues/kamino.js";
 
 /** The program would refuse the decision's read with this error, and so every remedy. */
 export class DecisionRefused extends Error {
@@ -37,6 +41,8 @@ export interface DecisionInput {
   readonly markets: readonly number[];
   /** The account's Phoenix trader account. */
   readonly trader: Address;
+  /** The lending market: its flags say whether klend lends at all. */
+  readonly lendingMarket: Uint8Array;
   /** The obligation as klend's refresh left it; `null` for one klend has closed. */
   readonly obligation: Uint8Array | null;
   /** The debt reserve as klend's refresh left it. */
@@ -211,8 +217,35 @@ function reserveRoom(reserve: ByteReader, inElevationGroup: boolean, unixTimesta
   );
 }
 
+/**
+ * Whether klend lends for its flags, its limits aside: the market's (`borrow_disabled`), the
+ * reserve's (obsolete, emergency mode, its debt matured at `unixTimestamp`) and the
+ * obligation's (borrowing disabled outside elevation groups, marked for deleveraging, a
+ * position in an obsolete reserve).
+ */
+function lends(
+  market: ByteReader,
+  reserve: ByteReader,
+  obligation: ByteReader,
+  unixTimestamp: bigint,
+) {
+  const maturity = reserve.u64(5776);
+  const reserveLends =
+    reserve.u8(4856) !== 1 &&
+    reserve.u8(4864) === 0 &&
+    (maturity === 0n || unixTimestamp < maturity);
+  const inElevationGroup = obligation.u8(2285) !== 0;
+  const obligationMayBorrow =
+    (inElevationGroup || obligation.u8(2320) === 0) &&
+    obligation.u64(2336) === 0n &&
+    obligation.u8(2286) === 0 &&
+    obligation.u8(2323) === 0;
+  return market.u8(124) === 0 && reserveLends && obligationMayBorrow;
+}
+
 /** The obligation's health for a decision, in base units of the debt reserve's token. */
 function lendingHealth(
+  marketData: Uint8Array,
   obligationData: Uint8Array | null,
   reserveData: Uint8Array,
   now: DecisionInput["now"],
@@ -222,6 +255,7 @@ function lendingHealth(
   if (obligationData === null) {
     return NO_POSITION;
   }
+  const market = klendAccount(marketData, LENDING_MARKET_DISCRIMINATOR);
   const obligation = klendAccount(obligationData, OBLIGATION_DISCRIMINATOR);
   const reserve = klendAccount(reserveData, RESERVE_DISCRIMINATOR);
   for (const account of [obligation, reserve]) {
@@ -256,7 +290,9 @@ function lendingHealth(
 
   // The room to borrow: what klend would really lend now, within the band in force.
   const maxDebt =
-    (checks & ALL) === ALL ? reserveRoom(reserve, inElevationGroup, now.unixTimestamp) : 0n;
+    (checks & ALL) === ALL && lends(market, reserve, obligation, now.unixTimestamp)
+      ? reserveRoom(reserve, inElevationGroup, now.unixTimestamp)
+      : 0n;
   const limit = min(
     ownAllowedDebt,
     (collateral * BigInt(band.borrowCapLtv)) / BPS,
@@ -320,7 +356,13 @@ function decision(input: DecisionInput, math: Pick<BallastMath, "decide">): Deci
   if (settings.mode !== "protect") {
     refuse("AutopilotOff");
   }
-  const lending = lendingHealth(input.obligation, input.debtReserve, input.now, settings.lending);
+  const lending = lendingHealth(
+    input.lendingMarket,
+    input.obligation,
+    input.debtReserve,
+    input.now,
+    settings.lending,
+  );
   const queued = queuedFor(input.queue, input.trader);
 
   const margin = view(input.views[0], "margin");

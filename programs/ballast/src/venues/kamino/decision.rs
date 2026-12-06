@@ -19,7 +19,10 @@
 //!    up, within the reserve's room ([`ReserveRoom::max_debt`]), less the origination fee
 //!    ([`OriginationFee::receivable`]). The allowed debt becomes the debt
 //!    plus the most a borrow could receive, so the rule never tops up by more. Unless both
-//!    passed every price check, as klend requires to lend, there is no room.
+//!    passed every price check, as klend requires to lend, there is no room; nor while klend
+//!    refuses to lend for a flag of the market, the reserve or the obligation
+//!    ([`Market::lends`], [`Reserve::lends`], [`Obligation::may_borrow`]): the rule then
+//!    reduces on the trading venue instead of topping up.
 //!
 //! Every product is computed in `u128`. Where one would not fit, a value is refused
 //! ([`BallastError::MathOverflow`]) and a room is zero: neither happens with numbers a reserve
@@ -29,6 +32,7 @@ use ballast_math::{LendingBand, LendingHealth, Rounding, Usd};
 use pinocchio::program_error::ProgramError;
 
 use super::PriceChecks;
+use super::market::Market;
 use super::obligation::{Obligation, Values};
 use super::reserve::Reserve;
 use crate::clock::Now;
@@ -51,7 +55,7 @@ const PERCENT: u128 = 100;
 ///   the lending venue reads as [`no_position`].
 /// - Otherwise the obligation's values are converted ([`in_units`]) and given the room to
 ///   borrow ([`with_room`]) on the reserve's room at `now.unix_timestamp`: none unless both
-///   passed [`PriceChecks::ALL`].
+///   passed [`PriceChecks::ALL`] and `market`, the reserve and the obligation let klend lend.
 ///
 /// # Errors
 /// - [`super::KaminoError::ObligationStale`] if either was not refreshed in `now.slot`, or was
@@ -59,6 +63,7 @@ const PERCENT: u128 = 100;
 /// - [`BallastError::MathOverflow`] if the reserve's price times the borrow factor reaches 256
 ///   dollars a token, or a value exceeds what [`Usd`] holds.
 pub fn decision_health(
+    market: &Market,
     obligation: &Obligation,
     reserve: &Reserve,
     now: Now,
@@ -87,7 +92,8 @@ pub fn decision_health(
         return Ok(no_position()?);
     };
     let health = in_units(&obligation.values(), &weight)?;
-    let max_debt = if checks.contains(PriceChecks::ALL) {
+    let lends = market.lends() && reserve.lends(now.unix_timestamp) && obligation.may_borrow();
+    let max_debt = if checks.contains(PriceChecks::ALL) && lends {
         reserve
             .room(in_elevation_group)
             .max_debt(now.unix_timestamp)
@@ -541,6 +547,7 @@ mod tests {
     use super::*;
     use crate::venues::kamino::KaminoError;
     use crate::venues::kamino::last_update::tests::last_update;
+    use crate::venues::kamino::market::tests::market_data;
     use crate::venues::kamino::obligation::tests::obligation_data;
     use crate::venues::kamino::reserve::tests::reserve_data;
 
@@ -1107,7 +1114,17 @@ mod tests {
     }
 
     fn read(obligation: &[u8], reserve: &[u8], slot: u64) -> Result<LendingHealth, ProgramError> {
+        read_in(&market_data(|_| {}), obligation, reserve, slot)
+    }
+
+    fn read_in(
+        market: &[u8],
+        obligation: &[u8],
+        reserve: &[u8],
+        slot: u64,
+    ) -> Result<LendingHealth, ProgramError> {
         decision_health(
+            &super::Market::new(market).unwrap(),
             &Obligation::new(obligation).unwrap(),
             &Reserve::new(reserve).unwrap(),
             Now {
@@ -1149,6 +1166,30 @@ mod tests {
             assert_eq!(health.allowed_debt(), health.debt());
             assert_eq!(health.debt(), usdc(1_333_684));
         }
+    }
+
+    /// Threat: T-43.
+    #[test]
+    fn klend_flags_that_stop_its_lending_leave_no_room() {
+        let (obligation, reserve) = accounts(PriceChecks::ALL, PriceChecks::ALL, |_| {});
+        let open = read(&obligation, &reserve, 9).unwrap();
+        assert!(open.allowed_debt() > open.debt());
+        let no_room = |health: LendingHealth| {
+            assert_eq!(health.allowed_debt(), health.debt());
+            // Only the room goes: the position reads as before.
+            assert_eq!(health.debt(), open.debt());
+            assert_eq!(health.liquidation_debt(), open.liquidation_debt());
+        };
+        let disabled = market_data(|market| market.borrow_disabled = 1);
+        no_room(read_in(&disabled, &obligation, &reserve, 9).unwrap());
+        let (frozen, _) = accounts(PriceChecks::ALL, PriceChecks::ALL, |obligation| {
+            obligation.borrowing_disabled = 1;
+        });
+        no_room(read(&frozen, &reserve, 9).unwrap());
+        // The same reserve, obsolete: `config.status`, the first byte of its configuration.
+        let mut obsolete = reserve.clone();
+        obsolete[8 + core::mem::offset_of!(klend_interface::state::Reserve, config)] = 1;
+        no_room(read(&obligation, &obsolete, 9).unwrap());
     }
 
     /// Threat: T-36.

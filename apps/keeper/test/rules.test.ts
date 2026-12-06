@@ -13,7 +13,7 @@ import { jsonLog } from "../src/log.js";
 import { ALERT_KINDS } from "../src/metrics.js";
 import { RpcPool } from "../src/rpc.js";
 import { type AlertRule, JOB, RULE_GROUPS, rulesYaml } from "../src/rules.js";
-import { WATCHED_PROGRAMS, Watch } from "../src/watch.js";
+import { PHOENIX_GROUPS, WATCHED_PROGRAMS, Watch } from "../src/watch.js";
 import { KEY } from "./fake.js";
 import { CANARY, harness, putCanary } from "./harness.js";
 
@@ -34,6 +34,7 @@ const KINDS_WITHOUT_RULE: Readonly<Record<string, string>> = {
   rentBudget: "nothing to do: the owner closes the accounts",
   programChanged: "the rules on the deployed slot and the authority, which hold across restarts",
   multisig: "UpgradeMultisigActive, which holds across restarts",
+  phoenixArenas: "PhoenixArenaAdded, on the count of arenas, which holds across restarts",
   canary:
     "CanaryExitBroken and CanaryBroken, on the rounds in a row broken: the alert is the first",
 };
@@ -79,6 +80,9 @@ async function exported(): Promise<Map<string, Set<string>>> {
     ...Object.values(WATCHED_PROGRAMS),
   ].entries()) {
     h.chain.deploy(program, KEY(150 + i), 500n, KEY(199));
+  }
+  for (const at of Object.values(PHOENIX_GROUPS)) {
+    h.chain.arenas(at, 1);
   }
   const options = {
     chain: new Chain(
@@ -207,7 +211,7 @@ describe("the alerting rules", () => {
     }
   });
 
-  it("page for the program, the multisig, a broken remedy or way out, and no keeper at all", () => {
+  it("page for the program, the multisig, Phoenix's arenas, a broken remedy or way out, and no keeper at all", () => {
     const pages = RULES.filter((rule) => rule.severity === "page").map((rule) => rule.alert);
     expect(pages).toEqual([
       "NoKeeperProtecting",
@@ -217,6 +221,7 @@ describe("the alerting rules", () => {
       "BallastProgramChanged",
       "BallastUpgradeAuthorityChanged",
       "UpgradeMultisigActive",
+      "PhoenixArenaAdded",
       "CanaryExitBroken",
     ]);
   });

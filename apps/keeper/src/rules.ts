@@ -207,6 +207,15 @@ const WATCH: readonly AlertRule[] = [
       "The upgrade multisig took part in a transaction: a proposal, an approval, a cancellation or an execution. Unless it was planned, this is SEV-1.",
     runbook: `${UPGRADES}#watching`,
   },
+  {
+    alert: "PhoenixArenaAdded",
+    expr: `keeper_phoenix_arenas{${job}} != 1`,
+    for: "0s",
+    severity: "page",
+    summary:
+      "Phoenix's {{ $labels.group }} spans {{ $value }} arenas: Ballast's program passes one, so every call that names it fails. Deploy the version that passes them.",
+    runbook: `${KEEPER}#watch`,
+  },
 ];
 
 /** The canary's operations that are steps of the way out, as a label's pattern. */

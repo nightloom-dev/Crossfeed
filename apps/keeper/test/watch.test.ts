@@ -1,14 +1,16 @@
 /**
- * The watch (plan 11.2, 11.3): what it reads of the programs' deployments and of the upgrade
- * multisig, what it tells, and what it does when the chain does not answer.
+ * The watch (plan 11.2, 11.3): what it reads of the programs' deployments, of the upgrade
+ * multisig and of Phoenix's arenas, what it tells, and what it does when the chain does not answer.
  */
 import { readFileSync } from "node:fs";
 import {
   BALLAST_PROGRAM_ADDRESS,
   KAMINO_FARMS_PROGRAM_ADDRESS,
   KLEND_PROGRAM_ADDRESS,
+  PHOENIX_ACTIVE_TRADER_BUFFER,
   PHOENIX_EMBER_ADDRESS,
   PHOENIX_ETERNAL_ADDRESS,
+  PHOENIX_GLOBAL_TRADER_INDEX,
   PHOENIX_HAWKEYE_ADDRESS,
   TOKEN_PROGRAM_ADDRESS,
 } from "@ballast/sdk";
@@ -20,9 +22,11 @@ import { jsonLog } from "../src/log.js";
 import { keeperMetrics } from "../src/metrics.js";
 import { RpcPool } from "../src/rpc.js";
 import {
+  ARENAS_OFFSET,
   CALLED_PROGRAMS,
   decodeDeployment,
   LIGHTHOUSE_PROGRAM_ADDRESS,
+  PHOENIX_GROUPS,
   PROGRAM_DATA_HEAD,
   programDataAddress,
   UPGRADEABLE_LOADER_ADDRESS,
@@ -345,11 +349,11 @@ describe("the watch, on the programs", () => {
     deployAll(chain);
     const w = watching(chain);
     await w.watch.tick();
-    // The programs' accounts, then their data.
-    expect(chain.calls.get("getMultipleAccounts")).toBe(2);
-    await w.after(60_000);
-    // The programs' accounts are not read again: only their data.
+    // The programs' accounts, their data, then Phoenix's groups.
     expect(chain.calls.get("getMultipleAccounts")).toBe(3);
+    await w.after(60_000);
+    // The programs' accounts are not read again: only their data, and the groups.
+    expect(chain.calls.get("getMultipleAccounts")).toBe(5);
   });
 });
 
@@ -432,6 +436,62 @@ describe("the watch, on the upgrade multisig", () => {
         .at(-1),
     ).toBe("sig106");
     expect(w.alerts()).toHaveLength(101);
+  });
+});
+
+describe("the watch, on Phoenix's arenas", () => {
+  it("tells once when a group spans more arenas than Ballast's program passes", async () => {
+    const chain = new FakeChain();
+    for (const at of Object.values(PHOENIX_GROUPS)) {
+      chain.arenas(at, 1);
+    }
+    const w = watching(chain);
+    await w.watch.tick();
+    expect(w.metrics.phoenixArenas.get({ group: "globalTraderIndex" })).toBe(1);
+    expect(w.metrics.phoenixArenas.get({ group: "activeTraderBuffer" })).toBe(1);
+    expect(w.alerts()).toEqual([]);
+    chain.arenas(PHOENIX_GLOBAL_TRADER_INDEX, 2);
+    await w.after(60_000);
+    await w.after(60_000);
+    expect(w.alerts()).toEqual([
+      expect.objectContaining({
+        kind: "phoenixArenas",
+        group: "globalTraderIndex",
+        address: PHOENIX_GLOBAL_TRADER_INDEX,
+        arenas: 2,
+        arenasBefore: 1,
+      }),
+    ]);
+    expect(w.metrics.phoenixArenas.get({ group: "globalTraderIndex" })).toBe(2);
+  });
+
+  it("tells of more than one arena at its first read too", async () => {
+    const chain = new FakeChain();
+    chain.arenas(PHOENIX_GLOBAL_TRADER_INDEX, 1);
+    chain.arenas(PHOENIX_ACTIVE_TRADER_BUFFER, 3);
+    const w = watching(chain);
+    await w.watch.tick();
+    expect(w.alerts()).toEqual([
+      expect.objectContaining({ group: "activeTraderBuffer", arenas: 3, arenasBefore: "unread" }),
+    ]);
+  });
+
+  it("says once when a header is missing or not Phoenix's, and tells nothing", async () => {
+    const chain = new FakeChain();
+    chain.stored.set(PHOENIX_GLOBAL_TRADER_INDEX, {
+      owner: KEY(9),
+      data: new Uint8Array(ARENAS_OFFSET + 2).fill(2),
+      lamports: 1n,
+    });
+    const w = watching(chain);
+    await w.watch.tick();
+    await w.after(60_000);
+    expect(w.said(/Phoenix group's header/).map(({ group }) => group)).toEqual([
+      "globalTraderIndex",
+      "activeTraderBuffer",
+    ]);
+    expect(w.alerts()).toEqual([]);
+    expect(w.metrics.phoenixArenas.get({ group: "globalTraderIndex" })).toBeUndefined();
   });
 });
 
