@@ -38,6 +38,7 @@ import { isAddress, type Address as SolanaAddress } from "@solana/kit";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { EXAMPLE_CAPITAL, useAccount } from "../account.js";
 import { EXAMPLE_DEBT, EXAMPLE_JLP, useWalletCheck } from "../check.js";
+import { useMine } from "../mine.js";
 import { EXAMPLE } from "../rpc.js";
 import { RouteLink } from "../shell.js";
 import { Flow } from "./Flow.js";
@@ -342,6 +343,7 @@ export function CheckResult({
 }) {
   const i18n = useI18n();
   const [attempt, setAttempt] = useState(0);
+  const account = useMine(wallet === EXAMPLE ? null : wallet);
   return (
     <>
       <Title>{i18n.t("check.result.title")}</Title>
@@ -355,6 +357,17 @@ export function CheckResult({
         </p>
       ) : (
         <Address address={wallet} label={i18n.t("check.address.label")} />
+      )}
+      {account === null ? null : (
+        // What the account holds isn't the wallet's: the check would read it as empty.
+        <Card title={i18n.t("check.owns.title")}>
+          <p>{i18n.t("check.owns.body")}</p>
+          <div className="actions">
+            <Button variant="primary" onClick={() => go({ screen: "account", account })}>
+              {i18n.t("check.owns.button")}
+            </Button>
+          </div>
+        </Card>
       )}
       <Checked key={attempt} wallet={wallet} go={go} retry={() => setAttempt((n) => n + 1)} />
     </>

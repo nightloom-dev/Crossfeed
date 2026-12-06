@@ -492,6 +492,10 @@ export const operations = {
   },
   "loan.borrow.amount.button": { ru: "Занять {amount}", en: "Borrow {amount}" },
   "loan.repay.amount.button": { ru: "Погасить {amount}", en: "Repay {amount}" },
+  "loan.borrow.next.button": {
+    ru: "Внести {amount} в маржу Phoenix",
+    en: "Add {amount} to Phoenix margin",
+  },
   "loan.borrow.where.note": {
     ru: "Занятые USDC ждут на счёте как свободные и ничего не приносят. Оттуда их можно внести в маржу Phoenix или вывести на кошелёк.",
     en: "Borrowed USDC waits in the account as free USDC and earns nothing. From there, add it to Phoenix margin or withdraw it.",

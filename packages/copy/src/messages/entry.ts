@@ -402,6 +402,15 @@ export const entry = {
   "check.table.today": { ru: "Сейчас", en: "Today" },
   "check.table.with": { ru: "С Crossfeed", en: "With Crossfeed" },
   "check.table.jlp.label": { ru: "JLP в залоге", en: "JLP as collateral" },
+  "check.owns.title": {
+    ru: "У этого кошелька есть счёт Crossfeed",
+    en: "This wallet owns a Crossfeed account",
+  },
+  "check.owns.body": {
+    ru: "JLP, заём и шорты этого счёта принадлежат счёту, а не кошельку, поэтому проверка их не видит. Их здоровье — на обзоре счёта.",
+    en: "That account holds its JLP, loan and shorts, not the wallet, so this check doesn’t count them. The account’s overview shows how they stand.",
+  },
+  "check.owns.button": { ru: "Открыть счёт Crossfeed", en: "Open its Crossfeed account" },
   "check.table.title": { ru: "Сейчас и с Crossfeed", en: "Today and with Crossfeed" },
   "check.table.loan.label": { ru: "Долг в Kamino", en: "Debt on Kamino" },
   "check.table.margin.label": {

@@ -26,11 +26,14 @@ export function Deposit({
   account,
   go,
   initial,
+  fromFree = false,
 }: {
   readonly account: Address;
   readonly go: Go;
   /** The amount the field starts with: where advice named one. */
   readonly initial?: string | undefined;
+  /** Whether it starts as margin from the account's free USDC: after a loan, for one. */
+  readonly fromFree?: boolean;
 }) {
   const i18n = useI18n();
   return (
@@ -56,6 +59,7 @@ export function Deposit({
             go={go}
             again={again}
             initial={initial ?? ""}
+            fromFree={fromFree && open.includes("phoenix")}
           />
         );
       }}
@@ -71,6 +75,7 @@ function Form({
   go,
   again,
   initial,
+  fromFree: startFree,
 }: {
   readonly funds: Funds;
   readonly wallet: Address;
@@ -79,13 +84,14 @@ function Form({
   readonly go: Go;
   readonly again: () => void;
   readonly initial: string;
+  readonly fromFree: boolean;
 }) {
   const i18n = useI18n();
   const { state, send } = useTransaction();
-  const [to, setTo] = useState<Destination>(first);
+  const [to, setTo] = useState<Destination>(startFree ? "phoenix" : first);
   const [text, setText] = useState(initial);
   // Margin may come from the USDC the account already holds: what it borrowed, for one.
-  const [fromFree, setFromFree] = useState(false);
+  const [fromFree, setFromFree] = useState(startFree);
   // The amount sent for signature: what the success screen names, whatever the field holds.
   const [signed, setSigned] = useState<bigint | null>(null);
   // The account as the preview showed it after signing, and whether it left the hedge short.

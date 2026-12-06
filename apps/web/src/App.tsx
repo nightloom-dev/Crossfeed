@@ -183,7 +183,13 @@ export function App() {
             ) : route.screen === "account" &&
               route.page === "deposit" &&
               isAddress(route.account) ? (
-              <Deposit key={route.account} account={route.account} go={go} initial={route.amount} />
+              <Deposit
+                key={route.account}
+                account={route.account}
+                go={go}
+                initial={route.amount}
+                fromFree={route.fromFree === true}
+              />
             ) : route.screen === "account" && OwnerPage !== null && isAddress(route.account) ? (
               <OwnerPage key={route.account} account={route.account} go={go} />
             ) : route.screen === "account" && named(route.account) ? (

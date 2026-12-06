@@ -10,6 +10,7 @@ import type { Address } from "@solana/kit";
 import { useState } from "react";
 import { useStaleReason } from "../account.js";
 import {
+  amountText,
   DECIMALS,
   type Funds,
   type LoanMove,
@@ -101,6 +102,22 @@ function Form({
         go={go}
         again={{ label: i18n.t("loan.more.button"), run: again }}
         after={signedAfter}
+        // Borrowed USDC earns nothing where it waits: the step it is borrowed for, offered.
+        next={
+          borrowing
+            ? {
+                label: i18n.t("loan.borrow.next.button", { amount: usdc(sent) }),
+                run: () =>
+                  go({
+                    screen: "account",
+                    account,
+                    page: "deposit",
+                    amount: amountText(sent),
+                    fromFree: true,
+                  }),
+              }
+            : undefined
+        }
       />
     );
   }

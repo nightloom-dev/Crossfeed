@@ -130,6 +130,11 @@ test("the owner borrows against the collateral, then the loan is taken", async (
   await sign(page);
   await expect(page.getByRole("heading", { name: "Loan taken" })).toBeVisible();
   expect(served.sent).toHaveLength(1);
+  // What it was borrowed for, a button away: margin from the account's free USDC.
+  await page.getByRole("button", { name: /^Add 500\sUSDC to Phoenix margin$/u }).click();
+  await expect(page).toHaveURL(/\/deposit\?amount=500&from=free$/u);
+  await expect(page.getByRole("radio", { name: /^Phoenix margin/u })).toBeChecked();
+  await expect(amount(page)).toHaveValue("500");
 });
 
 test("turning the autopilot off is previewed, signed, and waits for its delay", async ({
@@ -542,6 +547,19 @@ test("the overview shows how much of JLP's crypto the hedge covers, and the owne
   // One order, on ETH's market only: the SOL short is left as it is.
   expect(served.sent).toHaveLength(1);
   expect([...drifted.lots.entries()].filter(([, lots]) => lots !== 0n)).toHaveLength(2);
+});
+
+test("checking a wallet that owns an account leads to the account, which holds its money", async ({
+  page,
+}) => {
+  const chain = await ownerChain();
+  await serve(page, chain);
+  await open(page, `/check/${OWNER}`);
+  await expect(
+    page.getByRole("heading", { name: "This wallet owns a Crossfeed account" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Open its Crossfeed account" }).click();
+  await expect(page).toHaveURL(new RegExp(`/account/${chain.account}$`, "u"));
 });
 
 test("an opening stopped before its shorts goes on from there, without paying twice", async ({

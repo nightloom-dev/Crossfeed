@@ -258,6 +258,7 @@ export interface MessageArgs {
   readonly "loan.borrow.cost.note": { readonly rate: string; readonly yearly: string };
   readonly "loan.borrow.done.body": { readonly amount: string };
   readonly "loan.borrow.limited": { readonly max: string };
+  readonly "loan.borrow.next.button": { readonly amount: string };
   readonly "loan.repay.amount.button": { readonly amount: string };
   readonly "loan.repay.done.body": { readonly amount: string };
   readonly "money.earningShare": { readonly amount: string; readonly loan: "no" | "yes"; readonly share: string };

@@ -23,6 +23,14 @@ describe("routes", () => {
     ],
     ["/account/example?show=autopilot", { screen: "account", account: "example" }],
     ["/account/abc/deposit/", { screen: "account", account: "abc", page: "deposit" }],
+    [
+      "/account/abc/deposit?amount=12.5&from=free",
+      { screen: "account", account: "abc", page: "deposit", amount: "12.5", fromFree: true },
+    ],
+    [
+      "/account/abc/deposit?amount=x&from=else",
+      { screen: "account", account: "abc", page: "deposit" },
+    ],
     ["/account/abc/autopilot", { screen: "account", account: "abc", page: "autopilot" }],
     ["/account/abc/withdraw", { screen: "account", account: "abc", page: "withdraw" }],
     ["/account/abc/loan", { screen: "account", account: "abc", page: "loan" }],

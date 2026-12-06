@@ -38,6 +38,8 @@ export type Route =
       readonly show?: "autopilot";
       /** The amount a deposit starts with, as typed: where advice names one (`?amount=388`). */
       readonly amount?: string;
+      /** A deposit of the account's own free USDC to Phoenix margin (`?from=free`). */
+      readonly fromFree?: true;
     };
 
 /** The route of a path, which may end with its query: `/account/x/history?show=autopilot`. */
@@ -67,9 +69,31 @@ export function parseRoute(location: string): Route {
       ? { screen: "account", account: name }
       : match[3] === "history" && new URLSearchParams(search).get("show") === "autopilot"
         ? { screen: "account", account: name, page: "history", show: "autopilot" }
-        : match[3] === "deposit" && /^\d+(?:\.\d+)?$/u.test(amountOf(search))
-          ? { screen: "account", account: name, page: "deposit", amount: amountOf(search) }
+        : match[3] === "deposit"
+          ? {
+              screen: "account",
+              account: name,
+              page: "deposit",
+              ...(/^\d+(?:\.\d+)?$/u.test(amountOf(search)) ? { amount: amountOf(search) } : {}),
+              ...(new URLSearchParams(search).get("from") === "free" ? { fromFree: true } : {}),
+            }
           : { screen: "account", account: name, page: match[3] as AccountPage };
+}
+
+/** The query of an account's route: what its page starts with, if anything. */
+function queryOf(route: Extract<Route, { readonly screen: "account" }>): string {
+  const query = new URLSearchParams();
+  if (route.show !== undefined) {
+    query.set("show", route.show);
+  }
+  if (route.amount !== undefined) {
+    query.set("amount", route.amount);
+  }
+  if (route.fromFree === true) {
+    query.set("from", "free");
+  }
+  const text = query.toString();
+  return text === "" ? "" : `?${text}`;
 }
 
 /** The amount in a query, or nothing. */
@@ -84,7 +108,7 @@ export function formatRoute(route: Route): string {
     case "wallet-check":
       return "/check";
     case "account":
-      return `/account/${encodeURIComponent(route.account)}${route.page === undefined ? "" : `/${route.page}`}${route.show === undefined ? "" : `?show=${route.show}`}${route.amount === undefined ? "" : `?amount=${route.amount}`}`;
+      return `/account/${encodeURIComponent(route.account)}${route.page === undefined ? "" : `/${route.page}`}${queryOf(route)}`;
     case "connect":
     case "new":
     case "crash-test":
