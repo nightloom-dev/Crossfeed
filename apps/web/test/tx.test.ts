@@ -252,6 +252,21 @@ describe("run, when the RPC stops answering once the wallet has signed", () => {
   });
 });
 
+describe("a wallet short of SOL", () => {
+  it("is named for what it is, from the runtime's error or the system program's log", () => {
+    expect(problemOf(undefined, "InsufficientFundsForFee")).toEqual({ kind: "sol" });
+    expect(problemOf(undefined, { InsufficientFundsForRent: { account_index: 0 } })).toEqual({
+      kind: "sol",
+    });
+    expect(
+      problemOf(undefined, { InstructionError: [0, { Custom: 1 }] }, [
+        "Transfer: insufficient lamports 1000, need 2039280",
+      ]),
+    ).toEqual({ kind: "sol" });
+    expect(problemText(createI18n("en"), { kind: "sol" })).toMatch(/enough SOL/u);
+  });
+});
+
 describe("problemText", () => {
   const i18n = createI18n("en");
   const said = (name: string) => {

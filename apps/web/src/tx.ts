@@ -55,6 +55,8 @@ export type Problem =
    * transaction pays to match (T-87).
    */
   | { readonly kind: "compute" }
+  /** The wallet hasn't the SOL for the fee, or for the rent of an account the step creates. */
+  | { readonly kind: "sol" }
   /** The RPC did not answer. */
   | { readonly kind: "rpc" }
   /**
@@ -232,6 +234,9 @@ export function problemOf(
     typeof raw === "string"
       ? raw
       : JSON.stringify(raw, (_, value) => (typeof value === "bigint" ? Number(value) : value));
+  if (NO_SOL.test(said) || logs.some((line) => NO_LAMPORTS.test(line))) {
+    return { kind: "sol" };
+  }
   const failure = failureIn(logs);
   const what = failure?.what ?? innermost(raw);
   const who = failure === undefined ? undefined : (PROGRAMS.get(failure.program) ?? undefined);
@@ -261,6 +266,10 @@ const PROGRAMS: ReadonlyMap<string, Venue | "ballast"> = new Map([
 
 const VENUE_NAMES = { kamino: "Kamino", phoenix: "Phoenix", ballast: "Crossfeed" } as const;
 
+/** The runtime's word for a payer short of SOL: for the fee, for rent, or with none at all. */
+const NO_SOL = /\b(?:InsufficientFundsForFee|InsufficientFundsForRent|AccountNotFound)\b/u;
+/** The system program's, when an account the step creates can't be paid for. */
+const NO_LAMPORTS = /insufficient lamports/u;
 const FAILED = /^Program (\w+) failed: (.+)$/u;
 const CUSTOM = /custom program error: 0x([0-9a-f]+)/iu;
 /** Anchor's line before a refusal: `AnchorError occurred. Error Code: ReserveStale. …`. */
@@ -324,6 +333,7 @@ export function reportOf(problem: Problem): { short: string; full: string } | nu
   switch (problem.kind) {
     case "rpc":
     case "unknown":
+    case "sol":
       return null;
     case "program":
       return explained(problem)
@@ -426,6 +436,8 @@ export function problemText(i18n: I18n, problem: Problem, landed = false): strin
       return i18n.t("error.rpcUnavailable");
     case "unknown":
       return i18n.t("error.outcomeUnknown");
+    case "sol":
+      return i18n.t("error.notEnoughSol");
     case "program": {
       const said = programText(i18n, problem.error);
       return said === null

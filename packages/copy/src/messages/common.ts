@@ -297,6 +297,10 @@ export const common = {
     ru: "Цена ушла дальше допустимого проскальзывания, и транзакция не прошла. Деньги на месте. Обновите превью и попробуйте снова.",
     en: "The price moved past your slippage limit, so the transaction didn’t go through. Your funds haven’t moved. Refresh the preview and try again.",
   },
+  "error.notEnoughSol": {
+    ru: "На кошельке не хватает SOL на комиссию сети и ренту этого шага. Пополните его немного и попробуйте снова: ничего не изменилось.",
+    en: "Your wallet doesn’t have enough SOL for this step’s network fee and rent. Add a little SOL to it and try again: nothing has changed.",
+  },
   "error.outcomeUnknown": {
     ru: "Solana перестала отвечать уже после отправки, поэтому неизвестно, прошла ли транзакция. Проверьте её на Solscan, прежде чем подписывать снова.",
     en: "Solana stopped answering after the transaction was sent, so it isn’t known whether it went through. Check it on Solscan before you sign again.",
