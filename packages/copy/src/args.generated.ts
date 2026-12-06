@@ -304,6 +304,7 @@ export interface MessageArgs {
   readonly "strategy.hedgeDrift.body": { readonly drift: string };
   readonly "strategy.hedgedJlp.borrowCap.body": { readonly load: string };
   readonly "strategy.hedgedJlp.partial.summary": { readonly hedged: string; readonly unhedged: string };
+  readonly "strategy.open.resume.body": { readonly amount: string };
   readonly "strategy.preview.multiTx.body": { readonly count: number };
   readonly "strategy.preview.negativeYield.body": { readonly rate: string };
   readonly "strategy.preview.unhedged.body": { readonly asset: string; readonly value: string };

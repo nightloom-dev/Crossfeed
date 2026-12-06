@@ -544,6 +544,31 @@ test("the overview shows how much of JLP's crypto the hedge covers, and the owne
   expect([...drifted.lots.entries()].filter(([, lots]) => lots !== 0n)).toHaveLength(2);
 });
 
+test("an opening stopped before its shorts goes on from there, without paying twice", async ({
+  page,
+}) => {
+  // 4,000 JLP on Kamino, a loan and margin, no short: the tab closed after step 3.
+  const stopped = await ownerChain();
+  stopped.lots.clear();
+  const served = await serve(page, stopped);
+  served.afterSend = (wire) => {
+    for (const order of placed(wire, stopped)) {
+      stopped.lots.set(order.assetId, (stopped.lots.get(order.assetId) ?? 0n) - order.baseLots);
+    }
+  };
+  await connectWallet(page, OWNER);
+  await open(page, `/account/${stopped.account}/strategy`);
+  await expect(page.getByRole("heading", { name: "Finish opening the strategy" })).toBeVisible();
+  await page.getByRole("button", { name: "Continue opening" }).click();
+  const step = page.locator(".card-strategy-step");
+  // The collateral is there: its step passes without the wallet.
+  await expect(step.getByRole("heading", { name: /^Add 4,000\sJLP to Kamino/u })).toBeVisible();
+  await step.getByRole("button", { name: /^Sign step \d$/u }).click();
+  await expect(step.getByRole("heading", { name: /^Borrow / })).toBeVisible();
+  expect(await signaturesAsked(page)).toBe(0);
+  expect(served.sent).toHaveLength(0);
+});
+
 test("rebalancing two missing shorts asks for both, even once the first leaves the list", async ({
   page,
 }) => {

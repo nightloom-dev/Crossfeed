@@ -10,6 +10,7 @@ import {
   type Account,
   ASSETS,
   type Asset,
+  hasPositions,
   hedgeRatio,
   KAMINO,
   type OpeningPlan,
@@ -118,6 +119,27 @@ function Wizard({
         <p>{i18n.t("funds.noVenue.body")}</p>
         <div className="actions">
           <Button onClick={() => go({ screen: "new" })}>{i18n.t("create.resume.button")}</Button>
+        </div>
+      </Card>
+    );
+  }
+  // Opening stopped before its shorts (a reload, a closed tab): it goes on from the JLP on
+  // Kamino, each step that is done skipped.
+  const resumed =
+    !hasPositions(model) && model.jlp > 0n ? planFor(funds, model.jlp / 1_000n) : null;
+  if (resumed !== null) {
+    const jlp = model.jlp / 1_000n;
+    return (
+      <Card title={i18n.t("strategy.open.resume.title")}>
+        <p>
+          {i18n.t("strategy.open.resume.body", {
+            amount: i18n.token(jlp, DECIMALS, { symbol: "JLP" }),
+          })}
+        </p>
+        <div className="actions">
+          <Button variant="primary" onClick={() => setOpening({ amount: jlp, plan: resumed })}>
+            {i18n.t("strategy.open.resume.button")}
+          </Button>
         </div>
       </Card>
     );
@@ -362,19 +384,32 @@ function Opening({
         body: i18n.t("strategy.step.collateral.body", {
           amount: i18n.token(amount, DECIMALS, { symbol: "JLP" }),
         }),
-        build: () => depositInstructions(latest.current, wallet, "kamino", amount),
+        // Done already when the account holds the JLP: opening resumed after this step.
+        build: async () =>
+          latest.current.reading.model.jlp >= amount * 1_000n
+            ? null
+            : depositInstructions(latest.current, wallet, "kamino", amount),
       },
       {
         id: "loan",
         label: i18n.t("strategy.step.loan.label", { amount: loanUsdc }),
         body: i18n.t("strategy.step.loan.body", { amount: loanUsdc }),
-        build: () => loanInstructions(latest.current, wallet, "borrow", plan.loan),
+        // What the debt lacks of the loan: resumed, a loan already taken isn't taken twice.
+        build: async () => {
+          const left = lacking(plan.loan, latest.current.reading.model.debt);
+          return left === 0n ? null : loanInstructions(latest.current, wallet, "borrow", left);
+        },
       },
       {
         id: "margin",
         label: i18n.t("strategy.step.margin.label", { amount: loanUsdc }),
         body: i18n.t("strategy.step.margin.body", { amount: loanUsdc }),
-        build: () => depositInstructions(latest.current, wallet, "phoenix", plan.loan, true),
+        build: async () => {
+          const left = lacking(plan.loan, latest.current.reading.model.margin);
+          return left === 0n
+            ? null
+            : depositInstructions(latest.current, wallet, "phoenix", left, true);
+        },
       },
       // ponytail: a short a transaction; pack them (the close-all tool's `pack`) if three
       // signatures prove a burden.
@@ -856,4 +891,13 @@ function StepCard({
       {body}
     </Card>
   );
+}
+
+/**
+ * What `has` lacks of `wanted`, both in millionths of USDC: nothing within a hundredth of it,
+ * which prices moving between two readings of a resumed opening account for.
+ */
+function lacking(wanted: bigint, has: bigint): bigint {
+  const left = wanted - has;
+  return left * 100n <= wanted ? 0n : left;
 }

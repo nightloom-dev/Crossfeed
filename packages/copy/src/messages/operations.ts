@@ -123,6 +123,15 @@ export const operations = {
     ru: "Счёт уже открыт",
     en: "The account is already open",
   },
+  "strategy.open.resume.title": {
+    ru: "Закончить открытие стратегии",
+    en: "Finish opening the strategy",
+  },
+  "strategy.open.resume.body": {
+    ru: "На залоге в Kamino {amount}, а шортов ещё нет. Открытие продолжится отсюда: сделанные шаги пропускаются, ничего не повторяется.",
+    en: "{amount} is on Kamino as collateral and there are no shorts yet. Opening goes on from there: the steps already done are skipped, nothing is done twice.",
+  },
+  "strategy.open.resume.button": { ru: "Продолжить открытие", en: "Continue opening" },
   "strategy.open.resume.note": {
     ru: "Если уйти посередине, сделанное останется на счёте. Недостающие шорты поставит «Пересобрать хедж»; остальное двигают «Средства» и «Заём в Kamino»; «Закрыть всё» отменит всё целиком.",
     en: "If you leave midway, what is done stays in the account. Rebalance hedge places the missing shorts; Funds and Kamino loan move the rest; Close everything undoes it all.",
