@@ -365,6 +365,14 @@ export const account = {
     ru: "Пример, а не чей-то счёт: «{strategy}» с плечом 2× на {capital}. Цены условные.",
     en: "An example, not anyone’s account: {strategy} at 2× on {capital}. Prices are illustrative.",
   },
+  "account.unfinished.title": {
+    ru: "Создание счёта не закончено",
+    en: "The account isn’t finished",
+  },
+  "account.unfinished.body": {
+    ru: "Phoenix для него ещё не открыт: пока он не открыт, хеджа нет и автопилоту некуда переносить деньги. Оставшиеся шаги — по подписи на каждый.",
+    en: "Phoenix isn’t opened for it yet: until it is, there is no hedge and the autopilot has nowhere to move money. The steps left take a signature each.",
+  },
   "account.demo.create.button": { ru: "Создать свой счёт", en: "Create your account" },
   "account.demo.atOne.note": {
     ru: "Сейчас стратегия открывается только с плечом 1×: ≈ {atOne} годовых при тех же ставках, а не ≈ {atTwo}.",

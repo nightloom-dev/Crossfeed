@@ -50,6 +50,8 @@ export interface AccountShown {
   readonly hedge: HedgeShown;
   /** Today's rates the yield is estimated at, funding weighted for its shorts; `null`: the example's. */
   readonly rates: Rates | null;
+  /** Created without Phoenix: its creation stopped before Phoenix was opened for it. */
+  readonly unfinished: boolean;
 }
 
 /** The hedge beside JLP's crypto, beyond the share the state gives. */
@@ -118,6 +120,8 @@ interface Held {
   readonly unsupported: readonly string[];
   /** The strategy's assets the account has no market for. */
   readonly unpinned: readonly Asset[];
+  /** Phoenix isn't opened for the account: its creation stopped half-way. */
+  readonly unfinished?: boolean;
   /** Billionths of each asset in one base lot of its Phoenix market (`lotSizes`). */
   readonly lots?: PerAsset<bigint>;
 }
@@ -144,6 +148,7 @@ export function shown(held: Held, rule: Rule, today: LiveRates | null = null): A
           rates ?? undefined,
         ),
     unsupported: held.unsupported,
+    unfinished: held.unfinished === true,
     hedge: hedgeShown(model, jlp, prices, held.unpinned, held.lots),
     rates,
   };
@@ -305,6 +310,7 @@ async function read(address: Address): Promise<(Held & { readonly readAt: number
     pendingAt: account.pending === null ? null : Number(account.pending.effectiveAt) * 1_000,
     unsupported: reading.unsupported,
     unpinned: unpinnedIn(account),
+    unfinished: account.trading === null,
     lots: lotSizes(positions.markets),
     readAt,
   };

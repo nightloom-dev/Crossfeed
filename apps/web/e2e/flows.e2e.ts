@@ -263,9 +263,9 @@ test("the first screen stays within its budget of code", async ({ page }) => {
   // Compressed, in kB: what a visitor's browser fetches before the home page works. The UI
   // text of both languages is part of it, and so is the home page's field of lines
   // (`flowField.ts`, `flowPaint.ts`), the last 4 kB: the graphics card draws it, and the
-  // price moves it by itself until a visitor takes it; and 1 kB reads today's rates
-  // (`rates.ts`) for an account's yield.
-  expect(Math.round(sizes.script / 1_000)).toBeLessThanOrEqual(250);
+  // price moves it by itself until a visitor takes it; and 2 kB read today's rates
+  // (`rates.ts`) and say what an owner must do: a drifted hedge, an unfinished account.
+  expect(Math.round(sizes.script / 1_000)).toBeLessThanOrEqual(251);
   expect(Math.round(sizes.style / 1_000)).toBeLessThanOrEqual(20);
   expect(sizes.script).toBeGreaterThan(0);
 });

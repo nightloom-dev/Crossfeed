@@ -115,6 +115,7 @@ function Read({
   readonly go: Go;
 }) {
   const i18n = useI18n();
+  const { connected } = useWallet();
   switch (state.status) {
     case "loading":
       return <ReadingCards>{i18n.t("account.loading")}</ReadingCards>;
@@ -184,6 +185,11 @@ function Read({
             )
           }
           lastAction={<LastAction account={account} />}
+          finish={
+            account !== EXAMPLE && state.account.owner === connected?.address
+              ? () => go({ screen: "new" })
+              : null
+          }
           autopilotLinks={
             <>
               <RouteLink
@@ -335,6 +341,7 @@ function Overview({
   evenOutLink,
   autopilotLinks,
   lastAction,
+  finish,
 }: {
   readonly shown: AccountShown;
   /** Where an empty account opens a strategy; `null` for the example. */
@@ -347,6 +354,8 @@ function Overview({
   readonly since: ReactNode;
   /** Where a hedge that drifted from JLP's crypto is brought back; `null` for the example. */
   readonly rebalanceLink: ReactNode;
+  /** Where the owner of an account left half-created finishes it; `null` for anyone else. */
+  readonly finish: (() => void) | null;
   /** Where an oversized short is evened out: the JLP to add, in the deposit form; `null` if none. */
   readonly evenOutLink: ReactNode;
   /** Where the autopilot card leads: its settings and what it has done. */
@@ -378,7 +387,17 @@ function Overview({
       {shown.unsupported.length > 0 ? (
         <p className="note">{i18n.t("check.phoenix.unsupported")}</p>
       ) : null}
-      {state === null || view === null ? (
+      {shown.unfinished && finish !== null ? (
+        // Kamino without Phoenix: nothing can be hedged or moved until Phoenix is opened.
+        <Card title={i18n.t("account.unfinished.title")} className="card-empty">
+          <p>{i18n.t("account.unfinished.body")}</p>
+          <div className="actions">
+            <Button variant="primary" onClick={finish}>
+              {i18n.t("create.resume.button")}
+            </Button>
+          </div>
+        </Card>
+      ) : state === null || view === null ? (
         <Card title={i18n.t("account.empty.title")} className="card-empty">
           <p>{i18n.t("account.empty.body")}</p>
           {openStrategy === null || addFunds === null ? null : (

@@ -713,6 +713,23 @@ test.describe("Phoenix's API, asked before the first signature", () => {
   }
 });
 
+test("an account left without Phoenix says so on its overview, and its owner finishes it", async ({
+  page,
+}) => {
+  const { fresh, created } = await beforeCreation();
+  created();
+  await serve(page, fresh);
+  await connectWallet(page, OWNER);
+  await open(page, `/account/${fresh.account}`);
+  await expect(page.getByRole("heading", { name: "The account isn’t finished" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add funds" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Finish creating the account" }).click();
+  await expect(page.getByRole("heading", { name: "Register on Phoenix" })).toBeVisible();
+  // Connecting again leads there too, not to an account that looks empty.
+  await open(page, "/connect");
+  await expect(page).toHaveURL(/\/new$/u);
+});
+
 test("an account without Phoenix is sent from the strategy to finish its creation", async ({
   page,
 }) => {

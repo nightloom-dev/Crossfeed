@@ -2,9 +2,9 @@
  * `/connect`: the wallets found on the page, and where a connected owner goes next: to
  * their account, or to create one; or a look at an account without a wallet.
  */
-import { findOwnerAccounts } from "@ballast/sdk";
+import { decodeBallastAccount, findOwnerAccounts } from "@ballast/sdk";
 import { Button, Icon, useI18n } from "@ballast/ui";
-import { isAddress, type Address as SolanaAddress } from "@solana/kit";
+import { getBase64Encoder, isAddress, type Address as SolanaAddress } from "@solana/kit";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { accountReading } from "../account.js";
 import type { Route } from "../route.js";
@@ -197,6 +197,18 @@ function Look({ go }: { readonly go: Go }) {
   );
 }
 
+/** Whether `account`'s creation is finished: its last step opens Phoenix for it. */
+async function finished(account: SolanaAddress): Promise<boolean> {
+  const {
+    value: [stored],
+  } = await rpc.getMultipleAccounts([account], { encoding: "base64" }).send();
+  return (
+    stored !== null &&
+    stored !== undefined &&
+    decodeBallastAccount(getBase64Encoder().encode(stored.data[0]) as Uint8Array).trading !== null
+  );
+}
+
 /** Sends a connected owner on: to their account if they have one, to create it if not. */
 function Onward({ owner, go }: { readonly owner: SolanaAddress; readonly go: Go }) {
   const i18n = useI18n();
@@ -207,18 +219,27 @@ function Onward({ owner, go }: { readonly owner: SolanaAddress; readonly go: Go 
     let live = true;
     setFailed(false);
     // ponytail: the owner's first account; a choice at /accounts when owners have several.
-    findOwnerAccounts(rpc, owner).then(
-      ([account]) => {
-        if (live) {
-          go(account === undefined ? { screen: "new" } : { screen: "account", account }, true);
-        }
-      },
-      () => {
-        if (live) {
-          setFailed(true);
-        }
-      },
-    );
+    findOwnerAccounts(rpc, owner)
+      .then(async ([account]) => ({
+        account,
+        finished: account !== undefined && (await finished(account)),
+      }))
+      .then(
+        ({ account, finished: done }) => {
+          if (live) {
+            // One whose creation stopped half-way goes on with it: `/new` reads where it stopped.
+            go(
+              account === undefined || !done ? { screen: "new" } : { screen: "account", account },
+              true,
+            );
+          }
+        },
+        () => {
+          if (live) {
+            setFailed(true);
+          }
+        },
+      );
     return () => {
       live = false;
     };
