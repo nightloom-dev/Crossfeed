@@ -33,7 +33,7 @@ import {
 import { useCallback, useRef, useState } from "react";
 import { forgetAccounts } from "./account.js";
 import { rpc } from "./rpc.js";
-import { signTransaction } from "./wallet.js";
+import { signTransaction, WrongWallet } from "./wallet.js";
 
 /** Why a transaction did not go through. */
 export type Problem =
@@ -57,6 +57,8 @@ export type Problem =
   | { readonly kind: "compute" }
   /** The wallet hasn't the SOL for the fee, or for the rent of an account the step creates. */
   | { readonly kind: "sol" }
+  /** The wallet connected now isn't the account's owner, who signs. */
+  | { readonly kind: "wallet" }
   /** The RPC did not answer. */
   | { readonly kind: "rpc" }
   /**
@@ -139,7 +141,10 @@ export async function run(
   let signed: Uint8Array;
   try {
     signed = await on.sign(unsigned);
-  } catch {
+  } catch (error) {
+    if (error instanceof WrongWallet) {
+      return { phase: "failed", busy: false, problem: { kind: "wallet" }, landed: false };
+    }
     // The Wallet Standard has no code for a refusal: whatever the wallet throws, nothing was signed.
     return { phase: "rejected", busy: false };
   }
@@ -334,6 +339,7 @@ export function reportOf(problem: Problem): { short: string; full: string } | nu
     case "rpc":
     case "unknown":
     case "sol":
+    case "wallet":
       return null;
     case "program":
       return explained(problem)
@@ -411,7 +417,12 @@ export function useTransaction(): {
     async (payer: Address, instructions: readonly Instruction[], submit?: Submit) => {
       setState({ phase: "idle", busy: true });
       const end = await run(
-        { rpc, sign: signTransaction, ...(submit === undefined ? {} : { submit }) },
+        {
+          rpc,
+          // Signed by the payer only: another wallet connected since is said as such.
+          sign: (unsigned) => signTransaction(unsigned, payer),
+          ...(submit === undefined ? {} : { submit }),
+        },
         payer,
         instructions,
         setState,
@@ -442,6 +453,8 @@ export function problemText(i18n: I18n, problem: Problem, landed = false): strin
       return i18n.t("error.outcomeUnknown");
     case "sol":
       return i18n.t("error.notEnoughSol");
+    case "wallet":
+      return i18n.t("error.wrongWallet");
     case "program": {
       const said = programText(i18n, problem.error);
       return said === null

@@ -27,10 +27,11 @@ import {
   Stepper,
   stateChange,
   TxStatus,
+  useAnnounce,
   useI18n,
 } from "@ballast/ui";
 import type { Address, Instruction } from "@solana/kit";
-import { type ReactNode, useMemo, useRef, useState } from "react";
+import { type ReactNode, useId, useMemo, useRef, useState } from "react";
 import { forgetAccounts } from "../account.js";
 import {
   DECIMALS,
@@ -867,6 +868,10 @@ function StepCard({
   const [problem, setProblem] = useState<string | null>(null);
   /** Whether Phoenix filled only part of the step's order, once its transaction landed. */
   const [landed, setLanded] = useState<"no" | "part">("no");
+  // Clearing a crossed book: its block stays, busy, until the transaction ends.
+  const [uncrossing, setUncrossing] = useState(false);
+  const announce = useAnnounce();
+  const signId = useId();
   // Each step takes the place of the button that signed the one before: focus comes here.
   const headingId = useFocusedHeading(focus);
   const sign = async () => {
@@ -885,6 +890,8 @@ function StepCard({
         // Confirmed whole, the step is done: the next one asks at once, no "Continue" between.
         if ((await step.verify?.()) === false) {
           setLanded("part");
+          // "Confirmed" was read out a moment ago: the order is not whole, and that is said too.
+          announce(i18n.t("strategy.step.partial.body"));
         } else {
           done();
         }
@@ -901,27 +908,43 @@ function StepCard({
   };
   const { uncross } = step;
   // The order did not fit past a crossed book, and this step can clear it.
-  const crossed = uncross !== undefined && state.problem?.kind === "compute";
+  const crossed = uncross !== undefined && (uncrossing || state.problem?.kind === "compute");
   const body = (
     <>
       {landed === "part" ? (
         <StatusLine tone="warning">{i18n.t("strategy.step.partial.body")}</StatusLine>
       ) : null}
       <div className="actions">
-        <Button variant="primary" busy={state.busy || preparing} onClick={() => void sign()}>
+        <Button
+          id={signId}
+          variant="primary"
+          busy={state.busy || preparing}
+          onClick={() => void sign()}
+        >
           {number === null
             ? step.label
             : i18n.t("strategy.step.sign.button", { number: String(number) })}
         </Button>
       </div>
-      <TxStatus phase={state.phase} />
+      {/* A part filled isn't "Confirmed": the warning above says what it is. */}
+      {landed === "part" ? null : <TxStatus phase={state.phase} />}
       <SigningNote state={state} />
       {state.phase === "confirmed" ? null : <TxLink signature={state.signature} />}
       {crossed ? (
         <>
           <StatusLine tone="warning">{i18n.t("strategy.short.crossed.body")}</StatusLine>
           <div className="actions">
-            <Button busy={state.busy} onClick={() => void send(wallet, uncross())}>
+            <Button
+              busy={state.busy}
+              onClick={() => {
+                setUncrossing(true);
+                void send(wallet, uncross()).finally(() => {
+                  setUncrossing(false);
+                  // The book is clear: the step's own button is what to press next.
+                  document.getElementById(signId)?.focus();
+                });
+              }}
+            >
               {i18n.t("strategy.short.uncross.button")}
             </Button>
           </div>

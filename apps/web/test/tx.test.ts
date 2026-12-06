@@ -11,6 +11,7 @@ import {
 import { createI18n } from "@ballast/ui";
 import { address, getAddressEncoder } from "@solana/kit";
 import { describe, expect, it, vi } from "vitest";
+import { WrongWallet } from "../src/wallet.js";
 
 vi.stubGlobal("location", { origin: "https://app.example" });
 const { problemOf, problemText, reportOf, run } = await import("../src/tx.js");
@@ -144,6 +145,19 @@ describe("run", () => {
     expect(await run({ rpc, sign: refuse }, PAYER, INSTRUCTIONS, () => {})).toEqual({
       phase: "rejected",
       busy: false,
+    });
+    expect(sent).toEqual([]);
+  });
+
+  it("says when the wallet connected isn't the payer, and sends nothing", async () => {
+    const { rpc, sent } = rpcSaying(OK);
+    const other = async () =>
+      Promise.reject(new WrongWallet("the connected wallet isn't the signer"));
+    expect(await run({ rpc, sign: other }, PAYER, INSTRUCTIONS, () => {})).toEqual({
+      phase: "failed",
+      busy: false,
+      problem: { kind: "wallet" },
+      landed: false,
     });
     expect(sent).toEqual([]);
   });
