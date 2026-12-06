@@ -390,7 +390,13 @@ export function CheckResult({
           </div>
         </Card>
       )}
-      <Checked key={attempt} wallet={wallet} go={go} retry={() => setAttempt((n) => n + 1)} />
+      <Checked
+        key={attempt}
+        wallet={wallet}
+        go={go}
+        retry={() => setAttempt((n) => n + 1)}
+        owns={account !== null}
+      />
     </>
   );
 }
@@ -399,10 +405,13 @@ function Checked({
   wallet,
   go,
   retry,
+  owns,
 }: {
   readonly wallet: SolanaAddress | typeof EXAMPLE;
   readonly go: Go;
   readonly retry: () => void;
+  /** The wallet owns a Crossfeed account: it isn't offered to create one. */
+  readonly owns: boolean;
 }) {
   const i18n = useI18n();
   const state = useWalletCheck(wallet);
@@ -418,17 +427,19 @@ function Checked({
       </ReadError>
     );
   }
-  return <Found check={state.check} go={go} example={wallet === EXAMPLE} />;
+  return <Found check={state.check} go={go} example={wallet === EXAMPLE} owns={owns} />;
 }
 
 function Found({
   check,
   go,
   example,
+  owns,
 }: {
   readonly check: WalletCheck;
   readonly go: Go;
   readonly example: boolean;
+  readonly owns: boolean;
 }) {
   const i18n = useI18n();
   const { kamino, phoenix } = check.positions;
@@ -439,9 +450,11 @@ function Found({
       <Card title={i18n.t("check.empty.title")}>
         <p>{i18n.t("check.empty.body")}</p>
         <div className="actions">
-          <Button variant="primary" onClick={() => go({ screen: "new" })}>
-            {i18n.t("check.create.button")}
-          </Button>
+          {owns ? null : (
+            <Button variant="primary" onClick={() => go({ screen: "new" })}>
+              {i18n.t("check.create.button")}
+            </Button>
+          )}
           <RouteLink className="button button-regular" to={{ screen: "wallet-check" }} go={go}>
             {i18n.t("check.another.button")}
           </RouteLink>
@@ -462,7 +475,7 @@ function Found({
         <KaminoCard key={holding.address} holding={holding} alone={check.kaminoAlone[i] ?? null} />
       ))}
       {trading.length > 0 ? <PhoenixCard check={check} /> : null}
-      <BallastCard check={check} go={go} example={example} />
+      <BallastCard check={check} go={go} example={example} owns={owns} />
     </div>
   );
 }
@@ -583,10 +596,12 @@ function BallastCard({
   check,
   go,
   example,
+  owns,
 }: {
   readonly check: WalletCheck;
   readonly go: Go;
   readonly example: boolean;
+  readonly owns: boolean;
 }) {
   const i18n = useI18n();
   const estimate = check.withBallast;
@@ -596,9 +611,11 @@ function BallastCard({
         <p>{i18n.t("check.result.noLending")}</p>
         {/* Not a dead end: the strategy opens from JLP in the wallet, or see what it looks like. */}
         <div className="actions">
-          <Button variant="primary" onClick={() => go({ screen: "new" })}>
-            {i18n.t("check.create.button")}
-          </Button>
+          {owns ? null : (
+            <Button variant="primary" onClick={() => go({ screen: "new" })}>
+              {i18n.t("check.create.button")}
+            </Button>
+          )}
           <Button onClick={() => go({ screen: "account", account: EXAMPLE })}>
             {i18n.t("account.demo.button")}
           </Button>
@@ -656,9 +673,11 @@ function BallastCard({
           </>
         ) : (
           <>
-            <Button variant="primary" onClick={() => go({ screen: "new" })}>
-              {i18n.t("check.create.button")}
-            </Button>
+            {owns ? null : (
+              <Button variant="primary" onClick={() => go({ screen: "new" })}>
+                {i18n.t("check.create.button")}
+              </Button>
+            )}
             <Button onClick={() => go({ screen: "account", account: EXAMPLE })}>
               {i18n.t("account.demo.button")}
             </Button>

@@ -346,8 +346,8 @@ export const account = {
   },
   "account.empty.title": { ru: "Счёт пока пуст", en: "Your account is empty" },
   "account.empty.body": {
-    ru: "Откройте стратегию «JLP без цены SOL» сейчас или сначала пополните счёт, а стратегию откройте позже.",
-    en: "Open the Hedged JLP strategy now, or add funds first and open it later.",
+    ru: "Откройте стратегию «JLP без цены SOL»: она сама положит ваш JLP на Kamino, возьмёт заём и откроет шорты на Phoenix, по подписи на шаг.",
+    en: "Open the Hedged JLP strategy: it adds your JLP to Kamino, takes the loan and places the shorts on Phoenix, a signature a step.",
   },
   "account.openStrategy.button": {
     ru: "Открыть «JLP без цены SOL»",

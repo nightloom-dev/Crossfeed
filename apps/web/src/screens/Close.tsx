@@ -153,9 +153,12 @@ export function CloseAll({
         </dl>
         {plan.send > 0n ? (
           <>
-            <StatusLine tone="warning">
-              {i18n.t("closeAll.send.body", { amount: toSend(plan.send) })}
-            </StatusLine>
+            {/* What to send is in the estimate and at its step: said again only when it's short. */}
+            {held !== null && isOwner && missing <= 0n ? null : (
+              <StatusLine tone="warning">
+                {i18n.t("closeAll.send.body", { amount: toSend(plan.send) })}
+              </StatusLine>
+            )}
             {held === null || !isOwner ? null : (
               <StatusLine tone={missing > 0n ? "critical" : "good"}>
                 {missing > 0n
@@ -519,12 +522,14 @@ function stepsShown(view: CloseAllView, state: State, plan: ClosePlan, i18n: I18
           const parts = [
             fromMargin > 0n
               ? i18n.t("closeAll.part.margin", {
-                  amount: i18n.usd(fromMargin < debt ? fromMargin : debt),
+                  amount: i18n.usd(fromMargin < debt ? fromMargin : debt, { precision: "whole" }),
                 })
               : null,
             free > 0n && fromMargin < debt
               ? i18n.t("closeAll.part.free", {
-                  amount: i18n.usd(free < debt - fromMargin ? free : debt - fromMargin),
+                  amount: i18n.usd(free < debt - fromMargin ? free : debt - fromMargin, {
+                    precision: "whole",
+                  }),
                 })
               : null,
             plan.send > 0n

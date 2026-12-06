@@ -190,8 +190,11 @@ export const common = {
   "preview.row.margin": { ru: "Маржа на Phoenix", en: "Phoenix margin" },
   "preview.row.free": { ru: "Свободные USDC", en: "Free USDC" },
   "preview.row.yield": { ru: "Доход в год", en: "Yield per year" },
-  "preview.row.fees": { ru: "Комиссия сети, в SOL", en: "Network fee, paid in SOL" },
-  "preview.fee.under": { ru: "меньше {amount}", en: "under {amount}" },
+  "preview.row.fees": { ru: "Комиссии", en: "Fees" },
+  "preview.fee.under": {
+    ru: "комиссия сети в SOL, меньше {amount}",
+    en: "network fee in SOL, under {amount}",
+  },
   "preview.row.hedge": { ru: "Хедж, доля крипты в JLP", en: "Hedge, share of JLP’s crypto" },
   "preview.row.extra": {
     ru: "Шорты сверх крипты в JLP",

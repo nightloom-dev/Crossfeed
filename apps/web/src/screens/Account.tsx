@@ -29,7 +29,6 @@ import {
   type AccountState,
   EXAMPLE_CAPITAL,
   forgetAccounts,
-  HEDGE_WARN_BPS,
   hedgeWarns,
   useAccount,
 } from "../account.js";
@@ -138,9 +137,6 @@ function Read({
           shown={state.account}
           openStrategy={
             account === EXAMPLE ? null : () => go({ screen: "account", account, page: "strategy" })
-          }
-          addFunds={
-            account === EXAMPLE ? null : () => go({ screen: "account", account, page: "deposit" })
           }
           closeLink={
             <RouteLink
@@ -334,7 +330,6 @@ function outcomeLine(result: ActionRecord["result"], acting: boolean, i18n: I18n
 function Overview({
   shown,
   openStrategy,
-  addFunds,
   closeLink,
   since,
   rebalanceLink,
@@ -346,8 +341,6 @@ function Overview({
   readonly shown: AccountShown;
   /** Where an empty account opens a strategy; `null` for the example. */
   readonly openStrategy: (() => void) | null;
-  /** Where an empty account is added to; `null` for the example. */
-  readonly addFunds: (() => void) | null;
   /** Where the net value's note on closing leads: the steps. */
   readonly closeLink: ReactNode;
   /** What the net value can't say yet: how it changed since the account opened. */
@@ -401,12 +394,12 @@ function Overview({
       ) : state === null || view === null ? (
         <Card title={i18n.t("account.empty.title")} className="card-empty">
           <p>{i18n.t("account.empty.body")}</p>
-          {openStrategy === null || addFunds === null ? null : (
+          {/* One way on: opening adds the JLP, the loan and the shorts itself. */}
+          {openStrategy === null ? null : (
             <div className="actions">
               <Button variant="primary" onClick={openStrategy}>
                 {i18n.t("account.openStrategy.button")}
               </Button>
-              <Button onClick={addFunds}>{i18n.t("account.deposit.button")}</Button>
             </div>
           )}
         </Card>
@@ -562,6 +555,8 @@ function HedgeCard({
     return null;
   }
   const usd = (amount: bigint) => i18n.usd(amount, { precision: "whole" });
+  // The banner at the top already says the drift and holds both ways out: not said twice.
+  const warned = hedgeWarns(state, hedge);
   const ratio = (short: bigint, held: bigint) =>
     held === 0n ? "" : i18n.bps(Number((short * 10_000n) / held), { fractionDigits: 0 });
   return (
@@ -590,10 +585,8 @@ function HedgeCard({
           </div>
         ))}
       </dl>
-      {hedge.rebalance ? (
-        <StatusLine tone={share < HEDGE_WARN_BPS ? "warning" : "info"}>
-          {i18n.t("money.hedge.off.note")}
-        </StatusLine>
+      {hedge.rebalance && !warned ? (
+        <StatusLine tone="info">{i18n.t("money.hedge.off.note")}</StatusLine>
       ) : null}
       {hedge.assets
         .filter(({ asset }) => hedge.over.includes(asset))
@@ -605,7 +598,7 @@ function HedgeCard({
             })}
           </StatusLine>
         ))}
-      {(hedge.rebalance && rebalanceLink !== null) || evenOutLink !== null ? (
+      {!warned && ((hedge.rebalance && rebalanceLink !== null) || evenOutLink !== null) ? (
         <p className="card-links">
           {evenOutLink}
           {hedge.rebalance ? rebalanceLink : null}

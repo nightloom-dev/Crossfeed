@@ -126,8 +126,11 @@ function Plan({
       <Card title={i18n.t("create.done.title")} headingId={headingId}>
         <p>{i18n.t("create.done.body")}</p>
         <div className="actions">
-          <Button variant="primary" onClick={() => go({ screen: "account", account })}>
-            {i18n.t("create.done.button")}
+          <Button
+            variant="primary"
+            onClick={() => go({ screen: "account", account, page: "strategy" })}
+          >
+            {i18n.t("account.openStrategy.button")}
           </Button>
         </div>
       </Card>

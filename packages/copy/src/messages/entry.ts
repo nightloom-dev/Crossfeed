@@ -595,9 +595,8 @@ export const entry = {
   "create.activate.button": { ru: "Активировать ещё раз", en: "Activate again" },
   "create.done.title": { ru: "Счёт готов", en: "Your account is ready" },
   "create.done.body": {
-    ru: "Следующий шаг — открыть стратегию или пополнить счёт.",
-    en: "Next, open a strategy or add funds.",
+    ru: "Следующий шаг — открыть «JLP без цены SOL»: она сама положит ваш JLP, возьмёт заём и откроет шорты.",
+    en: "Next, open Hedged JLP: it adds your JLP, takes the loan and places the shorts itself.",
   },
-  "create.done.button": { ru: "Перейти к счёту", en: "Go to the account" },
   "create.loading": { ru: "Готовим транзакцию…", en: "Preparing the transaction…" },
 } satisfies Messages;

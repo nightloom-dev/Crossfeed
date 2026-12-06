@@ -511,7 +511,8 @@ test("the overview shows how much of JLP's crypto the hedge covers, and the owne
   const card = page.locator(".card-hedge");
   // The SOL short beyond SOL's share covers no ETH or BTC: 73%, not 80%.
   await expect(card.getByText("73%", { exact: true })).toBeVisible();
-  await expect(card.getByText(/part of its crypto is unhedged/u)).toBeVisible();
+  // The banner says the drift: the card doesn't say it again.
+  await expect(card.getByText(/part of its crypto is unhedged/u)).toHaveCount(0);
   // Each asset apart: BTC has no market here, ETH no short.
   await expect(card.getByText(/in JLP, no market on this account$/u)).toBeVisible();
   await expect(card.getByText(/^no short, .* in JLP · 0%$/u)).toBeVisible();
@@ -523,7 +524,8 @@ test("the overview shows how much of JLP's crypto the hedge covers, and the owne
     "href",
     /\/deposit\?amount=\d+$/u,
   );
-  await card.getByRole("link", { name: "Rebalance hedge" }).click();
+  await expect(card.getByRole("link")).toHaveCount(0);
+  await attention.getByRole("link", { name: "Rebalance hedge" }).click();
 
   await expect(page.getByRole("heading", { name: "Rebalance hedge", level: 1 })).toBeVisible();
   await expect(
@@ -698,8 +700,8 @@ test("the owner creates an account a step a signature: the account, Phoenix's re
   await page.getByRole("button", { name: "Pin the markets" }).click();
   await sign(page);
   await expect(page.getByRole("heading", { name: "Your account is ready" })).toBeVisible();
-  await page.getByRole("button", { name: "Go to the account" }).click();
-  await expect(page).toHaveURL(new RegExp(`/account/${fresh.account}$`, "u"));
+  await page.getByRole("button", { name: "Open Hedged JLP" }).click();
+  await expect(page).toHaveURL(new RegExp(`/account/${fresh.account}/strategy$`, "u"));
 
   // The registration went to Phoenix alone, as Phoenix built it, for its signature too.
   expect(served.registered).toHaveLength(1);

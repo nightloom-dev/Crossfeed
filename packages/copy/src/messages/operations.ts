@@ -87,8 +87,8 @@ export const operations = {
     en: "At example rates it would be ≈\u00a0{rate} a year. That’s no forecast: the line above is what past prices gave.",
   },
   "strategy.summary.details.note": {
-    ru: "Подробно — ниже: запас хода, что внутри и риски. После каждой подписи счёт в безопасном состоянии.",
-    en: "The details are below: the headroom, what’s inside and the risks. After each signature your account is in a safe state.",
+    ru: "Подробно — ниже: запас хода, что внутри и риски.",
+    en: "The details are below: the headroom, what’s inside and the risks.",
   },
   "strategy.preview.negativeYield.body": {
     ru: "Сейчас стратегия убыточна: {rate} годовых. Открыть можно, но доход не покроет расходы.",
@@ -171,8 +171,8 @@ export const operations = {
     en: "The {amount} borrowed goes to Phoenix as margin for the shorts.",
   },
   "strategy.rebalance.fees": {
-    ru: "сеть — меньше {amount}; продажа на Phoenix — проскальзывание до {slippage} (до ≈\u00a0{trade}) и торговая комиссия Phoenix",
-    en: "network under {amount}; the sale on Phoenix — slippage of at most {slippage} (up to ≈\u00a0{trade}) and Phoenix’s trading fee",
+    ru: "комиссия сети в SOL — меньше {amount}; продажа на Phoenix — проскальзывание до {slippage} (до ≈\u00a0{trade}) и торговая комиссия Phoenix",
+    en: "network fee in SOL, under {amount}; the sale on Phoenix — slippage of at most {slippage} (up to ≈\u00a0{trade}) and Phoenix’s trading fee",
   },
   "strategy.step.short.body": {
     ru: "Рыночная продажа на Phoenix с проскальзыванием не больше {slippage}. Если заявка исполнится частично, подпишите шаг ещё раз — на остаток.",
@@ -273,8 +273,8 @@ export const operations = {
     en: "The {assets} short is larger than the {assets} inside your JLP: on a rise that extra loses money. The app can’t reduce a short yet.",
   },
   "strategy.rebalance.over.fix": {
-    ru: "Чтобы выровнять: добавьте около {jlp} (≈ {value}) в залог Kamino и пересоберите хедж снова. Или закройте всё.",
-    en: "To even it out: add about {jlp} (≈ {value}) to Kamino collateral, then rebalance again. Or close everything.",
+    ru: "Сначала добавьте около {jlp} (≈ {value}) в залог Kamino: тогда один ребаланс выровняет все шорты. Или закройте всё.",
+    en: "Add about {jlp} (≈ {value}) to Kamino collateral first: then one rebalance evens out every short. Or close everything.",
   },
   "strategy.rebalance.over.link": {
     ru: "Добавить {jlp}",
@@ -770,8 +770,8 @@ export const operations = {
   },
   "closeAll.run.title": { ru: "Ход закрытия", en: "Closing progress" },
   "closeAll.run.note": {
-    ru: "Каждый шаг — одна подпись в кошельке. Если остановиться, закрытие продолжится позже с того шага, где вы остановились, — но не останавливайтесь между закрытием позиций и погашением займа. Технические подробности — на английском.",
-    en: "Each step is one signature in your wallet. If you stop, closing continues later from the step you reached — but don’t stop between closing the positions and repaying the loan.",
+    ru: "Если остановиться, закрытие продолжится позже с того шага, где вы остановились. Технические подробности — на английском.",
+    en: "If you stop, closing continues later from the step you reached.",
   },
   "closeAll.gap.note": {
     ru: "Между закрытием позиций на Phoenix и погашением займа у счёта нет хеджа, а заём открыт. Подписывайте шаги один за другим: сейчас Kamino в одиночку выдерживает падение крипты до {move}, а дальше может ликвидировать заём.",

@@ -19,7 +19,6 @@ import {
   Button,
   Card,
   type ChangeRow,
-  FigureCards,
   HeadroomCard,
   headroomWords,
   Preview,
@@ -161,7 +160,8 @@ function Wizard({
       </Card>
     );
   }
-  if (stateFor(funds, model) !== null) {
+  // Running: JLP on Kamino or shorts on Phoenix. USDC alone, added before opening, isn't.
+  if ((model.jlp > 0n || hasPositions(model)) && stateFor(funds, model) !== null) {
     const account = funds.reading.address;
     return (
       <Card title={i18n.t("strategy.open.notEmpty.title")}>
@@ -282,15 +282,6 @@ function Wizard({
             </div>
           </Card>
           <HeadroomCard risk={state.protect.risk} mode="protect" stale={false} acting={false} />
-          <FigureCards
-            state={state}
-            closeNote={false}
-            yieldAs="example"
-            past={{
-              label: i18n.t("strategy.glance.past.label"),
-              value: i18n.t("strategy.glance.past.value"),
-            }}
-          />
           <Card title={i18n.t("strategy.inside.label")}>
             {/* In dollars beside the amounts: each part can be set against the others. */}
             <dl className="rows">
@@ -709,8 +700,10 @@ function Rebalancing({
             })}
           </p>
           <p className="card-links">
-            {/* The form opens with the amount the advice names, to Kamino as collateral. */}
+            {/* The form opens with the amount the advice names, to Kamino as collateral: the
+                first step, a button above the shorts' own. */}
             <RouteLink
+              className="button button-regular"
               to={{
                 screen: "account",
                 account: address,
