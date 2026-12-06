@@ -70,6 +70,10 @@ export const operations = {
     en: "{hedged}; {unhedged} unhedged",
   },
   "strategy.glance.loan.label": { ru: "Заём в Kamino", en: "Kamino loan" },
+  "account.yield.past.atOne.label": {
+    ru: "На ценах 2026 года, стратегия с плечом 1×, окна по 30 дней",
+    en: "On 2026’s prices, the strategy at 1×, 30-day windows",
+  },
   "strategy.glance.past.label": {
     ru: "На ценах 2026 года, по 30 дней",
     en: "On 2026’s prices, 30-day windows",

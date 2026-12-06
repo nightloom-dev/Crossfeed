@@ -451,7 +451,13 @@ function Overview({
                       }),
                     }
                   : openStrategy === null
-                    ? {}
+                    ? // The example's rates beside what real prices gave: the home page's 6.6%.
+                      {
+                        past: {
+                          label: i18n.t("account.yield.past.atOne.label"),
+                          value: i18n.t("strategy.glance.past.value"),
+                        },
+                      }
                     : {
                         yieldAs: "example" as const,
                         past: {

@@ -140,6 +140,12 @@ export function FigureCards({
             })}
           </p>
           <p className="note">{today ?? i18n.t("account.yield.estimate.note")}</p>
+          {past === null ? null : (
+            <p className="pair">
+              <span className="pair-label">{past.label}</span>
+              <span className="pair-value">{past.value}</span>
+            </p>
+          )}
           {losing}
           <Disclosure label={i18n.t("yield.breakdown.title")}>{breakdown}</Disclosure>
         </Card>
