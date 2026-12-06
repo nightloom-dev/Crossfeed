@@ -21,8 +21,17 @@ export interface Step {
 export function Stepper({
   steps,
   progressRef,
+  busy = true,
+  note,
 }: {
   readonly steps: readonly Step[];
+  /** What repeating a step does, where the general words would mislead. */
+  readonly note?: string | undefined;
+  /**
+   * Whether the active step is under way. A step that waits for the owner's click is "Now",
+   * with no spinner.
+   */
+  readonly busy?: boolean;
   /** The "Step 2 of 5" line, for a screen that moves focus to it when the steps start. */
   readonly progressRef?: Ref<HTMLParagraphElement> | undefined;
 }) {
@@ -66,13 +75,17 @@ export function Stepper({
               <span className="step-detail">{step.detail}</span>
             </span>
             <span className="step-status">
-              {step.status === "active" ? <Spinner /> : null}
-              <span>{i18n.t(`stepper.status.${step.status}`)}</span>
+              {step.status === "active" && busy ? <Spinner /> : null}
+              <span>
+                {step.status === "active" && !busy
+                  ? i18n.t("stepper.status.now")
+                  : i18n.t(`stepper.status.${step.status}`)}
+              </span>
             </span>
           </li>
         ))}
       </ol>
-      <p className="note">{i18n.t("stepper.safe.note")}</p>
+      <p className="note">{note ?? i18n.t("stepper.safe.note")}</p>
     </div>
   );
 }

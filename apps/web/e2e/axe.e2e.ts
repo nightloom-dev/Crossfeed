@@ -35,7 +35,7 @@ for (const theme of THEMES) {
 
     test("the crash test halfway through the invented rise", async ({ page }) => {
       await open(page, "/crash-test");
-      await page.getByRole("radio", { name: "An invented 25% rise in 12 hours" }).check();
+      await page.getByRole("radio", { name: "Invented: a 25% rise in 12 hours" }).check();
       await page.getByRole("slider").fill("500");
       await expectAccessible(page);
     });

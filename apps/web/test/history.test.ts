@@ -30,18 +30,19 @@ describe("the example's history", () => {
   it("tells the opening as the overview's account holds it, then what the autopilot did", () => {
     expect(lines).toMatchInlineSnapshot(`
       [
-        "autopilot | Returned $2,896 of excess from Phoenix and repaid debt | Phoenix margin level: 1,515% → 900% | Kamino debt load: 80% → 71%",
-        "autopilot | Borrowed $1,436 on Kamino and added it to Phoenix | Phoenix margin level: 595% → 900% | Kamino debt load: 76% → 80%",
-        "autopilot | Borrowed $1,460 on Kamino and added it to Phoenix | Phoenix margin level: 590% → 900% | Kamino debt load: 71% → 76%",
-        "owner | Phoenix order: sell 101.2889 SOL",
-        "owner | Phoenix order: sell 0.0385 BTC",
-        "owner | Phoenix order: sell 0.84 ETH",
-        "owner | Borrowed on Kamino: $24,238",
-        "owner | Margin added on Phoenix: $4,238",
-        "owner | Collateral added on Kamino: 11,520.7406 JLP",
+        "autopilot | Returned $2,896 of excess from Phoenix and repaid debt | Why: Phoenix margin level was 1,515%, above the autopilot’s maximum. Excess margin earns nothing. | Phoenix margin level: 1,515% → 900% | Kamino debt load: 80% → 71%",
+        "autopilot | Borrowed $1,436 on Kamino and added it to Phoenix | Why: Phoenix margin level had fallen to 595%, below the autopilot’s minimum. | Phoenix margin level: 595% → 900% | Kamino debt load: 76% → 80%",
+        "autopilot | Borrowed $1,460 on Kamino and added it to Phoenix | Why: Phoenix margin level had fallen to 590%, below the autopilot’s minimum. | Phoenix margin level: 590% → 900% | Kamino debt load: 71% → 76%",
+        "owner | Opened a short on Phoenix: 101.2889 SOL",
+        "owner | Opened a short on Phoenix: 0.84 ETH",
+        "owner | Opened a short on Phoenix: 0.0386 BTC",
+        "owner | Added 5,760.37 JLP of collateral on Kamino",
+        "owner | Borrowed $24,238 on Kamino",
+        "owner | Added $4,238 of margin on Phoenix",
+        "owner | Added 5,760.37 JLP of collateral on Kamino",
         "owner | Account created",
         "owner | Kamino position opened",
-        "owner | Phoenix trading account connected",
+        "owner | Registered on Phoenix",
       ]
     `);
   });
@@ -64,6 +65,6 @@ describe("told", () => {
     if (order === undefined) {
       throw new Error("no order in the example");
     }
-    expect(told(order, i18n).title).toBe("Phoenix order: sell SOL");
+    expect(told(order, i18n).title).toBe("Opened a short on Phoenix: SOL");
   });
 });

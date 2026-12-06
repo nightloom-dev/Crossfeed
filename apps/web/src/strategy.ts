@@ -22,7 +22,6 @@ import {
   viewBboInstruction,
 } from "@ballast/sdk";
 import {
-  ASSETS,
   type Asset,
   HEDGED_JLP,
   type OpeningPlan,
@@ -32,6 +31,7 @@ import {
 } from "@ballast/sdk/risk";
 import type { Address, Instruction } from "@solana/kit";
 import type { Funds } from "./funds.js";
+import { pinnedMarkets, type Rebalance, rebalanceOf, unpinnedIn } from "./hedge.js";
 import { rpc } from "./rpc.js";
 
 /** Why a short cannot be placed now; `asset` is the market it is about. */
@@ -57,24 +57,22 @@ async function viewed(payer: Address, instruction: Instruction, asset: Asset) {
 }
 
 /** The markets the account pins on Phoenix. */
-function pinnedMarkets(funds: Funds): readonly PhoenixMarket[] {
-  const { trading } = funds.reading.account;
-  return trading === null || trading.venue !== "phoenix" || trading.config instanceof Uint8Array
-    ? []
-    : trading.config.markets;
-}
+const pinnedOf = (funds: Funds): readonly PhoenixMarket[] => pinnedMarkets(funds.reading.account);
 
 /** The assets of the strategy whose market the account does not pin: no order can short them. */
-export function unpinned(funds: Funds): Asset[] {
-  const pinned = new Set(pinnedMarkets(funds).map(({ assetId }) => assetId));
-  return ASSETS.filter((asset) => !pinned.has(PHOENIX_ASSET_IDS[asset]));
+export const unpinned = (funds: Funds): Asset[] => unpinnedIn(funds.reading.account);
+
+/** The strategy on an account: the shorts it cannot place stay unhedged. */
+export interface AccountPlan extends OpeningPlan {
+  /** For each short the account cannot place, the size it would have had; 0 for the rest. */
+  readonly unhedged: Readonly<Record<Asset, bigint>>;
 }
 
 /**
- * The template on `amount` JLP (in the token's millionths) for this account: without the
+ * The strategy on `amount` JLP (in the token's millionths) for this account: without the
  * shorts it cannot place. `null` for an amount too small to open anything.
  */
-export function planFor(funds: Funds, amount: bigint): OpeningPlan | null {
+export function planFor(funds: Funds, amount: bigint): AccountPlan | null {
   const { jlp, prices } = funds.reading.positions;
   let plan: OpeningPlan;
   try {
@@ -91,6 +89,7 @@ export function planFor(funds: Funds, amount: bigint): OpeningPlan | null {
   return {
     ...plan,
     shorts,
+    unhedged: perAsset((asset) => (out.has(asset) ? plan.shorts[asset] : 0n)),
     account: {
       ...plan.account,
       positions: perAsset((asset) =>
@@ -98,6 +97,12 @@ export function planFor(funds: Funds, amount: bigint): OpeningPlan | null {
       ),
     },
   };
+}
+
+/** The hedge brought back to JLP's crypto, for the assets this account can short. */
+export function rebalanceFor(funds: Funds): Rebalance {
+  const { model, positions } = funds.reading;
+  return rebalanceOf(model, positions.jlp, unpinned(funds));
 }
 
 /**
@@ -110,7 +115,7 @@ export async function shortLeft(
   asset: Asset,
   size: bigint,
 ): Promise<{ readonly left: bigint; readonly market: PhoenixMarket }> {
-  const market = pinnedMarkets(funds).find(({ assetId }) => assetId === PHOENIX_ASSET_IDS[asset]);
+  const market = pinnedOf(funds).find(({ assetId }) => assetId === PHOENIX_ASSET_IDS[asset]);
   if (funds.phoenix === null || market === undefined) {
     throw new ShortError("notPinned", asset);
   }
@@ -187,7 +192,7 @@ export async function shortInstructions(
  * @throws {ShortError}
  */
 export function uncrossInstructions(funds: Funds, asset: Asset): Instruction[] {
-  const market = pinnedMarkets(funds).find(({ assetId }) => assetId === PHOENIX_ASSET_IDS[asset]);
+  const market = pinnedOf(funds).find(({ assetId }) => assetId === PHOENIX_ASSET_IDS[asset]);
   if (market === undefined) {
     throw new ShortError("notPinned", asset);
   }

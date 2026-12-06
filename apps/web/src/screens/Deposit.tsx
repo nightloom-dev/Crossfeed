@@ -3,6 +3,7 @@
  * token, the amount and where it goes, what that does to the account's risk, then one
  * transaction the owner signs. Margin also comes from the account's own free USDC.
  */
+import type { State } from "@ballast/sdk/risk";
 import { Button, Card, Choice, stateChange, useI18n } from "@ballast/ui";
 import type { Address } from "@solana/kit";
 import { useState } from "react";
@@ -12,21 +13,31 @@ import {
   deposited,
   depositInstructions,
   type Funds,
+  jlpWorth,
   parseAmount,
   stateFor,
   TOKENS,
 } from "../funds.js";
 import { useTransaction } from "../tx.js";
-import { AmountField, FundsTabs, Owned, OwnerForm, Sending } from "./fundsParts.js";
+import { AmountField, Done, FundsTabs, Owned, OwnerForm, Sending } from "./fundsParts.js";
 import type { Go } from "./parts.js";
 
-export function Deposit({ account, go }: { readonly account: Address; readonly go: Go }) {
+export function Deposit({
+  account,
+  go,
+  initial,
+}: {
+  readonly account: Address;
+  readonly go: Go;
+  /** The amount the field starts with: where advice named one. */
+  readonly initial?: string | undefined;
+}) {
   const i18n = useI18n();
   return (
     <Owned
       account={account}
       go={go}
-      title={i18n.t("funds.deposit.title")}
+      title={i18n.t("funds.title")}
       lead={<FundsTabs account={account} go={go} current="deposit" />}
     >
       {(funds, wallet, again) => {
@@ -37,7 +48,15 @@ export function Deposit({ account, go }: { readonly account: Address; readonly g
             <p>{i18n.t("funds.noVenue.body")}</p>
           </Card>
         ) : (
-          <Form funds={funds} wallet={wallet} open={open} first={first} go={go} again={again} />
+          <Form
+            funds={funds}
+            wallet={wallet}
+            open={open}
+            first={first}
+            go={go}
+            again={again}
+            initial={initial ?? ""}
+          />
         );
       }}
     </Owned>
@@ -51,6 +70,7 @@ function Form({
   first,
   go,
   again,
+  initial,
 }: {
   readonly funds: Funds;
   readonly wallet: Address;
@@ -58,13 +78,21 @@ function Form({
   readonly first: Destination;
   readonly go: Go;
   readonly again: () => void;
+  readonly initial: string;
 }) {
   const i18n = useI18n();
   const { state, send } = useTransaction();
   const [to, setTo] = useState<Destination>(first);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initial);
   // Margin may come from the USDC the account already holds: what it borrowed, for one.
   const [fromFree, setFromFree] = useState(false);
+  // The amount sent for signature: what the success screen names, whatever the field holds.
+  const [signed, setSigned] = useState<bigint | null>(null);
+  // The account as the preview showed it after signing, and whether it left the hedge short.
+  const [outcome, setOutcome] = useState<{
+    readonly after: State | null;
+    readonly unhedged: boolean;
+  } | null>(null);
   const { symbol } = TOKENS[to];
   const idle = funds.reading.model.idle;
   const free = to === "phoenix" && idle > 0n && fromFree;
@@ -73,49 +101,69 @@ function Form({
   const amount = "amount" in parsed ? parsed.amount : null;
   const account = funds.reading.address;
 
-  if (state.phase === "confirmed" && amount !== null) {
+  const sent = signed ?? amount;
+  if (state.phase === "confirmed" && sent !== null) {
     return (
-      <Card title={i18n.t("funds.deposit.done.title")}>
-        <p>
-          {i18n.t("funds.deposit.done.body", {
-            amount: i18n.token(amount, DECIMALS, { symbol }),
-            where: i18n.t(`funds.to.${to}`),
-          })}
-        </p>
-        <div className="actions">
-          <Button variant="primary" onClick={() => go({ screen: "account", account })}>
-            {i18n.t("nav.overview")}
-          </Button>
-          <Button onClick={again}>{i18n.t("funds.deposit.button")}</Button>
-        </div>
-      </Card>
+      <Done
+        title={i18n.t("funds.deposit.done.title")}
+        body={i18n.t("funds.deposit.done.body", {
+          amount: i18n.token(sent, DECIMALS, { symbol }),
+          where: i18n.t(`funds.to.${to}`),
+        })}
+        signature={state.signature}
+        account={account}
+        go={go}
+        again={{ label: i18n.t("funds.deposit.more.button"), run: again }}
+        after={outcome?.after ?? null}
+        next={
+          outcome?.unhedged === true
+            ? {
+                label: i18n.t("strategy.rebalance.title"),
+                run: () => go({ screen: "account", account, page: "hedge" }),
+              }
+            : undefined
+        }
+      />
     );
   }
   const before = stateFor(funds, funds.reading.model);
   const after =
     amount === null ? null : stateFor(funds, deposited(funds.reading.model, to, amount, free));
+  const change =
+    before === null || after === null
+      ? null
+      : stateChange(before, after, funds.settings.mode, i18n);
   return (
     <OwnerForm
-      change={
-        before === null || after === null
-          ? null
-          : stateChange(before, after, funds.settings.mode, i18n)
-      }
+      change={change}
+      invalid={text !== "" && amount === null}
+      locked={state.busy}
       send={
         <>
           <div className="actions">
             <Button
               variant="primary"
               busy={state.busy}
+              unavailable={
+                amount === null
+                  ? i18n.t(text === "" ? "funds.amount.empty.note" : "funds.amount.fix.note")
+                  : null
+              }
               onClick={() => {
                 if (amount !== null) {
+                  setSigned(amount);
+                  setOutcome({ after, unhedged: change?.hedge === "under" });
                   void depositInstructions(funds, wallet, to, amount, free).then((instructions) =>
                     send(wallet, instructions),
                   );
                 }
               }}
             >
-              {i18n.t("funds.deposit.button")}
+              {amount === null
+                ? i18n.t("funds.deposit.button")
+                : i18n.t("funds.deposit.amount.button", {
+                    amount: i18n.token(amount, DECIMALS, { symbol }),
+                  })}
             </Button>
           </div>
           <Sending state={state} />
@@ -126,6 +174,7 @@ function Form({
       {open.length > 1 ? (
         <Choice
           legend={i18n.t("funds.to.label")}
+          layout="stack"
           options={open.map((value) => ({ value, label: i18n.t(`funds.to.${value}`) }))}
           value={to}
           onChange={(next) => {
@@ -141,6 +190,7 @@ function Form({
       {to === "phoenix" && idle > 0n ? (
         <Choice
           legend={i18n.t("funds.from.label")}
+          layout="stack"
           options={[
             { value: "wallet", label: i18n.t("funds.from.wallet") },
             { value: "free", label: i18n.t("funds.from.free") },
@@ -152,7 +202,17 @@ function Form({
           }}
         />
       ) : null}
-      <AmountField text={text} onChange={setText} max={max} symbol={symbol} />
+      <AmountField
+        text={text}
+        onChange={setText}
+        max={max}
+        symbol={symbol}
+        // Where the amount comes from: the wallet, or the account's own free USDC.
+        available={i18n.t(fromFree ? "funds.available.account" : "funds.available.wallet", {
+          amount: i18n.token(max, DECIMALS, { symbol }),
+        })}
+        worth={to === "kamino" ? (units) => jlpWorth(funds, units) : undefined}
+      />
     </OwnerForm>
   );
 }

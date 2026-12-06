@@ -207,5 +207,7 @@ export const TAB_KEYS = [
   "nav.trade",
   "nav.autopilot",
   "nav.more",
+  "nav.mine",
+  "nav.exampleTab",
 ] as const;
 export const TAB_MAX = 12;

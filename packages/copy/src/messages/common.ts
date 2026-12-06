@@ -12,6 +12,25 @@ export const common = {
   "common.cancel.button": { ru: "Отмена", en: "Cancel" },
   "common.close.button": { ru: "Закрыть", en: "Close" },
   "common.continue.button": { ru: "Продолжить", en: "Continue" },
+  "common.backToOverview.button": { ru: "К обзору счёта", en: "Back to overview" },
+  "common.solscan.button": { ru: "Транзакция в Solscan", en: "View transaction on Solscan" },
+  "common.signature.label": { ru: "Подпись транзакции", en: "Transaction signature" },
+  "common.testNetwork.note": {
+    ru: "Транзакция прошла в тестовой сети Crossfeed, поэтому публичные обозреватели её не показывают.",
+    en: "This transaction is on Crossfeed’s test network, so public explorers don’t show it.",
+  },
+  "common.updated.note": {
+    ru: "Шапка выше уже показывает счёт после этой транзакции.",
+    en: "The header above now shows the account after this transaction.",
+  },
+  "common.done.levels.note": {
+    ru: "Теперь загрузка займа на Kamino — {load}, уровень маржи на Phoenix — {margin}. Шапка выше уже показывает счёт после этой транзакции.",
+    en: "Kamino debt load is now {load}, and Phoenix margin level is {margin}. The header above shows the account after this transaction.",
+  },
+  "common.done.kamino.note": {
+    ru: "Теперь загрузка займа на Kamino — {load}. Шапка выше уже показывает счёт после этой транзакции.",
+    en: "Kamino debt load is now {load}. The header above shows the account after this transaction.",
+  },
   "common.copy.button": { ru: "Копировать", en: "Copy" },
   "common.copied": { ru: "Скопировано", en: "Copied" },
   "common.details.button": { ru: "Подробнее", en: "Details" },
@@ -22,6 +41,7 @@ export const common = {
   "common.loading": { ru: "Загружаем…", en: "Loading…" },
   "common.approx": { ru: "≈ {value}", en: "≈ {value}" },
   "common.beyond": { ru: "дальше {value}", en: "beyond {value}" },
+  "common.over": { ru: "больше {value}", en: "over {value}" },
   "common.view.label": { ru: "Показать", en: "Show as" },
   "common.view.chart.label": { ru: "Графиком", en: "Chart" },
   "common.view.table.label": { ru: "Таблицей", en: "Table" },
@@ -34,9 +54,23 @@ export const common = {
   "nav.main.label": { ru: "Разделы счёта", en: "Account sections" },
   "nav.skipToContent": { ru: "Перейти к содержимому", en: "Skip to content" },
   "nav.site.label": { ru: "Разделы сайта", en: "Site sections" },
+  "nav.siteMap.label": { ru: "Карта сайта", en: "Site map" },
   "nav.check": { ru: "Проверка кошелька", en: "Wallet check" },
+  "nav.checkTab": { ru: "Проверка", en: "Check" },
   "nav.crashTest": { ru: "Crash test", en: "Crash test" },
   "nav.example": { ru: "Пример счёта", en: "Example account" },
+  "nav.exampleTab": { ru: "Пример", en: "Example" },
+  "nav.mine": { ru: "Мой счёт", en: "My account" },
+  "nav.mineTab": { ru: "Счёт", en: "Account" },
+  "previewMode.title": { ru: "Превью", en: "Preview" },
+  "previewMode.label": {
+    ru: "Превью: программы ещё нет в основной сети Solana",
+    en: "Preview: not live on Solana mainnet yet",
+  },
+  "previewMode.body": {
+    ru: "Программы Crossfeed ещё нет в основной сети Solana. Всё, что вы создаёте и подписываете здесь, остаётся в тестовой сети и не двигает настоящие деньги.",
+    en: "The Crossfeed program isn’t on Solana’s mainnet yet. What you create and sign here stays on a test network and moves no real money.",
+  },
   "nav.funds": { ru: "Средства", en: "Funds" },
   "nav.loan": { ru: "Заём", en: "Loan" },
   "nav.overview": { ru: "Обзор", en: "Overview" },
@@ -92,6 +126,7 @@ export const common = {
   },
   "stepper.status.upcoming": { ru: "Впереди", en: "Up next" },
   "stepper.status.active": { ru: "Сейчас", en: "In progress" },
+  "stepper.status.now": { ru: "Сейчас", en: "Now" },
   "stepper.status.waiting": { ru: "Ждём площадку", en: "Waiting for the venue" },
   "stepper.status.done": { ru: "Готово", en: "Done" },
   "stepper.status.failed": { ru: "Не прошёл", en: "Failed" },
@@ -99,8 +134,8 @@ export const common = {
   "stepper.resume.button": { ru: "Продолжить", en: "Resume" },
   "stepper.cancelRest.button": { ru: "Отменить остаток", en: "Cancel remaining steps" },
   "stepper.safe.note": {
-    ru: "Каждый шаг можно повторить. После каждого шага счёт в безопасном состоянии.",
-    en: "You can repeat any step. After each step your account is in a safe state.",
+    ru: "Если шаг не прошёл, подпишите его снова: ничего не выполнится дважды. После каждого шага счёт в безопасном состоянии.",
+    en: "If a step fails, sign it again: nothing is done twice. After each step your account is in a safe state.",
   },
 
   "tx.status.awaitingSignature": { ru: "Ждёт подписи", en: "Waiting for signature" },
@@ -112,28 +147,36 @@ export const common = {
     ru: "Подпись отменена. Ничего не изменилось.",
     en: "Signature cancelled. Nothing changed.",
   },
+  "tx.locked.note": {
+    ru: "Чтобы что-то изменить, отклоните запрос в кошельке.",
+    en: "To change anything, reject the request in your wallet.",
+  },
   "tx.awaitingSignature.note": {
     ru: "Отменить подпись можно в кошельке.",
     en: "You can cancel the signature in your wallet.",
   },
   "tx.fee.note": {
-    ru: "Комиссия сети за эту транзакцию: {fee}.",
-    en: "Network fee for this transaction: {fee}.",
+    ru: "Комиссия сети: {fee}, меньше {bound}.",
+    en: "Network fee: {fee}, under {bound}.",
   },
   "tx.failed.body": {
-    ru: "{reason} Деньги на месте, кроме комиссии сети. Попробуйте ещё раз, а если не выйдет, напишите в поддержку.",
-    en: "{reason} Your funds haven’t moved, apart from the network fee. Try again, and if it fails again, contact support.",
+    ru: "{reason} Транзакция дошла до сети. Списана только её комиссия.",
+    en: "{reason} The transaction reached the network. Only its fee was spent.",
   },
   "tx.expired.body": {
     ru: "Транзакция не попала в блок вовремя и уже не пройдёт. Деньги на месте. Отправьте её заново.",
     en: "The transaction didn’t land in time and won’t go through now. Your funds haven’t moved. Send it again.",
   },
-  "tx.sign.button": { ru: "Подписать в кошельке", en: "Sign in wallet" },
+  "tx.sign.button": { ru: "Подписать в кошельке", en: "Sign with your wallet" },
 
   "preview.title": { ru: "Что изменится", en: "What changes" },
   "preview.empty.body": {
     ru: "Введите сумму, чтобы увидеть, что изменится.",
     en: "Enter an amount to see what changes.",
+  },
+  "preview.invalid.body": {
+    ru: "Исправьте сумму, чтобы увидеть, что изменится.",
+    en: "Fix the amount to see what changes.",
   },
   "preview.before": { ru: "Было", en: "Before" },
   "preview.after": { ru: "Станет", en: "After" },
@@ -141,12 +184,101 @@ export const common = {
   "preview.row.headroom": { ru: "Запас хода", en: "Headroom" },
   "preview.row.debtLoad": { ru: "Загрузка займа Kamino", en: "Kamino debt load" },
   "preview.row.marginLevel": { ru: "Уровень маржи Phoenix", en: "Phoenix margin level" },
-  "preview.row.debt": { ru: "Долг", en: "Debt" },
+  "preview.row.debt": { ru: "Долг в Kamino", en: "Kamino debt" },
+  "preview.row.collateral": { ru: "Залог в Kamino", en: "Kamino collateral" },
+  "preview.row.margin": { ru: "Маржа на Phoenix", en: "Phoenix margin" },
+  "preview.row.free": { ru: "Свободные USDC", en: "Free USDC" },
   "preview.row.yield": { ru: "Доход в год", en: "Yield per year" },
-  "preview.row.fees": { ru: "Комиссии операции", en: "Fees for this operation" },
-  "preview.risk.up": { ru: "Риск вырастет", en: "Risk goes up" },
-  "preview.risk.down": { ru: "Риск снизится", en: "Risk goes down" },
-  "preview.risk.same": { ru: "Риск не изменится", en: "Risk stays the same" },
+  "preview.row.fees": { ru: "Комиссия сети, в SOL", en: "Network fee, paid in SOL" },
+  "preview.fee.under": { ru: "меньше {amount}", en: "under {amount}" },
+  "preview.row.hedge": { ru: "Хедж, доля крипты в JLP", en: "Hedge, share of JLP’s crypto" },
+  "preview.row.extra": {
+    ru: "Шорты сверх крипты в JLP",
+    en: "Shorts beyond JLP’s crypto",
+  },
+  "preview.row.short": {
+    ru: "Шорт {asset}",
+    en: "{asset} short",
+  },
+  "preview.none": {
+    ru: "нет",
+    en: "none",
+  },
+  "preview.hedge.under.body": {
+    ru: "Новый JLP пока без хеджа: крипта внутри него двигает ваш капитал, пока вы не пересоберёте хедж. Это следующий шаг после подписи.",
+    en: "The new JLP isn’t hedged yet: the crypto inside it moves your net value until you rebalance the hedge. That’s the next step after you sign.",
+  },
+  "preview.hedge.over.body": {
+    ru: "После этого шорты на {extra} больше крипты в вашем JLP: эта часть теряет деньги на росте цен. Уменьшать шорт приложение пока не умеет; «Закрыть всё» закрывает их все.",
+    en: "After this the shorts are {extra} larger than your JLP’s crypto: that part loses money when prices rise. The app can’t reduce a short yet; Close everything closes them all.",
+  },
+  "preview.hedge.better.body": {
+    ru: "Ценовой риск снизится: хедж покроет {after} крипты в JLP, а сейчас {before}.",
+    en: "Price risk goes down: the hedge covers {after} of JLP’s crypto, up from {before}.",
+  },
+  "preview.risk.up": { ru: "Риск ликвидации вырастет", en: "Liquidation risk goes up" },
+  "preview.risk.cut": {
+    ru: "Запас на росте сузится: после +{move} автопилот начнёт закрывать часть хеджа. Ликвидации там нет.",
+    en: "Headroom on a rise shrinks: past +{move} the autopilot starts closing part of the hedge. Nothing is liquidated there.",
+  },
+  "preview.legend.cut": {
+    ru: "○ — место, где автопилот начинает закрывать часть хеджа: ликвидации там нет; ● — ликвидация.",
+    en: "○ marks where the autopilot starts closing part of the hedge: nothing is liquidated there; ● marks liquidation.",
+  },
+  "preview.legend.liquidation": {
+    ru: "● — ликвидация.",
+    en: "● marks liquidation.",
+  },
+  "preview.risk.thin.rise": {
+    ru: "Риск ликвидации вырастет сильно: после этого перекладывания денег хватит только на рост на {move}. Крипта может пройти столько за день.",
+    en: "Liquidation risk goes up sharply: after this, moving money covers a rise of only {move}. Crypto can move that much in a day.",
+  },
+  "preview.risk.thin.fall": {
+    ru: "Риск ликвидации вырастет сильно: после этого перекладывания денег хватит только на падение на {move}. Крипта может пройти столько за день.",
+    en: "Liquidation risk goes up sharply: after this, moving money covers a fall of only {move}. Crypto can move that much in a day.",
+  },
+  "preview.risk.thin.rise.cut": {
+    ru: "После этого уже рост на {move} заставит автопилот закрывать часть хеджа. Ликвидации нет, но эта часть JLP останется без хеджа. Крипта может пройти столько за день.",
+    en: "After this, a rise of only {move} makes the autopilot start closing part of the hedge. Nothing is liquidated, but that part of your JLP is no longer hedged. Crypto can move that much in a day.",
+  },
+  "preview.risk.thin.fall.cut": {
+    ru: "После этого уже падение на {move} заставит автопилот закрывать часть хеджа. Ликвидации нет, но эта часть JLP останется без хеджа. Крипта может пройти столько за день.",
+    en: "After this, a fall of only {move} makes the autopilot start closing part of the hedge. Nothing is liquidated, but that part of your JLP is no longer hedged. Crypto can move that much in a day.",
+  },
+  "preview.risk.off.rise": {
+    ru: "С выключенным автопилотом Phoenix ликвидирует хедж, если крипта вырастет на {move}.",
+    en: "With the autopilot off, Phoenix liquidates the hedge if crypto rises {move}.",
+  },
+  "preview.risk.off.fall": {
+    ru: "С выключенным автопилотом Kamino ликвидирует заём, если крипта упадёт на {move}.",
+    en: "With the autopilot off, Kamino liquidates the loan if crypto falls {move}.",
+  },
+  "preview.risk.warnOnly.rise": {
+    ru: "В режиме «Только предупреждать» деньги за вас никто не переносит: если крипта вырастет на {move}, а вы ничего не сделаете, Phoenix ликвидирует хедж.",
+    en: "In Warn only nothing moves money for you: if crypto rises {move} and you don’t act, Phoenix liquidates the hedge.",
+  },
+  "preview.risk.warnOnly.fall": {
+    ru: "В режиме «Только предупреждать» деньги за вас никто не переносит: если крипта упадёт на {move}, а вы ничего не сделаете, Kamino ликвидирует заём.",
+    en: "In Warn only nothing moves money for you: if crypto falls {move} and you don’t act, Kamino liquidates the loan.",
+  },
+  "preview.risk.day.note": {
+    ru: "Крипта может пройти столько за день.",
+    en: "Crypto can move that much in a day.",
+  },
+  "preview.risk.slight": {
+    ru: "Риск ликвидации вырастет немного: счёт останется в пределах настроек автопилота",
+    en: "Liquidation risk goes up slightly: the account stays within the autopilot’s settings",
+  },
+  "preview.risk.down": { ru: "Риск ликвидации снизится", en: "Liquidation risk goes down" },
+  "preview.risk.same": {
+    ru: "Риск ликвидации не изменится",
+    en: "Liquidation risk stays the same",
+  },
+  "preview.risk.sooner": {
+    ru: "Запас хода не изменится, а автопилот будет действовать раньше",
+    en: "Headroom doesn’t change, and the autopilot acts sooner",
+  },
+  "preview.unchanged": { ru: "Без изменений", en: "Unchanged" },
   "preview.stale.body": {
     ru: "Цены сдвинулись. Обновите превью перед подписью.",
     en: "Prices have moved. Refresh the preview before signing.",
@@ -166,8 +298,8 @@ export const common = {
     en: "The price moved past your slippage limit, so the transaction didn’t go through. Your funds haven’t moved. Refresh the preview and try again.",
   },
   "error.rpcUnavailable": {
-    ru: "RPC не отвечает. Деньги на счёте это не затрагивает. Попробуйте позже или выберите другой RPC в настройках приложения.",
-    en: "The RPC isn’t responding. This doesn’t affect your funds. Try again later, or pick another RPC in app settings.",
+    ru: "Solana не отвечает. Деньги на счёте это не затрагивает. Попробуйте через минуту.",
+    en: "Solana isn’t answering. This doesn’t affect your funds. Try again in a minute.",
   },
   "error.venueStale": {
     ru: "Данные {venue} устарели, и программа не будет действовать по ним. Деньги на месте. Дождитесь обновления цен.",
@@ -198,7 +330,22 @@ export const common = {
     en: "The pending change isn’t due yet. Apply it later.",
   },
   "error.unexpected": {
-    ru: "Непредвиденная ошибка. Если транзакция не подтверждена, на счёте ничего не изменилось. Напишите в поддержку, код {code}.",
-    en: "Unexpected error. If no transaction was confirmed, nothing changed in your account. Contact support with code {code}.",
+    ru: "Не прошло, и на счёте ничего не изменилось. Попробуйте ещё раз. Если снова не выйдет, пришлите нам код ниже.",
+    en: "This didn’t go through, and nothing changed in your account. Try again. If it fails again, send us the code below.",
   },
+  "error.unexpected.landed": {
+    ru: "Транзакция дошла до сети, но не прошла: на счёте ничего не изменилось, списана только комиссия сети. Попробуйте ещё раз. Если снова не выйдет, пришлите нам код ниже.",
+    en: "The transaction reached the network but didn’t go through: nothing changed in your account apart from the network fee. Try again. If it fails again, send us the code below.",
+  },
+  "error.venue.liquidity": {
+    ru: "У {venue} сейчас не хватает свободных токенов на эту операцию. На счёте ничего не изменилось. Уменьшите сумму или попробуйте позже.",
+    en: "{venue} doesn’t have enough of this token free for this right now. Nothing changed in your account. Lower the amount, or try later.",
+  },
+  "error.venue.limit": {
+    ru: "У {venue} исчерпан лимит по этому токену. На счёте ничего не изменилось. Уменьшите сумму или попробуйте позже.",
+    en: "{venue} has reached its limit for this token. Nothing changed in your account. Lower the amount, or try later.",
+  },
+  "tx.code.label": { ru: "Код", en: "Code" },
+  "tx.details.label": { ru: "Что ответила сеть", en: "What the network said" },
+  "tx.report.button": { ru: "Сообщить о проблеме", en: "Report a problem" },
 } satisfies Messages;

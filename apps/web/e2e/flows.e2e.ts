@@ -14,7 +14,7 @@ test("the home page leads to the example account, and its sections to each other
   await open(page, "/");
   await page.getByRole("button", { name: "See an example account" }).click();
   await expect(page).toHaveURL(/\/account\/example$/u);
-  await expect(page).toHaveTitle("Overview — Crossfeed");
+  await expect(page).toHaveTitle("Overview · Example account — Crossfeed");
   // A new screen takes focus to its heading: a screen reader says where it is.
   await expect(page.locator("#screen-title")).toBeFocused();
 
@@ -32,6 +32,22 @@ test("the home page leads to the example account, and its sections to each other
   await expect(page.locator("#screen-title")).toHaveText("History");
 });
 
+test("the autopilot's card leads to its actions in the history, each with why", async ({
+  page,
+}) => {
+  await open(page, "/account/example");
+  await page.getByRole("link", { name: "What it has done" }).click();
+  await expect(page).toHaveURL(/\/account\/example\/history\?show=autopilot$/u);
+  await expect(page.getByRole("radio", { name: "Autopilot" })).toBeChecked();
+  const items = page.locator(".history-item");
+  await expect(items).toHaveCount(3);
+  for (const item of await items.all()) {
+    await expect(item).toContainText("Why:");
+  }
+  await page.getByRole("radio", { name: "All" }).check();
+  expect(await items.count()).toBeGreaterThan(3);
+});
+
 test("the skip link comes first and leads past the header to the screen", async ({ page }) => {
   await open(page, "/account/example");
   await page.keyboard.press("Tab");
@@ -47,10 +63,35 @@ test("on a phone the sections are in the bar at the bottom", async ({ page }) =>
   await open(page, "/account/example");
   const bar = page.locator(".nav-bottom");
   await expect(bar).toBeInViewport();
-  await expect(bar.getByRole("link")).toHaveText(["Overview", "Autopilot", "History"]);
+  // A visitor's three sections leave room for the way back to the wallet check and the help,
+  // kept in the top bar on a wide screen.
+  await expect(bar.getByRole("link")).toHaveText([
+    "Overview",
+    "Autopilot",
+    "History",
+    "Check",
+    "Help",
+  ]);
   await expect(page.locator(".nav-top")).toBeHidden();
   await bar.getByRole("link", { name: "Autopilot" }).click();
   await expect(page.locator("#screen-title")).toHaveText("Autopilot");
+});
+
+test("the wallet check has a screen of its own, which the menu leads to", async ({ page }) => {
+  await open(page, "/crash-test");
+  await page
+    .getByRole("navigation", { name: "Site sections" })
+    .first()
+    .getByRole("link", { name: "Wallet check" })
+    .click();
+  await expect(page).toHaveURL(/\/check$/u);
+  await expect(page.locator("#screen-title")).toHaveText("Wallet check");
+  const field = page.getByLabel("Wallet address");
+  await field.fill("not an address");
+  await field.press("Enter");
+  await expect(page.getByRole("alert")).toHaveText(/doesn’t look like a Solana address/u);
+  await page.getByRole("link", { name: "See an example" }).click();
+  await expect(page).toHaveURL(/\/check\/example$/u);
 });
 
 test("an address that is not one is refused before anything is read", async ({ page }) => {
@@ -76,7 +117,7 @@ test.describe("when the chain does not answer", () => {
     await page.getByLabel("Check your wallet").fill(ADDRESS);
     await page.getByRole("button", { name: "Check", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/check/${ADDRESS}$`, "u"));
-    await expect(page.getByText("Couldn’t read the data")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("Couldn’t reach Solana")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText("This doesn’t affect your funds.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
   });
@@ -85,15 +126,20 @@ test.describe("when the chain does not answer", () => {
 test("the crash test plays, pauses, and moves by the keyboard", async ({ page }) => {
   await open(page, "/crash-test");
   const slider = page.getByRole("slider");
-  await expect(slider).toHaveValue("0");
+  // It opens at the end, where the outcome is; playing starts it over.
+  const max = (await slider.getAttribute("max")) ?? "";
+  await expect(slider).toHaveValue(max);
   await page.getByRole("button", { name: "Play" }).click();
   await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
-  await expect(slider).not.toHaveValue("0");
+  await expect(slider).not.toHaveValue(max);
   await page.getByRole("button", { name: "Pause" }).click();
   const paused = await slider.inputValue();
   await slider.focus();
+  // Ten minutes an arrow, an hour a page.
   await page.keyboard.press("ArrowRight");
-  await expect(slider).toHaveValue(String(Number(paused) + 1));
+  await expect(slider).toHaveValue(String(Math.min(Number(max), Number(paused) + 10)));
+  await page.keyboard.press("PageDown");
+  await expect(slider).toHaveValue(String(Math.max(0, Number(paused) - 50)));
   await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
 });
 
@@ -101,12 +147,13 @@ test("the crash test shows the plain account liquidated in the invented rise, an
   page,
 }) => {
   await open(page, "/crash-test");
-  await page.getByRole("radio", { name: "An invented 25% rise in 12 hours" }).check();
+  await page.getByRole("radio", { name: "Invented: a 25% rise in 12 hours" }).check();
   const slider = page.getByRole("slider");
   await slider.fill(await slider.getAttribute("max").then((max) => max ?? "0"));
   const row = page.getByRole("row", { name: /Liquidations/u });
   await expect(row.getByRole("cell").nth(0)).toHaveText("1 liquidation");
   await expect(row.getByRole("cell").nth(1)).toHaveText("None");
+  await expect(page.locator(".crash-verdict")).toContainText("Phoenix liquidated it");
 });
 
 test("the example's autopilot shows the mode in force and links the bot with the example", async ({
@@ -129,8 +176,8 @@ test("closing everything is an estimate with its steps, and says why it cannot s
   await open(page, "/account/example");
   await page.getByRole("link", { name: "Close everything" }).click();
   await expect(page.locator("#screen-title")).toHaveText("Close everything");
-  await expect(page.getByText(/Back to your wallet: \$[\d,]+/u)).toBeVisible();
-  await expect(page.locator("main ol > li")).toHaveCount(4);
+  await expect(page.getByText(/^≈\u00a0\$[\d,]+$/u)).toBeVisible();
+  await expect(page.locator("main ol.close-steps > li")).toHaveCount(4);
   const start = page.getByRole("button", { name: "Start closing" });
   await expect(start).toHaveAttribute("aria-disabled", "true");
   await start.click({ force: true });
@@ -138,11 +185,19 @@ test("closing everything is an estimate with its steps, and says why it cannot s
   await expect(page.getByText("This is an example: there is nothing to close.")).toBeVisible();
 });
 
-test("an address the app does not know opens the home page", async ({ page }) => {
+test("an address the app does not know says so, with the ways on", async ({ page }) => {
   await open(page, "/no/such/place");
-  await expect(page.locator("#screen-title")).toHaveText(
-    "No venue should liquidate a healthy portfolio",
-  );
+  await expect(page.locator("#screen-title")).toHaveText("Page not found");
+  await expect(page).toHaveTitle("Page not found — Crossfeed");
+  await expect(page.getByRole("button", { name: "Wallet check" })).toBeVisible();
+
+  await open(page, "/account/abc");
+  await expect(page.locator("#screen-title")).toHaveText("This isn’t a Solana address");
+  await expect(page.getByText("The link has “abc” where an address should be.")).toBeVisible();
+
+  // The example has nothing to act on: an owner's screen of it is its overview.
+  await open(page, "/account/example/deposit");
+  await expect(page).toHaveURL(/\/account\/example$/u);
 });
 
 test.describe("the built page's content security policy", () => {
@@ -200,8 +255,9 @@ test("the first screen stays within its budget of code", async ({ page }) => {
   });
   await open(page, "/");
   await page.waitForLoadState("networkidle");
-  // Compressed, in kB: what a visitor's browser fetches before the home page works.
-  expect(Math.round(sizes.script / 1_000)).toBeLessThanOrEqual(220);
+  // Compressed, in kB: what a visitor's browser fetches before the home page works. The UI
+  // text of both languages is part of it.
+  expect(Math.round(sizes.script / 1_000)).toBeLessThanOrEqual(244);
   expect(Math.round(sizes.style / 1_000)).toBeLessThanOrEqual(20);
   expect(sizes.script).toBeGreaterThan(0);
 });
@@ -215,7 +271,7 @@ test("the footer leads to the help: the risks, what is real, and no address call
   await expect(page.getByRole("heading", { level: 1, name: "Help" })).toBeFocused();
   await page.getByRole("navigation", { name: "Help sections" }).getByText("Risks").click();
   await expect(page.locator("#risks")).toBeInViewport();
-  await expect(page.locator("#risks li")).toHaveCount(6);
+  await expect(page.locator("#risks li")).toHaveCount(5);
   await expect(page.getByText(/isn’t on Solana’s mainnet yet/u)).toBeVisible();
   await expect(page.getByText(/Until then no address is the official one/u)).toBeVisible();
   // Every term of the glossary, each with its definition.

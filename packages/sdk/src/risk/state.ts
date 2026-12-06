@@ -10,6 +10,8 @@ import {
   type Account,
   closePositions,
   hasPositions,
+  hedgeExtra,
+  hedgeRatio,
   kaminoLiquidatable,
   lending,
   netValue,
@@ -80,6 +82,14 @@ export interface AccountView {
   readonly phoenix: PhoenixView;
   /** USDC outside both venues. */
   readonly idle: bigint;
+  /**
+   * The share of JLP's crypto the shorts cover, by value, in basis points: 10 000 is fully
+   * hedged. Each asset counts up to what the JLP holds of it. `null` without JLP; absent in
+   * scenarios recorded before it was read.
+   */
+  readonly hedge?: number | null;
+  /** What the shorts hold beyond the JLP's crypto, in micro-dollars: a bet against it. */
+  readonly hedgeExtra?: bigint;
 }
 
 /** The Kamino obligation. */
@@ -342,9 +352,12 @@ function accountView(address: string, account: Account, jlp: Jlp, prices: Prices
   const l = lending(account, jlp, prices);
   const t = trading(account, prices);
   const pnl = positionPnl(account, prices);
+  const hedge = hedgeRatio(account, jlp, prices);
   return {
     address,
     netValue: netValue(account, jlp, prices),
+    hedge: hedge === null ? null : toBps(hedge),
+    hedgeExtra: hedgeExtra(account, jlp, prices),
     prices,
     kamino: {
       jlp: account.jlp,
@@ -380,7 +393,7 @@ function accountView(address: string, account: Account, jlp: Jlp, prices: Prices
 }
 
 /** The yield per year at the current rates, and what the autopilot's actions cost so far. */
-function yieldOf(account: Account, jlp: Jlp, prices: Prices, about: About): YieldView {
+export function yieldOf(account: Account, jlp: Jlp, prices: Prices, about: About): YieldView {
   const { lending: l, trading: t } = portfolio(account, jlp, prices);
   const jlpYield = bpsOf(l.collateral, RATES.jlp, "down");
   const borrowInterest = -bpsOf(l.debt, RATES.borrow, "up");

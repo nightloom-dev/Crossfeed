@@ -35,7 +35,7 @@ function moved(mint: Address, amount: bigint, i18n: I18n): string | null {
     case PHOENIX_USDC_MINT:
       return i18n.usd(amount);
     case JLP_MINT:
-      return `${i18n.token(amount, 6)} JLP`;
+      return `${i18n.token(amount, 6, { maxFractionDigits: 2 })} JLP`;
     case SYSTEM_PROGRAM_ADDRESS:
       return `${i18n.token(amount, 9)} SOL`;
     default:
@@ -64,6 +64,15 @@ export function actionTold(
         });
   const before = levelsOf(seen.before);
   const after = levelsOf(seen.after);
+  const level = before.marginLevel === null ? "—" : i18n.bps(before.marginLevel);
+  const load = i18n.bps(before.debtLoad);
+  // Why, from the levels the program saw: the thresholds then may not be today's settings.
+  const why =
+    action.kind === "topUpTrading" || action.kind === "returnExcess"
+      ? i18n.t(`history.event.protected.why.${action.kind}`, { level })
+      : action.kind === "reduceTrading"
+        ? i18n.t("history.event.protected.why.reduceTrading", { level, load })
+        : i18n.t(`history.event.protected.why.${action.kind}`, { load });
   const change = (metric: string, was: number | null, now: number | null) =>
     was === null || now === null || was === now
       ? []
@@ -77,6 +86,7 @@ export function actionTold(
     by: "autopilot",
     title,
     details: [
+      why,
       ...change(i18n.t("preview.row.marginLevel"), before.marginLevel, after.marginLevel),
       ...change(i18n.t("preview.row.debtLoad"), before.debtLoad, after.debtLoad),
       ...(queued ? [i18n.t("history.event.protected.queued")] : []),
@@ -164,6 +174,17 @@ export function told(
       const decimals = lots(market);
       const size =
         decimals === undefined ? market : `${i18n.token(event.baseLots, decimals)} ${market}`;
+      // A sell placed is a short, as the rest of the app calls it; a buy closes one.
+      if (event.action === "placed") {
+        return owner(
+          i18n.t(
+            event.side === "buy" ? "history.event.order.bought" : "history.event.order.shorted",
+            {
+              size,
+            },
+          ),
+        );
+      }
       const side = i18n.t(event.side === "buy" ? "history.side.buy" : "history.side.sell");
       return owner(i18n.t(`history.event.order.${event.action}`, { side, size }));
     }

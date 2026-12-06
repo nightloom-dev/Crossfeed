@@ -7,7 +7,7 @@
  * The run asks before every transaction, and the wallet asks again. Nothing is kept between
  * runs: a new run resumes from what the chain shows.
  */
-import { Chain, closeAll, EXIT, describe as worded } from "@ballast/close-all";
+import { Chain, closeAll, EXIT, type Phase, describe as worded } from "@ballast/close-all";
 import { MAX_PRIORITY_PRICE } from "@ballast/sdk";
 import type { Address } from "@solana/kit";
 import { useEffect, useRef, useState } from "react";
@@ -24,9 +24,38 @@ export interface Closing {
   readonly question: string | null;
   /** How the run ended, in the tool's words. */
   readonly reason: string | null;
+  /** The phase of the transaction the run asks about or sends now. */
+  readonly phase: Phase | null;
+  /** The phases a transaction landed for, each with its last signature. */
+  readonly landed: Readonly<Partial<Record<Phase, string>>>;
+  /** The question is whether to sign the next step; otherwise it is the tool's own. */
+  readonly stepAsked: boolean;
+  /** The owner answered no to a step: the run stopped there, as asked. */
+  readonly byOwner: boolean;
+  /** `next` came, and its question is still to be asked. */
+  readonly asking: boolean;
+  /** The wallet is asked to sign a step now. */
+  readonly signing: boolean;
+  /** The wallet's last request was refused: nothing was signed, and the step asks again. */
+  readonly refused: boolean;
 }
 
-const IDLE: Closing = { status: "idle", lines: [], question: null, reason: null };
+const IDLE: Closing = {
+  status: "idle",
+  lines: [],
+  question: null,
+  reason: null,
+  phase: null,
+  landed: {},
+  stepAsked: false,
+  byOwner: false,
+  asking: false,
+  signing: false,
+  refused: false,
+};
+
+/** The tool's reason when the owner said no to a transaction. */
+const ANSWERED_NO = "stopped before the transaction, as you answered";
 
 /** How long a run waits in a row on Phoenix before it hands back to the owner. */
 const WAIT_MS = 60_000;
@@ -60,13 +89,34 @@ export function useClosing(owner: Address | undefined, account: Address | null) 
     }
     setClosing({ ...IDLE, status: "running" });
     const ended = (status: Closing["status"], reason: string) => {
-      setClosing((now) => ({ ...now, status, reason: named(reason), question: null }));
+      setClosing((now) => ({
+        ...now,
+        status,
+        reason: named(reason),
+        question: null,
+        stepAsked: false,
+        byOwner: reason.startsWith(ANSWERED_NO),
+      }));
       // The account's screens read again: what they hold is from before the run.
       forgetAccounts();
     };
     closeAll(
       new Chain(rpc),
-      { address: owner, sign: signTransaction },
+      {
+        address: owner,
+        // What the wallet is doing is the page's to say: asked to sign, or refused.
+        sign: async (transaction) => {
+          setClosing((now) => ({ ...now, signing: true, refused: false }));
+          try {
+            return await signTransaction(transaction);
+          } catch (error) {
+            setClosing((now) => ({ ...now, refused: true }));
+            throw error;
+          } finally {
+            setClosing((now) => ({ ...now, signing: false }));
+          }
+        },
+      },
       account,
       { yes: false, wait: WAIT_MS, maxPriorityPrice: MAX_PRIORITY_PRICE },
       {
@@ -78,8 +128,20 @@ export function useClosing(owner: Address | undefined, account: Address | null) 
             ? Promise.resolve(false)
             : new Promise<boolean>((resolve) => {
                 pending.current = resolve;
-                setClosing((now) => ({ ...now, question: named(question) }));
+                setClosing((now) => ({
+                  ...now,
+                  question: named(question),
+                  // `next` came just before: this question is the step's.
+                  stepAsked: now.phase !== null && now.asking,
+                  asking: false,
+                }));
               }),
+        next: (phase) => {
+          setClosing((now) => ({ ...now, phase, asking: true }));
+        },
+        landed: (phase, signature) => {
+          setClosing((now) => ({ ...now, landed: { ...now.landed, [phase]: signature } }));
+        },
         sleep: (ms) =>
           new Promise<void>((resolve, reject) => {
             setTimeout(() => {
@@ -105,7 +167,7 @@ export function useClosing(owner: Address | undefined, account: Address | null) 
   const answer = (yes: boolean) => {
     const resolve = pending.current;
     pending.current = null;
-    setClosing((now) => ({ ...now, question: null }));
+    setClosing((now) => ({ ...now, question: null, stepAsked: false, refused: false }));
     resolve?.(yes);
   };
 

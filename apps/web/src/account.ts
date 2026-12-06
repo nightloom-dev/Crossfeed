@@ -7,10 +7,14 @@ import { loadBallastMath, type Settings } from "@ballast/math";
 import { type AccountReading, isKnownSettings, readAccount } from "@ballast/sdk";
 import {
   type Account,
+  ASSETS,
+  type Asset,
   DEFAULT_SETTINGS,
+  HEDGED_JLP,
   holdsNothing,
   type Jlp,
   jlpBasket,
+  jlpHolds,
   OPENING,
   OPENING_PRICES,
   open,
@@ -22,6 +26,7 @@ import {
 import type { I18n } from "@ballast/ui";
 import type { Address } from "@solana/kit";
 import { useEffect, useReducer, useState, useSyncExternalStore } from "react";
+import { rebalanceOf, unpinnedIn } from "./hedge.js";
 import { CHAIN_ONLY, EXAMPLE, rpc } from "./rpc.js";
 
 /** What the overview shows of an account. */
@@ -36,6 +41,46 @@ export interface AccountShown {
   readonly state: State | null;
   /** Positions the model doesn't cover: other markets, isolated subaccounts. */
   readonly unsupported: readonly string[];
+  /** The example's yield at 1×, as the strategy opens today, in basis points a year. */
+  readonly atOne?: number;
+  /** What can be done about the hedge's drift from JLP's crypto. */
+  readonly hedge: HedgeShown;
+}
+
+/** The hedge beside JLP's crypto, beyond the share the state gives. */
+export interface HedgeShown {
+  /** Whether new shorts would bring it closer: the hedge's screen places them. */
+  readonly rebalance: boolean;
+  /** Shorts larger than their asset in the JLP. */
+  readonly over: readonly Asset[];
+  /** Assets the JLP holds that the account has no market to short. */
+  readonly unhedgeable: readonly Asset[];
+  /** Each asset the JLP holds or the account shorts: one share hides which is off. */
+  readonly assets: readonly HedgeAsset[];
+}
+
+/** One asset of the hedge, in micro-dollars at the prices read. */
+export interface HedgeAsset {
+  readonly asset: Asset;
+  /** What the JLP holds of it. */
+  readonly held: bigint;
+  /** The short against it. */
+  readonly short: bigint;
+  /** Whether the account has a Phoenix market to short it. */
+  readonly market: boolean;
+}
+
+/** Below this share of JLP's crypto the hedge's drift is a warning, not a note. */
+export const HEDGE_WARN_BPS = 9_500;
+
+/** Whether the hedge is off enough to say so beside the account's health. */
+export function hedgeWarns(state: State, hedge: HedgeShown): boolean {
+  const share = state.account.hedge;
+  return (
+    share !== null &&
+    share !== undefined &&
+    ((hedge.rebalance && share < HEDGE_WARN_BPS) || hedge.over.length > 0)
+  );
 }
 
 export type AccountState =
@@ -64,6 +109,8 @@ interface Held {
   readonly settings: Settings;
   readonly pendingAt: number | null;
   readonly unsupported: readonly string[];
+  /** The strategy's assets the account has no market for. */
+  readonly unpinned: readonly Asset[];
 }
 
 /** What the screen shows of what an account holds. */
@@ -83,6 +130,29 @@ export function shown(held: Held, rule: Rule): AccountShown {
           minutes: 1,
         }),
     unsupported: held.unsupported,
+    hedge: hedgeShown(model, jlp, prices, held.unpinned),
+  };
+}
+
+function hedgeShown(
+  model: Account,
+  jlp: Jlp,
+  prices: Prices,
+  unpinned: readonly Asset[],
+): HedgeShown {
+  const plan = rebalanceOf(model, jlp, unpinned);
+  const inJlp = jlpHolds(jlp, model.jlp);
+  const usd = (size: bigint, asset: Asset) => (size * prices[asset]) / 1_000_000_000n;
+  return {
+    rebalance: Object.values(plan.add).some((size) => size > 0n),
+    over: plan.over,
+    unhedgeable: plan.unhedgeable,
+    assets: ASSETS.map((asset) => ({
+      asset,
+      held: usd(inJlp[asset], asset),
+      short: usd(-model.positions[asset].size, asset),
+      market: !unpinned.includes(asset),
+    })).filter(({ held, short }) => held > 0n || short > 0n),
   };
 }
 
@@ -97,7 +167,20 @@ export function exampleAccount(): Held {
     settings: DEFAULT_SETTINGS,
     pendingAt: null,
     unsupported: [],
+    unpinned: [],
   };
+}
+
+/** The example's yield at 1×, at the same rates: what an owner opening it today would see. */
+function exampleRateAtOne(rule: Rule): number {
+  const jlp = jlpBasket(OPENING_PRICES);
+  // Opened as the strategy screen opens it, so both say the same rate.
+  const model = open({ ...OPENING, ...HEDGED_JLP.opening }, jlp, OPENING_PRICES);
+  return stateOf(model, jlp, OPENING_PRICES, rule, HEDGED_JLP.settings, {
+    address: EXAMPLE,
+    spent: 0n,
+    minutes: 1,
+  }).yield.rate;
 }
 
 /** How long a reading serves every part of the page that asks: the header, then the screen. */
@@ -203,6 +286,7 @@ async function read(address: Address): Promise<(Held & { readonly readAt: number
     settings: account.settings,
     pendingAt: account.pending === null ? null : Number(account.pending.effectiveAt) * 1_000,
     unsupported: reading.unsupported,
+    unpinned: unpinnedIn(account),
     readAt,
   };
 }
@@ -229,7 +313,10 @@ export function useAccount(address: Address | typeof EXAMPLE): AccountState {
               ? { status: "none" }
               : {
                   status: "done",
-                  account: shown(found, math),
+                  account:
+                    address === EXAMPLE
+                      ? { ...shown(found, math), atOne: exampleRateAtOne(math) }
+                      : shown(found, math),
                   readAt: found.readAt,
                   stale: false,
                 },

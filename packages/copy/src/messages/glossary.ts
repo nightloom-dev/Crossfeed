@@ -29,13 +29,13 @@ export const glossary = {
   },
   "glossary.headroom.term": { ru: "Запас хода", en: "Headroom" },
   "glossary.headroom.definition": {
-    ru: "На сколько может вырасти или упасть цена крипты, прежде чем портфель окажется под угрозой. Для каждой площадки отдельно — пока она не ликвидирует позицию, для портфеля с Crossfeed — пока автопилоту хватает переносов денег.",
-    en: "How far crypto prices can rise or fall before your portfolio is at risk. For each venue alone, until it liquidates your position; for the portfolio with Crossfeed, as long as moving money is enough for the autopilot.",
+    ru: "Насколько может сдвинуться крипта, пока переносов USDC между Kamino и Phoenix хватает, чтобы обе площадки были в безопасности. Дальше автопилот сокращает позиции, но это не ликвидация. Для каждой площадки отдельно запас хода кончается там, где она ликвидирует позицию.",
+    en: "How far crypto can move while moving USDC between Kamino and Phoenix keeps both venues safe. Past it the autopilot reduces positions, which isn’t liquidation. For each venue alone, headroom ends where that venue liquidates the position.",
   },
   "glossary.health.term": { ru: "Здоровье", en: "Health" },
   "glossary.health.definition": {
-    ru: "Насколько площадка или портфель далеко от опасности: «В норме», «Внимание», «Опасно» или «Ликвидация».",
-    en: "How far a venue or the portfolio is from danger: Healthy, Watch, At risk or Liquidating.",
+    ru: "Насколько площадка или портфель далеко от опасности: «В норме», «Внимание», «Опасно» или «Ликвидация». Пока автопилот сам возвращает площадку в коридор, вместо «Внимание» стоит «Автопилот действует».",
+    en: "How far a venue or the portfolio is from danger: Healthy, Needs attention, At risk or Liquidating. While the autopilot is bringing a venue back into its band itself, Autopilot acting stands in for Needs attention.",
   },
   "glossary.debtLoad.term": { ru: "Загрузка займа", en: "Debt load" },
   "glossary.debtLoad.definition": {
@@ -119,8 +119,8 @@ export const glossary = {
   },
   "glossary.strategy.term": { ru: "Стратегия", en: "Strategy" },
   "glossary.strategy.definition": {
-    ru: "Готовый набор позиций и настроек автопилота, который открывается одной подписью.",
-    en: "A ready-made set of positions and autopilot settings that opens with one signature.",
+    ru: "Готовый набор позиций и настроек автопилота, который открывается за несколько подписей, шаг за шагом.",
+    en: "A ready-made set of positions and autopilot settings, opened step by step in a few signatures.",
   },
   "glossary.hedge.term": { ru: "Хедж", en: "Hedge" },
   "glossary.hedge.definition": {

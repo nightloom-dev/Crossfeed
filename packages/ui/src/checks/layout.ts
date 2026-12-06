@@ -186,5 +186,13 @@ export function layoutProblems(): string[] {
       }
     }
   }
+
+  // A table where there is room and its pairs where there is not: one of them at a time.
+  for (const wide of document.body.querySelectorAll(".wide-only")) {
+    const narrow = wide.parentElement?.querySelector(":scope > .narrow-only");
+    if (narrow != null && drawn(wide) && drawn(narrow)) {
+      problems.push(`shown twice, wide and narrow: ${nameOf(wide)} and ${nameOf(narrow)}`);
+    }
+  }
   return problems;
 }

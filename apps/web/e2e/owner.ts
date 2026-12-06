@@ -201,6 +201,9 @@ export async function serve(page: Page, chain: Chain): Promise<Served> {
           },
         };
       }
+      case "getSignaturesForAddress":
+        // No history: the overview's autopilot card says it hasn't acted yet.
+        return [];
       case "getRecentPrioritizationFees":
         return [{ slot: 1, prioritizationFee: 2_000 }];
       case "sendTransaction":

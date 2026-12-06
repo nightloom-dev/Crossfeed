@@ -32,6 +32,7 @@ import {
 import {
   type Account,
   hasPositions,
+  jlpPrice,
   lending,
   type State,
   stateOf,
@@ -67,6 +68,12 @@ export interface Funds {
   /** The venue's accounts; `null` for a venue the account has not opened. */
   readonly kamino: KaminoAccounts | null;
   readonly phoenix: PhoenixAccounts | null;
+}
+
+/** What `units` of JLP (millionths) are worth at the prices read, in micro-dollars. */
+export function jlpWorth(funds: Pick<Funds, "reading">, units: bigint): bigint {
+  const { positions } = funds.reading;
+  return (units * 1_000n * jlpPrice(positions.jlp, positions.prices)) / 1_000_000_000n;
 }
 
 /** Reads the account at `account` and what `wallet` holds; `null` if there is no account. */
@@ -148,6 +155,15 @@ export function amountText(amount: bigint): string {
   const digits = amount.toString().padStart(DECIMALS + 1, "0");
   const fraction = digits.slice(-DECIMALS).replace(/0+$/u, "");
   return `${digits.slice(0, -DECIMALS)}${fraction === "" ? "" : `.${fraction}`}`;
+}
+
+/** The digits an amount shows with, four: "Max" fills in what its hint says. */
+const SHOWN_DIGITS = 4;
+
+/** The most there is as "Max" types it: cut to the digits shown, never rounded up. */
+export function maxText(max: bigint): string {
+  const step = 10n ** BigInt(DECIMALS - SHOWN_DIGITS);
+  return amountText(max - (max % step));
 }
 
 /**

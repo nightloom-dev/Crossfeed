@@ -25,7 +25,7 @@ import {
   type Simulated,
 } from "./chain.js";
 import { describe, tokens } from "./format.js";
-import { type Plan, type PlanOptions, plan, type Step, type Unit } from "./plan.js";
+import { type Phase, type Plan, type PlanOptions, plan, type Step, type Unit } from "./plan.js";
 import { read } from "./reading.js";
 import { describeReading, leftovers } from "./report.js";
 import type { Signer } from "./signer.js";
@@ -53,6 +53,10 @@ export interface RunIo {
   /** Asks the owner a yes-or-no question; `false` unless they answer yes. */
   readonly ask: (question: string) => Promise<boolean>;
   readonly sleep: (ms: number) => Promise<void>;
+  /** The phase of the next transaction, just before the run asks about it (the site's steps). */
+  readonly next?: (phase: Phase) => void;
+  /** A transaction of `phase` landed. */
+  readonly landed?: (phase: Phase, signature: string) => void;
 }
 
 export interface RunOptions {
@@ -449,6 +453,7 @@ export async function closeAll(
     }
     if (choice.kind === "go") {
       io.write(`→ The next transaction (${choice.step.phase}):`);
+      io.next?.(choice.step.phase);
       labelled(choice.units).forEach((line) => {
         io.write(line);
       });
@@ -468,6 +473,7 @@ export async function closeAll(
       );
       if (sent.status === "confirmed") {
         io.write(`✓ Landed: ${sent.signature}`);
+        io.landed?.(choice.step.phase, sent.signature);
         failures = 0;
         waited = 0;
         for (const unit of choice.units) {

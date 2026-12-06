@@ -37,7 +37,7 @@ describe("headroom words", () => {
     // calm: the portfolio is at risk from +60.5%; no fall within 90% puts it at risk.
     const words = headroomWords(headroomOf("calm"), ru);
     expect(words.hero).toEqual([`+60${NB}%`, `дальше −90${NB}%`]);
-    expect(words.header).toBe(`Запас хода: +60${NB}% / дальше −90${NB}%`);
+    expect(words.header).toBe(`Запас хода: падение больше 90${NB}% · рост 60${NB}%`);
     expect(words.summary).toBe(
       `Крипта может вырасти на 60${NB}% или упасть больше чем на 90${NB}%, прежде чем портфель окажется под угрозой.`,
     );
@@ -234,8 +234,8 @@ describe("headroom table", () => {
   it("has a row per bar and says where a venue never liquidates", () => {
     expect(headroomRows(boundsOf(headroomOf("acting")), en)).toEqual([
       { id: "portfolio", label: "Portfolio with Crossfeed", fall: "−67%", rise: "beyond +90%" },
-      { id: "kamino", label: "Kamino alone", fall: "−20%", rise: "doesn’t liquidate" },
-      { id: "phoenix", label: "Phoenix alone", fall: "doesn’t liquidate", rise: "+14%" },
+      { id: "kamino", label: "Kamino alone", fall: "−20%", rise: "never" },
+      { id: "phoenix", label: "Phoenix alone", fall: "never", rise: "+14%" },
     ]);
   });
 });

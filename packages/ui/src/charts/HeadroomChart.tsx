@@ -10,6 +10,7 @@ import type { Headroom } from "@ballast/sdk/risk";
 import type { CSSProperties } from "react";
 import { useI18n } from "../i18n.js";
 import {
+  type AloneLabel,
   type Axis,
   type Bar,
   barsFor,
@@ -20,6 +21,7 @@ import {
   movesOf,
   positionOf,
   scaleFor,
+  type Today,
   tickLabels,
 } from "../view/headroom.js";
 import { useLabelWidths } from "./useLabelWidths.js";
@@ -32,20 +34,40 @@ export function HeadroomChart({
   headroom,
   marker,
   stale,
+  alone = "alone",
+  today = null,
+  cut = [],
 }: {
   readonly headroom: Headroom;
   /** The "what if" move to mark on the axis, or none. */
   readonly marker: number | null;
   readonly stale: boolean;
+  /** What the venues' own rows are called. */
+  readonly alone?: AloneLabel;
+  /** The reader's own position today, as the first row. */
+  readonly today?: Today | null;
+  /**
+   * The sides on which the portfolio's row ends where the autopilot starts closing part of
+   * the hedge, not at a liquidation: drawn as a ring, not a dot.
+   */
+  readonly cut?: readonly Side[];
 }) {
   const i18n = useI18n();
   const bounds = boundsOf(headroom);
   return (
     <Plot
-      moves={movesOf(bounds)}
-      barsOn={(axis, width) => barsFor(bounds, axis, width, i18n)}
+      moves={
+        today === null
+          ? movesOf(bounds)
+          : [
+              ...movesOf(bounds),
+              ...[today.down, today.up].flatMap((end) => (end === null ? [] : [end.move])),
+            ]
+      }
+      barsOn={(axis, width) => barsFor(bounds, axis, width, i18n, alone, today)}
       marker={marker}
       stale={stale}
+      cutOf={(id) => (id === "portfolio" ? cut : [])}
     />
   );
 }
@@ -54,9 +76,12 @@ export function HeadroomChart({
 export function HeadroomCompare({
   before,
   after,
+  cut = { before: [], after: [] },
 }: {
   readonly before: Headroom;
   readonly after: Headroom;
+  /** For each row, the sides where it ends at the hedge's cut, not a liquidation. */
+  readonly cut?: { readonly before: readonly Side[]; readonly after: readonly Side[] };
 }) {
   const i18n = useI18n();
   return (
@@ -65,6 +90,7 @@ export function HeadroomCompare({
       barsOn={(axis, width) => compareBars(before, after, axis, width, i18n)}
       marker={null}
       stale={false}
+      cutOf={(id) => (id === "before" ? cut.before : id === "after" ? cut.after : [])}
     />
   );
 }
@@ -74,6 +100,7 @@ function Plot({
   barsOn,
   marker,
   stale,
+  cutOf,
 }: {
   /** The points the axis must show. */
   readonly moves: readonly number[];
@@ -81,6 +108,8 @@ function Plot({
   readonly barsOn: (axis: Axis, width: number) => readonly Bar[];
   readonly marker: number | null;
   readonly stale: boolean;
+  /** The sides on which a row ends at the hedge's cut: a ring, not a dot. */
+  readonly cutOf: (id: string) => readonly Side[];
 }) {
   const i18n = useI18n();
   const [width, ref] = useWidth<HTMLDivElement>();
@@ -112,7 +141,14 @@ function Plot({
           )}
         </div>
         {bars.map((bar) => (
-          <BarRow key={bar.id} bar={bar} axis={axis} zero={zero} marker={marker} />
+          <BarRow
+            key={bar.id}
+            bar={bar}
+            axis={axis}
+            zero={zero}
+            marker={marker}
+            cut={cutOf(bar.id)}
+          />
         ))}
         <div className="hc-now-label">
           <span className={edgeClass(zero)} style={{ left: `${zero}%` }}>
@@ -135,11 +171,13 @@ function BarRow({
   axis,
   zero,
   marker,
+  cut,
 }: {
   readonly bar: Bar;
   readonly axis: Axis;
   readonly zero: number;
   readonly marker: number | null;
+  readonly cut: readonly Side[];
 }) {
   const inside = bar.from.placement === "inside" || bar.to.placement === "inside";
   return (
@@ -154,8 +192,8 @@ function BarRow({
           className="hc-bar"
           style={{ left: `${bar.from.at}%`, right: `${100 - bar.to.at}%` }}
         />
-        <EndMark end={bar.from} side="left" />
-        <EndMark end={bar.to} side="right" />
+        <EndMark end={bar.from} side="left" cut={cut.includes("left")} />
+        <EndMark end={bar.to} side="right" cut={cut.includes("right")} />
         <EndLabel end={bar.from} side="left" />
         <EndLabel end={bar.to} side="right" />
         {marker === null ? null : (
@@ -166,11 +204,20 @@ function BarRow({
   );
 }
 
-type Side = "left" | "right";
+export type Side = "left" | "right";
 
-/** A point where the bar ends, or an arrow where it runs on. */
-function EndMark({ end, side }: { readonly end: End; readonly side: Side }) {
-  const kind = end.mark === "point" ? "hc-point" : `hc-arrow hc-arrow-${side}`;
+/** A point where the bar ends (a ring where the hedge starts being cut), or an arrow where it runs on. */
+function EndMark({
+  end,
+  side,
+  cut,
+}: {
+  readonly end: End;
+  readonly side: Side;
+  readonly cut: boolean;
+}) {
+  const kind =
+    end.mark === "point" ? `hc-point${cut ? " is-cut" : ""}` : `hc-arrow hc-arrow-${side}`;
   return <span className={kind} style={{ left: `${end.at}%` }} />;
 }
 

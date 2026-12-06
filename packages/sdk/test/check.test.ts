@@ -158,15 +158,15 @@ describe("checkWallet", () => {
     expect(check.kaminoAlone[0]).toBeLessThan(-6_000);
     expect(check.kaminoAlone[0]).toBeGreaterThan(-7_000);
     expect(check.phoenixAlone).toBeNull();
-    // The default settings carry 2×: the strategy holds the wallet's JLP, hedged, and a fall
-    // within the search never puts it at risk.
+    // What Crossfeed opens today: Hedged JLP at 1× on the same capital, hedged, and no move
+    // within the search puts it at risk.
     expect(check.withBallast).toMatchObject({
       capital: 10_000_000_000n,
-      reduced: false,
-      risk: { headroom: { down: null } },
+      reduced: true,
+      risk: { headroom: { down: null, up: null } },
     });
-    expect(check.withBallast?.jlp).toBe(check.withBallast?.walletJlp);
-    expect(check.withBallast?.risk.headroom.up).toBeGreaterThan(5_000);
+    expect(check.withBallast?.jlp).toBeLessThanOrEqual(10_000_000_000n);
+    expect(check.withBallast?.jlp).toBeGreaterThan(9_990_000_000n);
   });
 
   it("prices each obligation alone and merges them for the estimate", () => {
@@ -188,23 +188,46 @@ describe("checkWallet", () => {
     expect(checkWallet(wallet({ kamino: [kamino(20_000n, 0n)] }), math).withBallast).toBeNull();
   });
 
-  it("estimates the most JLP the default settings carry for a loan beyond them", () => {
+  it("estimates Hedged JLP at 1× with its own settings, whatever the wallet's leverage", () => {
     const estimate = checkWallet(wallet({ kamino: [kamino(20_000n, 16_500n)] }), math).withBallast;
     expect(estimate).toMatchObject({ capital: 3_500_000_000n, reduced: true });
-    // About 2.6× of the capital, where the wallet holds 5.7×.
-    expect(estimate?.jlp).toBeGreaterThan(8_500_000_000n);
-    expect(estimate?.jlp).toBeLessThan(9_500_000_000n);
-    expect(estimate?.risk.headroom.up).toBeGreaterThan(1_000);
+    // The capital in JLP, where the wallet holds 5.7×; Kamino lends only the hedge's margin.
+    expect(estimate?.jlp).toBeGreaterThan(3_490_000_000n);
+    expect(estimate?.jlp).toBeLessThanOrEqual(3_500_000_000n);
+    expect(estimate?.debt).toBeLessThan(1_000_000_000n);
+    expect(estimate?.risk.headroom.up ?? 10_000).toBeGreaterThan(5_000);
+  });
+
+  it("values the wallet, the strategy and unhedged JLP after a 30% fall", () => {
+    const at = (debt: bigint) =>
+      checkWallet(wallet({ kamino: [kamino(20_000n, debt)] }), math).withBallast;
+    // 5.7×: Kamino liquidates the wallet before crypto has fallen 30%.
+    const leveraged = at(16_500n);
+    expect(leveraged?.fall.today).toBeNull();
+    // Hedged, the account keeps its value; unhedged, JLP falls with its crypto (62% of it).
+    const capital = leveraged?.capital ?? 0n;
+    expect(leveraged?.fall.withBallast).toBeGreaterThan((capital * 95n) / 100n);
+    expect(leveraged?.fall.unhedged).toBeLessThan((capital * 85n) / 100n);
+    expect(leveraged?.fall.unhedged).toBeGreaterThan((capital * 78n) / 100n);
+    // 2×: the wallet survives the fall, and loses more than its JLP does.
+    const two = at(10_000n);
+    expect(two?.fall.today).toBeGreaterThan(0n);
+    expect(two?.fall.today).toBeLessThan(two?.fall.unhedged ?? 0n);
+    // A year at the example rates: the hedge's funding makes up for the loan's interest.
+    expect(two?.income.today).toBe(
+      (20_000_000_000n * 15n) / 100n - (10_000_000_000n * 85n) / 1000n,
+    );
+    expect(two?.income.withBallast).toBeGreaterThan(((two?.capital ?? 0n) * 15n) / 100n);
   });
 
   it("replays 5 and 6 February 2026 on the wallet's JLP and on the strategy", () => {
     // JLP fell 15% at the bottom: Kamino liquidates what was above 72% of its value in debt.
     const replay = (debt: bigint) =>
       checkWallet(wallet({ kamino: [kamino(20_000n, debt)] }), math).withBallast?.replay;
-    expect(replay(10_000n)).toEqual({ alone: false, withBallast: false });
-    expect(replay(14_000n)).toEqual({ alone: false, withBallast: false });
-    expect(replay(15_000n)).toEqual({ alone: true, withBallast: false });
-    expect(replay(16_500n)).toEqual({ alone: true, withBallast: false });
+    expect(replay(10_000n)).toMatchObject({ alone: false, withBallast: false });
+    expect(replay(14_000n)).toMatchObject({ alone: false, withBallast: false });
+    expect(replay(15_000n)).toMatchObject({ alone: true, withBallast: false });
+    expect(replay(16_500n)).toMatchObject({ alone: true, withBallast: false });
   });
 
   it("has every minute of the two days, as levels of their opening price", () => {

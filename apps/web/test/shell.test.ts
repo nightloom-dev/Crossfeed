@@ -26,7 +26,7 @@ describe("the sections the bars show", () => {
   });
 
   it("are the account's on its screens, five at most for the phone's bar", () => {
-    const shown = sections({ screen: "account", account: ACCOUNT });
+    const shown = sections({ screen: "account", account: ACCOUNT }, { owned: true });
     expect(shown.map((section) => section.label)).toEqual([
       "nav.overview",
       "nav.funds",
@@ -37,9 +37,27 @@ describe("the sections the bars show", () => {
     expect(current({ screen: "account", account: ACCOUNT })).toEqual(["nav.overview"]);
   });
 
+  it("show what signs only once the wallet is read to be the owner", () => {
+    for (const whose of [{}, { viewOnly: true }]) {
+      expect(
+        sections({ screen: "account", account: ACCOUNT }, whose).map((section) => section.label),
+      ).toEqual(["nav.overview", "nav.autopilot", "nav.history"]);
+    }
+  });
+
+  it("mark the overview on the strategy, the hedge and closing: each is reached from it", () => {
+    for (const page of ["strategy", "hedge", "close"] as const) {
+      expect(current({ screen: "account", account: ACCOUNT, page })).toEqual(["nav.overview"]);
+    }
+  });
+
   it("keep adding and withdrawing in one section", () => {
     for (const page of ["deposit", "withdraw"] as const) {
-      expect(current({ screen: "account", account: ACCOUNT, page })).toEqual(["nav.funds"]);
+      expect(
+        sections({ screen: "account", account: ACCOUNT, page }, { owned: true })
+          .filter((section) => section.current)
+          .map((section) => section.label),
+      ).toEqual(["nav.funds"]);
     }
   });
 

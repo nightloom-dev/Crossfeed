@@ -126,8 +126,13 @@ main:focus-visible {
   white-space: nowrap;
 }
 
+/*
+ * A figure is read on its own, beside its label or inside a sentence: proportional, so a 1
+ * leaves no gap ("$1 1,300"). Amounts in a table too, right-aligned: this face's tabular 1 is
+ * wide enough to split "$11,300". Only a meter's scale and a chart's labels are tabular.
+ */
 .number {
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: normal;
 }
 
 .secondary,
@@ -146,7 +151,13 @@ main:focus-visible {
   line-height: var(--text-display-line);
   font-weight: var(--weight-semibold);
   letter-spacing: var(--tracking-figure);
-  font-variant-numeric: tabular-nums;
+}
+
+/* A figure worked out at assumed rates: a size below a figure read from the chain. */
+.figure-estimate {
+  font-size: var(--text-title-size);
+  line-height: var(--text-title-line);
+  font-weight: var(--weight-semibold);
 }
 
 /* A small label over a figure or a group: capitals in the monospace, never a heading's size. */
@@ -164,6 +175,19 @@ main:focus-visible {
   font-size: var(--text-body-size);
   line-height: var(--text-body-line);
   font-weight: var(--weight-semibold);
+}
+
+/* A short status beside a name, such as "In force": a quiet outlined mark, in sentence case. */
+.tag {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink-secondary);
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-line);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
 }
 
 /* A form for a phone and one for wider places, chosen by the room in the card (below). */
@@ -337,6 +361,17 @@ main:focus-visible {
   background: var(--color-accent-fill-pressed);
 }
 
+/* The main action that leaves a liquidation close: in the color of danger, its text in the
+   page's, so it reads as well as that color does as text. */
+.button-danger {
+  background: var(--color-status-serious-fg);
+  color: var(--color-bg-page);
+}
+
+.button-danger:hover {
+  background: var(--color-status-critical-fg);
+}
+
 /* The second action: a quiet fill, so the one primary action of a screen stays the loudest. */
 .button-regular {
   background: var(--color-bg-hover);
@@ -368,7 +403,13 @@ main:focus-visible {
   cursor: progress;
 }
 
-/* Unavailable stays focusable and says why next to itself. */
+/*
+ * Unavailable stays focusable and says why next to itself. A button in a locked form (a
+ * disabled fieldset) looks the same.
+ */
+:where(fieldset:disabled) .button,
+:where(fieldset:disabled) .button:hover,
+:where(fieldset:disabled) .button:active,
 .button.is-unavailable,
 .button.is-unavailable:hover,
 .button.is-unavailable:active {
@@ -424,7 +465,8 @@ main:focus-visible {
 
 @media (max-width: 37.49em) {
   /* Main actions on a phone are at least 44 px high. */
-  .button-primary {
+  .button-primary,
+  .button-danger {
     min-height: var(--target-touch);
   }
 }
@@ -467,11 +509,22 @@ main {
   position: sticky;
   top: calc(-1 * var(--topbar-height));
   z-index: var(--layer-sticky);
-  /* The page shows through, blurred: the bars read as glass over what scrolls under them. */
-  background: color-mix(in srgb, var(--color-bg-page) 80%, transparent);
-  backdrop-filter: saturate(160%) blur(16px);
-  -webkit-backdrop-filter: saturate(160%) blur(16px);
+  /*
+   * Solid where the browser can't blur; where it can, the page shows through faintly, blurred,
+   * so the bars read as glass and never as text over text. The prefixed property comes
+   * first: a minifier keeps only the last of the two.
+   */
+  background: var(--color-bg-page);
   border-bottom: 1px solid var(--color-border-subtle);
+}
+
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .site-header,
+  .nav-bottom {
+    background: color-mix(in srgb, var(--color-bg-page) 92%, transparent);
+    -webkit-backdrop-filter: saturate(160%) blur(20px);
+    backdrop-filter: saturate(160%) blur(20px);
+  }
 }
 
 .topbar {
@@ -582,11 +635,30 @@ main {
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
     "id id"
-    "state state"
+    "state close"
     "fresh close";
   align-items: center;
   gap: var(--space-1) var(--space-3);
-  padding-block: var(--space-2);
+  padding-block: var(--space-1);
+}
+
+/* On a phone the header is short: whose, then the risk and how fresh beside the way out. */
+@media (max-width: 37.49em) {
+  .account-id,
+  .account-header .freshness,
+  .account-meta {
+    font-size: var(--text-small-size);
+    line-height: var(--text-small-line);
+  }
+
+  .account-state {
+    gap: 0 var(--space-2);
+  }
+
+  /* Level with the last line, so that it never reads as coming before it. */
+  .account-close {
+    align-self: end;
+  }
 }
 
 /* The name and the address wrap as wholes when a narrow screen leaves too little room. */
@@ -632,11 +704,13 @@ main {
 }
 
 @media (min-width: 37.5em) {
+  /* As tall with the way out as without it: the screen below doesn't jump between pages. */
   .account-header-inner {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2) var(--space-6);
+    min-height: calc(2.5rem + 2 * var(--space-1));
   }
 
   /* One row: health and headroom sit in it as the other parts do. */
@@ -675,6 +749,22 @@ main {
   }
 }
 
+/* Very short ones: the bottom bar keeps its icons, and its names for a screen reader. */
+@media (max-height: 30em) {
+  :root {
+    --bottom-nav-height: 2.75rem;
+  }
+
+  .nav-bottom-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 /* ---------------------------------------------------------------- Bottom bar */
 
 .nav-bottom {
@@ -682,9 +772,7 @@ main {
   inset: auto 0 0;
   z-index: var(--layer-sticky);
   padding-bottom: env(safe-area-inset-bottom, 0);
-  background: color-mix(in srgb, var(--color-bg-page) 86%, transparent);
-  backdrop-filter: saturate(160%) blur(16px);
-  -webkit-backdrop-filter: saturate(160%) blur(16px);
+  background: var(--color-bg-page);
   border-top: 1px solid var(--color-border-subtle);
 }
 
@@ -933,14 +1021,14 @@ main {
   letter-spacing: var(--tracking-heading);
 }
 
-/* On the overview a card's title is the label of its figure, not a heading to read first. */
+/*
+ * On the overview a card's title names its figure: the same face as every card's title, in a
+ * quieter size and ink, so the figure under it is read first.
+ */
 .overview-grid .card-title {
   color: var(--color-ink-secondary);
-  font-family: var(--font-mono);
-  font-size: var(--text-caption-size);
-  font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-line);
 }
 
 /* A card that opens from its title: the whole title is the button. */
@@ -964,6 +1052,27 @@ main {
 
 .card-toggle > .icon-chevron {
   color: var(--color-accent-fg);
+}
+
+/* The ring clear of the heading's letters: the toggle has no padding of its own. */
+.card-toggle:focus-visible {
+  outline-offset: var(--space-1);
+}
+
+.card-toggle-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  text-align: start;
+}
+
+/* A closed card's few words: quieter than its title, on the same line where they fit. */
+.card-toggle-summary {
+  color: var(--color-fg-secondary);
+  font-size: var(--text-small-size);
+  font-weight: 400;
+  line-height: var(--text-small-line);
 }
 
 .card-body {
@@ -1089,6 +1198,11 @@ main {
   font-weight: var(--weight-semibold);
 }
 
+.choice-tag {
+  margin-inline-start: var(--space-2);
+  white-space: nowrap;
+}
+
 .choice-description {
   color: var(--color-ink-secondary);
   font-size: var(--text-small-size);
@@ -1158,6 +1272,26 @@ main {
 
 .choice-row .choice-option.is-checked .choice-label {
   color: inherit;
+}
+
+/*
+ * Locked, as a disabled fieldset locks a form while the wallet asks: the options and their
+ * buttons read as locked too, with no hover, as the field does.
+ */
+.choice-option:has(input:disabled),
+.choice-option:has(input:disabled):hover {
+  border-color: var(--color-border-subtle);
+  background: var(--color-bg-sunken);
+  color: var(--color-ink-disabled);
+  cursor: not-allowed;
+}
+
+.choice-option input:disabled {
+  cursor: not-allowed;
+}
+
+.choice-option.is-checked:has(input:disabled) .choice-label {
+  color: var(--color-ink-secondary);
 }
 
 /* ---------------------------------------------------------------- Disclosure */
@@ -1307,12 +1441,12 @@ main {
   border-collapse: collapse;
   font-size: var(--text-small-size);
   line-height: var(--text-small-line);
-  font-variant-numeric: tabular-nums;
 }
 
+/* Columns of numbers stay apart: at least 24 px between one value and the next. */
 .change-table :is(th, td),
 .data-table :is(th, td) {
-  padding: var(--space-2);
+  padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--color-border-subtle);
   text-align: end;
   vertical-align: top;
@@ -1346,6 +1480,12 @@ main {
   background: var(--tone-tint);
 }
 
+/* A row that doesn't move: kept for the whole picture, said quietly. */
+.change-table tr.is-same,
+.change-list .is-same {
+  color: var(--color-ink-secondary);
+}
+
 .change-table .is-worse th:first-child {
   padding-inline-start: var(--space-2);
 }
@@ -1357,12 +1497,28 @@ main {
   vertical-align: -0.125rem;
 }
 
+/*
+ * A value of two halves, such as headroom's, one under the other in a table's cell: a line
+ * break never leaves the "·" between them hanging. Read aloud, they keep it.
+ */
+.change-table .half {
+  display: block;
+}
+
+.change-table .half-separator {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* Shown by the container query below; no `display` of its own. */
 .change-list {
   flex-direction: column;
   font-size: var(--text-small-size);
   line-height: var(--text-small-line);
-  font-variant-numeric: tabular-nums;
 }
 
 .change {
@@ -1382,8 +1538,31 @@ main {
   font-weight: var(--weight-semibold);
 }
 
-.change-key {
+/* "Before → after" on a line of its own under the label. */
+.change dd {
+  flex-basis: 100%;
+}
+
+.change-arrow {
   color: var(--color-ink-secondary);
+}
+
+.change-after {
+  font-weight: var(--weight-semibold);
+}
+
+/* The rows that don't change, in one line: quieter than those that do. */
+.change.is-same {
+  color: var(--color-ink-secondary);
+  border-bottom: 0;
+}
+
+.change > .change-same-label {
+  font-weight: var(--weight-regular);
+}
+
+.change-same-row {
+  display: block;
 }
 
 .preview-fees {
@@ -1456,7 +1635,6 @@ main {
   color: var(--color-ink-secondary);
   font-size: var(--text-small-size);
   line-height: var(--text-small-line);
-  font-variant-numeric: tabular-nums;
 }
 
 .step-status {
@@ -1560,7 +1738,11 @@ main {
   gap: var(--space-3);
 }
 
+/* Two figures in the axis's order, each under the direction it is: the fall, then the rise. */
 .hero {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-8);
   font-size: clamp(2rem, 9vw, var(--text-hero-size));
   line-height: 1.17;
   font-weight: var(--weight-semibold);
@@ -1568,8 +1750,40 @@ main {
   font-variant-numeric: tabular-nums;
 }
 
+/* An account's own headroom: proportional figures, which a large size shows without gaps. */
+figure.headroom .hero {
+  font-variant-numeric: normal;
+}
+
+.hero-part {
+  display: flex;
+  flex-direction: column;
+}
+
+.hero-label {
+  color: var(--color-ink-secondary);
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-line);
+  font-weight: var(--weight-medium);
+  letter-spacing: normal;
+}
+
 .headroom-mode {
   font-weight: var(--weight-semibold);
+}
+
+/* Past each edge, a line: what the autopilot does there, or which venue liquidates. */
+.headroom-edges {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-inline-start: var(--space-5);
+  list-style: disc;
+}
+
+/* One edge is a sentence, not a list: no marker, so no indent for one. */
+p.headroom-edges {
+  padding-inline-start: 0;
 }
 
 .rows {
@@ -1669,8 +1883,10 @@ main {
   gap: var(--space-6);
 }
 
-.card-empty {
-  max-width: 40rem;
+/* An empty state, and a read that failed, in the column a check's result has. */
+.card-empty,
+.card-read-error {
+  max-width: 44rem;
 }
 
 /* ---------------------------------------------------------------- Headroom chart */
@@ -1727,11 +1943,11 @@ main {
 }
 
 /* Labels at the axis's ends align inward. */
-:is(.hc-tick, .hc-now-label > span, .meter-labels > span).at-start {
+:is(.hc-tick, .hc-now-label > span, .meter-labels > span, .meter-value > span).at-start {
   transform: none;
 }
 
-:is(.hc-tick, .hc-now-label > span, .meter-labels > span).at-end {
+:is(.hc-tick, .hc-now-label > span, .meter-labels > span, .meter-value > span).at-end {
   transform: translateX(-100%);
 }
 
@@ -1803,6 +2019,18 @@ main {
   background: var(--bar);
   box-shadow: 0 0 0 2px var(--color-bg-surface);
   transform: translate(-50%, -50%);
+}
+
+/*
+ * Where the autopilot starts closing part of the hedge: a ring, not liquidation's dot. The ring
+ * is painted in the fill itself, so a contrast theme keeps it as it keeps the dot.
+ */
+.hc-point.is-cut {
+  background: radial-gradient(
+    closest-side,
+    var(--color-bg-surface) calc(100% - 2px),
+    var(--bar) calc(100% - 2px)
+  );
 }
 
 .hc-arrow {
@@ -1905,7 +2133,6 @@ main {
   background: var(--color-bg-sunken);
   color: var(--color-ink-primary);
   text-align: end;
-  font-variant-numeric: tabular-nums;
 }
 
 .field.is-invalid {
@@ -2015,6 +2242,17 @@ main {
   background: none;
 }
 
+/* Free USDC earns nothing either, but isn't margin: the same color, hatched. */
+.money-part.is-free,
+.swatch.is-free {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--color-chart-context) 0 2px,
+    transparent 2px 4px
+  );
+  box-shadow: inset 0 0 0 1px var(--color-chart-context);
+}
+
 .money-row.is-debt {
   margin-top: var(--space-1);
   padding-top: var(--space-2);
@@ -2052,7 +2290,6 @@ main {
 }
 
 .pairs dd {
-  font-variant-numeric: tabular-nums;
   text-align: end;
 }
 
@@ -2091,14 +2328,81 @@ main {
   height: 0.5rem;
   margin-block: var(--space-1);
   border-radius: var(--radius-full);
-  background: var(--tone-tint);
+  background: var(--color-bg-sunken);
+  /* The track's edge in the controls' border color: 3:1 against the card in both themes. */
+  box-shadow: inset 0 0 0 1px var(--color-border-control);
 }
 
+/* From the autopilot's threshold to liquidation: the end to keep away from. */
+/*
+ * The zone from the trigger to liquidation: the warning's tint with its mark in stripes, so
+ * it stands apart from the track in a dark theme too, and not by color alone.
+ */
+.meter-risky {
+  position: absolute;
+  inset: 0 0 0 auto;
+  border-radius: 0 var(--radius-full) var(--radius-full) 0;
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      color-mix(in srgb, var(--color-status-warning-mark) 55%, transparent) 0 2px,
+      transparent 2px 5px
+    ),
+    var(--color-status-warning-tint);
+}
+
+/* Liquidation: the right end. */
+.meter-end {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 0.5rem;
+  border-radius: 0 var(--radius-full) var(--radius-full) 0;
+  background: var(--color-status-critical-mark);
+}
+
+/* The value: a mark on the scale, in the venue's tone, not a bar that reads as progress. */
 .meter-fill {
   position: absolute;
-  inset: 0 auto 0 0;
+  top: 50%;
+  z-index: 1;
+  width: 1rem;
+  height: 1rem;
+  margin-inline-start: -0.5rem;
+  border: 2px solid var(--color-bg-raised);
   border-radius: var(--radius-full);
   background: var(--tone-mark);
+  transform: translateY(-50%);
+}
+
+/* The value, over its mark: the numbers under the scale are the autopilot's thresholds. */
+.meter-value {
+  position: relative;
+  height: var(--text-small-line);
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-line);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.meter-value > span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.meter-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--color-ink-secondary);
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-line);
+}
+
+.meter-end-label {
+  color: var(--color-status-critical-fg);
+  font-weight: var(--weight-medium);
 }
 
 .meter-tick {
@@ -2179,6 +2483,14 @@ main {
   color: var(--color-ink-secondary);
   font-size: var(--text-small-size);
   line-height: var(--text-small-line);
+}
+
+.threshold-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: 70ch;
+  padding-inline-start: var(--space-5);
 }
 
 .history {
@@ -2274,9 +2586,10 @@ main {
 }
 
 .card-close,
+.card-close-run,
 .card-done,
 .close-all .lead {
-  max-width: 48rem;
+  max-width: 44rem;
 }
 
 /* ---------------------------------------------------------------- Placeholder */
@@ -2315,6 +2628,13 @@ main {
 
   .narrow-only {
     display: flex;
+  }
+}
+
+/* Where there is room, a row's name stays on one line. */
+@container (min-width: 32rem) {
+  .change-table tbody th {
+    white-space: nowrap;
   }
 }
 
@@ -2404,7 +2724,9 @@ main {
     .money-part,
     .swatch,
     .meter-fill,
-    .meter-tick
+    .meter-tick,
+    .meter-risky,
+    .meter-end
   ) {
     forced-color-adjust: none;
   }
@@ -2419,6 +2741,10 @@ main {
 
   .hc-point {
     box-shadow: 0 0 0 2px Canvas;
+  }
+
+  .hc-point.is-cut {
+    background: radial-gradient(closest-side, Canvas calc(100% - 2px), var(--bar) calc(100% - 2px));
   }
 
   .hc-zero,
@@ -2448,6 +2774,12 @@ main {
     background: Highlight;
   }
 
+  .money-part.is-free,
+  .swatch.is-free {
+    background: repeating-linear-gradient(135deg, CanvasText 0 2px, Canvas 2px 4px);
+    box-shadow: inset 0 0 0 1px CanvasText;
+  }
+
   .swatch.is-none {
     background: none;
   }
@@ -2457,10 +2789,59 @@ main {
   }
 
   .meter-fill {
+    border-color: Canvas;
+    background: CanvasText;
+  }
+
+  .meter-risky {
+    background: repeating-linear-gradient(-45deg, GrayText 0 2px, Canvas 2px 5px);
+  }
+
+  .meter-end {
     background: CanvasText;
   }
 
   .nav-top a[aria-current="page"] {
     border-bottom-color: Highlight;
+  }
+}
+
+/*
+ * A position on a phone: one entry of three short lines, not a table of its own. Shown by
+ * the container query above; no `display` of its own, or it would show beside the table.
+ */
+.position-lines {
+  flex-direction: column;
+  gap: var(--space-2);
+  list-style: none;
+}
+
+.position-lines > li {
+  display: flex;
+  flex-direction: column;
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.position-name {
+  font-weight: var(--weight-semibold);
+}
+
+/* On a touch screen every target is 44 px tall at least. */
+@media (pointer: coarse) {
+  .button,
+  .card-toggle,
+  .choice-option,
+  .disclosure-toggle {
+    min-height: 2.75rem;
+  }
+
+  .choice-option {
+    align-items: center;
+  }
+
+  /* A segment of a row is held lower by its own rule: it grows too. */
+  .choice-row .choice-option {
+    min-height: 2.75rem;
   }
 }

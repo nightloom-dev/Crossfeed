@@ -20,7 +20,7 @@ export function MoneyBar({ money }: { readonly money: Money }) {
         {parts.map((part) => (
           <span
             key={part.id}
-            className={`money-part${part.earning ? " is-earning" : ""}`}
+            className={`money-part is-${part.id}${part.earning ? " is-earning" : ""}`}
             style={{ flexGrow: part.share }}
           />
         ))}
@@ -28,7 +28,10 @@ export function MoneyBar({ money }: { readonly money: Money }) {
       <ul className="money-list">
         {money.parts.map((part) => (
           <li key={part.id} className="money-row">
-            <span className={`swatch${part.earning ? " is-earning" : ""}`} aria-hidden="true" />
+            <span
+              className={`swatch is-${part.id}${part.earning ? " is-earning" : ""}`}
+              aria-hidden="true"
+            />
             <span className="money-label">{part.label}</span>
             <span className="number">{part.amount}</span>
             <span className="money-tag">
@@ -68,8 +71,11 @@ export function MoneyBar({ money }: { readonly money: Money }) {
                   <th scope="row">{position.asset}</th>
                   <td>{position.side}</td>
                   <td>
-                    <span className="nowrap">{position.size}</span>{" "}
-                    <span className="secondary nowrap">{position.notional}</span>
+                    <span className="nowrap">{position.size}</span>
+                    <span className="secondary nowrap">
+                      {" · "}
+                      {position.notional}
+                    </span>
                   </td>
                   <td>{position.pnl}</td>
                 </tr>
@@ -77,30 +83,20 @@ export function MoneyBar({ money }: { readonly money: Money }) {
             </tbody>
           </table>
           {/* biome-ignore lint/a11y/noRedundantRoles: keeps the list a list once its markers are hidden */}
-          <ul className="position-cards narrow-only" role="list">
+          <ul className="position-lines narrow-only" role="list">
             {money.positions.map((position) => (
               <li key={position.asset}>
-                <dl className="pairs">
-                  <div>
-                    <dt>{market}</dt>
-                    <dd>{position.asset}</dd>
-                  </div>
-                  <div>
-                    <dt>{side}</dt>
-                    <dd>{position.side}</dd>
-                  </div>
-                  <div>
-                    <dt>{size}</dt>
-                    <dd>
-                      <span className="nowrap">{position.size}</span>{" "}
-                      <span className="secondary nowrap">{position.notional}</span>
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>{pnl}</dt>
-                    <dd>{position.pnl}</dd>
-                  </div>
-                </dl>
+                <span className="position-name">
+                  {position.asset} · {position.side}
+                </span>
+                <span>
+                  <span className="nowrap">{position.size}</span>
+                  {" · "}
+                  <span className="nowrap">{position.notional}</span>
+                </span>
+                <span className="secondary">
+                  {pnl} {position.pnl}
+                </span>
               </li>
             ))}
           </ul>

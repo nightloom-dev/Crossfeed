@@ -24,7 +24,88 @@ export const autopilot = {
     ru: "Ни действий, ни предупреждений. Площадки ликвидируют позиции по своим правилам.",
     en: "No actions and no warnings. Each venue liquidates by its own rules.",
   },
-  "autopilot.mode.inForce": { ru: "действует", en: "in force" },
+  "autopilot.mode.inForce": { ru: "Действует", en: "In force" },
+  "autopilot.mode.draft": { ru: "Выбран, не подписан", en: "Selected, not signed yet" },
+  "autopilot.thresholds.title": { ru: "Когда автопилот действует", en: "When the autopilot acts" },
+  "autopilot.thresholds.margin.protect.note": {
+    ru: "Когда уровень маржи на Phoenix ниже {min}, занимает в Kamino и доливает маржу до {target}.",
+    en: "When Phoenix margin level falls below {min}, borrows on Kamino and tops it up to {target}.",
+  },
+  "autopilot.thresholds.debt.protect.note": {
+    ru: "Когда загрузка займа в Kamino выше {trigger}, гасит его до {target} свободной маржой с Phoenix.",
+    en: "When Kamino debt load goes above {trigger}, repays the loan down to {target} with spare Phoenix margin.",
+  },
+  "autopilot.thresholds.excess.protect.note": {
+    ru: "Когда уровень маржи на Phoenix выше {max}, возвращает излишек в Kamino.",
+    en: "When Phoenix margin level goes above {max}, returns the excess to Kamino.",
+  },
+  "autopilot.thresholds.cap.protect.note": {
+    ru: "Никогда не занимает больше загрузки займа {load} — это ваш потолок займа: дальше сокращает позиции.",
+    en: "Never borrows past debt load {load}, your borrow cap; it reduces positions instead.",
+  },
+  "autopilot.thresholds.cap.trigger.note": {
+    ru: "Никогда не занимает больше загрузки займа {trigger}: это порог погашения. Ваш потолок займа выше (загрузка {load}).",
+    en: "Never borrows past debt load {trigger}: that is its repay trigger. Your borrow cap is higher (debt load {load}).",
+  },
+  "autopilot.thresholds.cap.hedge.note": {
+    ru: "На маржу Phoenix занимает не дальше загрузки займа {load} — это ваш потолок займа. Дальше закрывает часть хеджа.",
+    en: "For Phoenix margin it borrows up to debt load {load}, your borrow cap. Past it, it closes part of the hedge instead.",
+  },
+  "autopilot.thresholds.cap.below.note": {
+    ru: "Ваш потолок займа — загрузка {load}: ниже цели долга ({target}) и ниже значения Hedged JLP по умолчанию. После {load} автопилот не занимает на маржу Phoenix, а закрывает часть хеджа.",
+    en: "Your borrow cap is debt load {load}: below your debt target ({target}) and below the Hedged JLP default. Past {load} the autopilot closes part of the hedge instead of borrowing for Phoenix margin.",
+  },
+  "autopilot.thresholds.margin.warnOnly.note": {
+    ru: "Предупреждает, когда уровень маржи на Phoenix ниже {min}.",
+    en: "Warns you when Phoenix margin falls below {min}.",
+  },
+  "autopilot.thresholds.debt.warnOnly.note": {
+    ru: "Предупреждает, когда загрузка займа в Kamino выше {trigger}.",
+    en: "Warns you when Kamino debt load goes above {trigger}.",
+  },
+  "autopilot.thresholds.act.warnOnly.note": {
+    ru: "Сам деньги не двигает: по предупреждению действуете вы.",
+    en: "It doesn’t move money itself: you act on its warning.",
+  },
+  "autopilot.card.settings.button": { ru: "Настройки", en: "Settings" },
+  "autopilot.card.history.button": { ru: "Что он делал", en: "What it has done" },
+  "autopilot.card.last.label": {
+    ru: "Последнее действие",
+    en: "Last action",
+  },
+  "autopilot.card.last.value": {
+    ru: "{day}, {time} · {action}",
+    en: "{day}, {time} · {action}",
+  },
+  "autopilot.card.last.none": {
+    ru: "Действий пока не было.",
+    en: "No actions yet.",
+  },
+  "autopilot.card.history.body": {
+    ru: "Каждый перенос денег, с причиной и транзакцией.",
+    en: "Every move of money, with its reason and its transaction.",
+  },
+  "autopilot.card.history.link": { ru: "Открыть историю", en: "Open its history" },
+  "autopilot.warnOnly.telegram.note": {
+    ru: "Предупреждения приходят только в Telegram: без бота их никто не увидит, а деньги за вас никто не переведёт. Откройте бота: он ответит, следит ли за этим счётом.",
+    en: "Warnings come only by Telegram: without the bot no one sees them, and nothing moves money for you. Open the bot: it answers whether it follows this account.",
+  },
+  "autopilot.warnOnly.bot.label": {
+    ru: "Бот ответил, что следит за этим счётом",
+    en: "The bot answered that it follows this account",
+  },
+  "autopilot.warnOnly.bot.unavailable": {
+    ru: "Сначала проверьте бота.",
+    en: "Confirm the bot first.",
+  },
+  "autopilot.thresholds.off.note": {
+    ru: "Автопилот выключен: не следит за счётом и не действует. Пороги ниже заработают, когда режим сменится.",
+    en: "The autopilot is off: it neither watches nor acts. The thresholds below apply once the mode changes.",
+  },
+  "autopilot.settings.all.label": {
+    ru: "Показать все значения",
+    en: "Show all values",
+  },
   "autopilot.example.note": {
     ru: "Это пример: менять здесь нечего. На своём счёте режим меняется на этом экране, а ослабление защиты вступает в силу через {delay}.",
     en: "This is an example: there is nothing to change here. On your own account you change the mode on this screen, and a change that weakens protection takes effect in {delay}.",
@@ -36,6 +117,7 @@ export const autopilot = {
     ru: "Автопилоту сейчас делать нечего.",
     en: "The autopilot has nothing to do now.",
   },
+  "autopilot.actingNow.label": { ru: "Сейчас", en: "Acting now" },
   "autopilot.manage.button": { ru: "Режим и настройки", en: "Mode and settings" },
   "autopilot.botDown.body": {
     ru: "Бот Crossfeed сейчас не отвечает. Запустить защиту может любой бот, но если других нет, автопилот не сработает, пока наш бот не вернётся.",
@@ -43,8 +125,14 @@ export const autopilot = {
   },
 
   "autopilot.settings.title": { ru: "Настройки", en: "Settings" },
-  "autopilot.settings.advanced.title": { ru: "Расширенные настройки", en: "Advanced settings" },
-  "autopilot.settings.default": { ru: "По умолчанию: {value}", en: "Default: {value}" },
+  "autopilot.settings.default": {
+    ru: "По умолчанию: {value}",
+    en: "Default: {value}",
+  },
+  "autopilot.settings.reset.button": {
+    ru: "Вернуть значения Hedged JLP",
+    en: "Reset to Hedged JLP defaults",
+  },
   "autopilot.settings.defaults.note": {
     ru: "Значения по умолчанию подобраны на модели по истории цен 2024–2026: в ней ни одно 30-дневное окно не дошло до ликвидации.",
     en: "The defaults were chosen on a model replaying 2024–2026 prices: in it, no 30-day window reached liquidation.",
@@ -63,13 +151,25 @@ export const autopilot = {
   "autopilot.settings.trigger.label": { ru: "Триггер", en: "Trigger" },
   "autopilot.settings.debtBand.label": { ru: "Коридор займа в Kamino", en: "Kamino debt band" },
   "autopilot.settings.debtBand.hint": {
-    ru: "Когда загрузка займа выше триггера, автопилот гасит долг до цели.",
-    en: "When debt load goes above the trigger, the autopilot repays debt down to the target.",
+    ru: "В процентах от долга, при котором Kamino ликвидирует (100\u00a0% — ликвидация). Когда загрузка займа выше триггера, автопилот гасит долг до цели.",
+    en: "As a share of the debt at which Kamino liquidates (100% is liquidation). When debt load goes above the trigger, the autopilot repays debt down to the target.",
   },
   "autopilot.settings.borrowCap.label": { ru: "Потолок займа", en: "Borrow cap" },
   "autopilot.settings.borrowCap.hint": {
-    ru: "Выше этой доли залога автопилот не займёт даже ради защиты: вместо этого сократит позиции.",
-    en: "The autopilot never borrows above this share of your collateral, even to protect you; it reduces positions instead.",
+    ru: "В процентах от стоимости залога (LTV), а не от предела Kamino. Выше этой доли автопилот не займёт даже ради защиты: вместо этого сократит позиции.",
+    en: "As a share of the collateral’s value (LTV), not of Kamino’s limit. The autopilot never borrows above it, even to protect you; it reduces positions instead.",
+  },
+  "autopilot.settings.borrowCap.load": {
+    ru: "Это загрузка займа {load}.",
+    en: "That is debt load {load}.",
+  },
+  "autopilot.settings.borrowCap.aboveTrigger": {
+    ru: "Это загрузка займа {load}, выше порога погашения ({trigger}): граница — сам порог.",
+    en: "That is debt load {load}, above the repay trigger ({trigger}): the trigger is the limit.",
+  },
+  "autopilot.settings.borrowCap.belowTarget": {
+    ru: "Это загрузка займа {load}, ниже вашей цели долга ({target}): после {load} автопилот не занимает на маржу Phoenix, а закрывает часть хеджа.",
+    en: "That is debt load {load}, below your debt target ({target}): past {load} the autopilot closes part of the hedge instead of borrowing for Phoenix margin.",
   },
   "autopilot.settings.returnThreshold.label": { ru: "Порог возврата", en: "Return threshold" },
   "autopilot.settings.returnThreshold.hint": {
@@ -86,16 +186,20 @@ export const autopilot = {
   },
   "autopilot.settings.order.label": { ru: "Что сокращать сначала", en: "What to reduce first" },
   "autopilot.settings.order.hint": {
-    ru: "Когда переноса не хватает: закрыть часть хеджа на Phoenix или продать часть залога в Kamino.",
-    en: "When a transfer isn’t enough: close part of the hedge on Phoenix, or sell part of the collateral on Kamino.",
+    ru: "Когда переноса не хватает. «Сначала хедж»: весь JLP остаётся, но счёт начинает двигаться вместе с криптой. «Сначала залог»: хедж остаётся, но часть JLP продаётся с проскальзыванием, и доход ниже.",
+    en: "When a transfer isn’t enough. Hedge first: you keep all the JLP, but the account starts moving with crypto. Collateral first: you stay hedged, but part of the JLP is sold with slippage, and you earn less.",
   },
   "autopilot.settings.order.hedgeFirst": { ru: "Сначала хедж", en: "Hedge first" },
   "autopilot.settings.order.collateralFirst": { ru: "Сначала залог", en: "Collateral first" },
   "autopilot.settings.save.button": { ru: "Сохранить", en: "Save" },
+  "autopilot.settings.sign.button": { ru: "Сохранить новые пороги", en: "Save the new thresholds" },
+  "autopilot.mode.switch.button": { ru: "Переключить на «{mode}»", en: "Switch to {mode}" },
+  "autopilot.mode.off.switch.button": { ru: "Выключить автопилот", en: "Switch off the autopilot" },
   "autopilot.settings.edit.title": { ru: "Изменить настройки", en: "Change the settings" },
+  "autopilot.settings.edit.button": { ru: "Изменить настройки", en: "Edit settings" },
   "autopilot.settings.edit.body": {
-    ru: "Значения, которые сейчас в силе. Поменяйте нужные: ниже появится, что изменится и когда.",
-    en: "These are the values in force. Change the ones you need: what changes, and when, shows below.",
+    ru: "Значения, которые сейчас в силе. Поменяйте нужные: ниже появится, что изменится и когда. Значения по умолчанию — стратегии Hedged JLP.",
+    en: "These are the values in force. Change the ones you need: what changes, and when, shows below. The defaults are the Hedged JLP strategy’s.",
   },
   "autopilot.settings.edit.pending.note": {
     ru: "Одно изменение уже ждёт своего срока. Отмените его или дождитесь, прежде чем менять настройки снова.",
@@ -105,6 +209,14 @@ export const autopilot = {
     ru: "Введите число, не больше двух знаков после запятой.",
     en: "Enter a number with at most two decimal places.",
   },
+  "autopilot.settings.invalid.empty": {
+    ru: "Введите число.",
+    en: "Enter a number.",
+  },
+  "autopilot.settings.fix.note": {
+    ru: "Сначала исправьте отмеченные значения.",
+    en: "Fix the marked values first.",
+  },
   "autopilot.settings.immediate.body": {
     ru: "Вступит в силу сразу: защита станет строже.",
     en: "Takes effect right away: protection gets stricter.",
@@ -112,6 +224,22 @@ export const autopilot = {
   "autopilot.settings.delayed.body": {
     ru: "Вступит в силу через {delay}: защита станет слабее. До этого действуют прежние настройки, и изменение можно отменить.",
     en: "Takes effect in {delay}: protection gets weaker. Until then the current settings apply, and you can cancel the change.",
+  },
+  "autopilot.scheduled.note": {
+    ru: "Запланировано: {change}. Вступит в силу в {time}, через {delay}.",
+    en: "Scheduled: {change}. Takes effect at {time}, in {delay}.",
+  },
+  "autopilot.scheduled.body": {
+    ru: "До этого действуют прежние настройки. Пока срок не наступил, изменение можно отменить на экране автопилота.",
+    en: "Until then the current settings apply. Until it takes effect, you can cancel it on the autopilot screen.",
+  },
+  "autopilot.scheduled.button": {
+    ru: "К автопилоту",
+    en: "Back to autopilot",
+  },
+  "autopilot.settings.preview.empty": {
+    ru: "Измените значение — здесь появится, что изменится, и кнопка сохранения.",
+    en: "Change a value: what it changes and the button to save it appear here.",
   },
   "autopilot.settings.whyDelay.body": {
     ru: "Так случайное или чужое ослабление защиты не сработает посреди обвала незаметно.",
@@ -121,6 +249,14 @@ export const autopilot = {
     ru: "Минимум должен быть меньше цели, а цель — меньше максимума.",
     en: "The minimum must be below the target, and the target below the maximum.",
   },
+  "autopilot.settings.invalid.marginPair": {
+    ru: "Минимум ({min}) должен быть меньше цели ({target}).",
+    en: "The minimum ({min}) must be below the target ({target}).",
+  },
+  "autopilot.settings.invalid.marginTop": {
+    ru: "Цель ({target}) должна быть меньше максимума ({max}).",
+    en: "The target ({target}) must be below the maximum ({max}).",
+  },
   "autopilot.settings.invalid.marginMin": {
     ru: "Минимум должен быть больше 100\u00a0%: при 100\u00a0% Phoenix ликвидирует.",
     en: "The minimum must be above 100%: Phoenix liquidates at 100%.",
@@ -128,6 +264,10 @@ export const autopilot = {
   "autopilot.settings.invalid.debtOrder": {
     ru: "Цель должна быть меньше триггера, а триггер — меньше 100\u00a0%.",
     en: "The target must be below the trigger, and the trigger below 100%.",
+  },
+  "autopilot.settings.invalid.debtPair": {
+    ru: "Цель ({target}) должна быть меньше триггера ({trigger}).",
+    en: "The target ({target}) must be below the trigger ({trigger}).",
   },
   "autopilot.settings.invalid.borrowCap": {
     ru: "Потолок займа должен быть больше 0\u00a0% и меньше 100\u00a0%.",
@@ -163,6 +303,41 @@ export const autopilot = {
   "autopilot.pending.apply.button": { ru: "Применить", en: "Apply" },
   "autopilot.change.mode": { ru: "Режим «{from}» → «{to}»", en: "Mode “{from}” → “{to}”" },
   "autopilot.change.settings": { ru: "Новые пороги автопилота", en: "New autopilot thresholds" },
+  "autopilot.change.min.label": { ru: "Минимум маржи на Phoenix", en: "Phoenix margin minimum" },
+  "autopilot.change.target.label": { ru: "Цель маржи на Phoenix", en: "Phoenix margin target" },
+  "autopilot.change.max.label": { ru: "Максимум маржи на Phoenix", en: "Phoenix margin maximum" },
+  "autopilot.change.debtTarget.label": {
+    ru: "Цель загрузки займа в Kamino",
+    en: "Kamino debt load target",
+  },
+  "autopilot.change.trigger.label": {
+    ru: "Триггер загрузки займа в Kamino",
+    en: "Kamino debt load trigger",
+  },
+  "autopilot.change.min.sooner.note": {
+    ru: "Автопилот будет доливать маржу на Phoenix раньше: ниже {to}, а не {from}. Чаще и меньшими суммами.",
+    en: "The autopilot will top up Phoenix sooner: below {to} instead of {from}. More often, in smaller amounts.",
+  },
+  "autopilot.change.min.later.note": {
+    ru: "Автопилот будет доливать маржу на Phoenix позже: только ниже {to}, а не {from}. Реже, но ближе к ликвидации.",
+    en: "The autopilot will top up Phoenix later: only below {to} instead of {from}. Less often, closer to liquidation.",
+  },
+  "autopilot.change.trigger.sooner.note": {
+    ru: "Автопилот будет гасить долг в Kamino раньше: выше {to}, а не {from}.",
+    en: "The autopilot will repay the Kamino loan sooner: above {to} instead of {from}.",
+  },
+  "autopilot.change.trigger.later.note": {
+    ru: "Автопилот будет гасить долг в Kamino позже: только выше {to}, а не {from}. Ближе к ликвидации.",
+    en: "The autopilot will repay the Kamino loan later: only above {to} instead of {from}. Closer to liquidation.",
+  },
+  "autopilot.change.borrowCap.more.note": {
+    ru: "Ради маржи автопилот сможет занять больше: до {to} стоимости залога, а не {from}.",
+    en: "The autopilot may borrow more for margin: up to {to} of the collateral’s value instead of {from}.",
+  },
+  "autopilot.change.borrowCap.less.note": {
+    ru: "Ради маржи автопилот займёт меньше: до {to} стоимости залога, а не {from}. Раньше перейдёт к сокращению позиций.",
+    en: "The autopilot will borrow less for margin: up to {to} of the collateral’s value instead of {from}. It turns to reducing positions sooner.",
+  },
 
   "autopilot.history.title": { ru: "Что делал автопилот", en: "What the autopilot did" },
   "autopilot.history.empty": {
@@ -189,8 +364,8 @@ export const autopilot = {
     en: "Triggered by a third-party bot",
   },
   "autopilot.history.by.note": {
-    ru: "Запустить защиту может кто угодно, а что делать, решает программа.",
-    en: "Anyone can trigger protection; the program decides what to do.",
+    ru: "Запустить защиту может любой бот, но что делать, решает программа.",
+    en: "Any bot can trigger protection, but the program decides what to do.",
   },
 
   "autopilot.action.topUpTrading.title": {
@@ -278,6 +453,27 @@ export const autopilot = {
   "autopilot.action.cost.network": { ru: "Комиссия сети {amount}", en: "Network fee {amount}" },
   "autopilot.action.cost.venue": { ru: "Комиссия {venue} {amount}", en: "{venue} fee {amount}" },
   "autopilot.action.cost.slippage": { ru: "Проскальзывание {amount}", en: "Slippage {amount}" },
+  "attention.acting.title": { ru: "Автопилот действует", en: "The autopilot is acting" },
+  "attention.acting.body": {
+    ru: "Вам ничего делать не нужно. Запас хода ниже уже учитывает эти переводы.",
+    en: "You don’t need to do anything. The headroom below already counts these moves.",
+  },
+  "attention.suggest.body": {
+    ru: "В режиме «Только предупреждать» автопилот сам не действует: сделайте это в разделах «Средства» и «Заём» или включите режим «Защищать».",
+    en: "In Warn only mode the autopilot doesn’t act: make these moves yourself in Funds and Loan, or switch it to Protect.",
+  },
+  "attention.noRemedy.body": {
+    ru: "Переводом между площадками уже не обойтись. Пополните счёт, погасите часть займа или сократите позиции сами.",
+    en: "Moving money between the venues isn’t enough now. Add funds, repay part of the loan, or reduce positions yourself.",
+  },
+  "attention.off.title": {
+    ru: "Площадка вышла за пределы настроек",
+    en: "A venue is outside its settings",
+  },
+  "attention.off.body": {
+    ru: "Автопилот выключен: он не действует и не предупреждает. Подробности — в «Здоровье площадок» ниже.",
+    en: "The autopilot is off, so it neither acts nor warns. Venue health below has the details.",
+  },
   "autopilot.warn.title": { ru: "Автопилот предлагает", en: "The autopilot suggests" },
   "autopilot.warn.do.button": { ru: "Сделать", en: "Do it" },
   "autopilot.warn.topUpTrading": {

@@ -12,7 +12,16 @@ import { Icon } from "./Icon.js";
 
 const COPIED_FOR = 2_000;
 
-export function Address({ address, label }: { readonly address: string; readonly label: string }) {
+export function Address({
+  address,
+  label,
+  shown,
+}: {
+  readonly address: string;
+  readonly label: string;
+  /** What to show in place of the short address; the button still copies `address`. */
+  readonly shown?: string;
+}) {
   const i18n = useI18n();
   const announce = useAnnounce();
   const [copied, setCopied] = useState(false);
@@ -44,7 +53,7 @@ export function Address({ address, label }: { readonly address: string; readonly
         {label}
       </span>
       <code className="address-text" title={address}>
-        {shortAddress(address)}
+        {shown ?? shortAddress(address)}
       </code>
       <button
         id={buttonId}

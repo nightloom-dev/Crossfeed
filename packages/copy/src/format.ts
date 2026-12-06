@@ -58,11 +58,13 @@ export interface UsdOptions {
   /** Default `"auto"`. */
   readonly sign?: Sign;
   /**
-   * `"cents"` always shows cents. `"auto"` (the default) drops them from $1 000 up.
+   * `"cents"` always shows cents. `"auto"` (the default) drops them from $100 up, and from
+   * zero. `"whole"` drops them always: for an estimate, and for an amount beside larger ones
+   * that are shown without cents.
    * Either way a non-zero amount under a cent shows two significant digits, so a fee
    * of $0.0004 never reads as $0.00.
    */
-  readonly precision?: "cents" | "auto";
+  readonly precision?: "cents" | "auto" | "whole";
   /** Default `"nearest"`. */
   readonly rounding?: Rounding;
 }
@@ -76,7 +78,7 @@ export function formatUsd(micros: bigint, locale: Locale, options: UsdOptions = 
   const { sign = "auto", precision = "auto", rounding = "nearest" } = options;
   const magnitude = micros < 0n ? -micros : micros;
   const cent = 10_000n;
-  const thousand = 1_000_000_000n;
+  const hundred = 100_000_000n;
   const base: Intl.NumberFormatOptions = {
     style: "currency",
     currency: "USD",
@@ -84,12 +86,16 @@ export function formatUsd(micros: bigint, locale: Locale, options: UsdOptions = 
     signDisplay: sign === "always" ? "exceptZero" : "auto",
     roundingMode: ROUNDING_MODE[rounding],
   };
-  // Whether cents are dropped is decided on the amount as shown, so $999.995 reads as
-  // $1,000 like $1,000 itself, not as $1,000.00.
+  // Whether cents are dropped is decided on the amount as shown, so $99.995 reads as $100
+  // like $100 itself, not as $100.00.
+  const whole =
+    precision === "whole" ||
+    (precision === "auto" &&
+      (magnitude === 0n || roundMagnitude(magnitude, cent, rounding) >= hundred));
   const digits =
     magnitude !== 0n && magnitude < cent
       ? { minimumFractionDigits: 0, maximumSignificantDigits: 2 }
-      : precision === "auto" && roundMagnitude(magnitude, cent, rounding) >= thousand
+      : whole
         ? { minimumFractionDigits: 0, maximumFractionDigits: 0 }
         : { minimumFractionDigits: 2, maximumFractionDigits: 2 };
   return format(decimal(micros, MICROS_PER_USD_DIGITS), locale, { ...base, ...digits });
@@ -285,8 +291,8 @@ export function formatTime(date: Date, locale: Locale, timeZone?: string): strin
 }
 
 /**
- * A day as a feed heading: "Today", "Yesterday", or the date, "December 2" ("December 2,
- * 2025" in another year), in the user's time zone (or `timeZone`).
+ * A day as a feed heading: "Today", "Yesterday", or the date with its year, "December 2,
+ * 2026", in the user's time zone (or `timeZone`).
  */
 export function formatDay(date: Date, now: Date, locale: Locale, timeZone?: string): string {
   const zone = timeZone === undefined ? {} : { timeZone };
@@ -303,8 +309,8 @@ export function formatDay(date: Date, now: Date, locale: Locale, timeZone?: stri
       Number(parts.find((candidate) => candidate.type === type)?.value);
     return [Date.UTC(part("year"), part("month") - 1, part("day")) / DAY, part("year")];
   };
-  const [day, year] = dayOf(date);
-  const [today, thisYear] = dayOf(now);
+  const [day] = dayOf(date);
+  const [today] = dayOf(now);
   const daysAgo = today - day;
   if (daysAgo === 0 || daysAgo === 1) {
     const text = new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-daysAgo, "day");
@@ -314,7 +320,7 @@ export function formatDay(date: Date, now: Date, locale: Locale, timeZone?: stri
     ...zone,
     day: "numeric",
     month: "long",
-    ...(year === thisYear ? {} : { year: "numeric" }),
+    year: "numeric",
   }).format(date);
 }
 

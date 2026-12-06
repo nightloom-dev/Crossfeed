@@ -15,6 +15,6 @@ export type { BboView } from "@ballast/sdk";
 export { Chain, type SolanaRpc } from "./chain.js";
 export { describe } from "./format.js";
 export { freshIndexPrice } from "./hawkeye.js";
-export { reductionLimit } from "./plan.js";
+export { type Phase, reductionLimit } from "./plan.js";
 export { closeAll, EXIT, type Outcome, type RunIo, type RunOptions } from "./run.js";
 export type { Signer } from "./signer.js";

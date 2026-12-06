@@ -9,7 +9,8 @@
 import { type ReactNode, useId } from "react";
 import { Spinner } from "./Status.js";
 
-export type ButtonVariant = "primary" | "regular" | "quiet";
+/** `danger`: the main action when signing it leaves a liquidation a day's move away. */
+export type ButtonVariant = "primary" | "danger" | "regular" | "quiet";
 
 interface Common {
   readonly variant?: ButtonVariant | undefined;

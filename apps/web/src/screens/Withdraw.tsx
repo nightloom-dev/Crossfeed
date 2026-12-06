@@ -3,14 +3,17 @@
  * where from and how much, what that does to the account's risk, then one transaction the
  * owner signs. The owner's wallet is the only place the account pays to.
  */
+
 import { shortAddress } from "@ballast/copy";
-import { Button, Card, Choice, stateChange, useI18n } from "@ballast/ui";
+import { lending, type State } from "@ballast/sdk/risk";
+import { Button, Card, Choice, dangerous, stateChange, useI18n } from "@ballast/ui";
 import type { Address } from "@solana/kit";
 import { useState } from "react";
 import { useStaleReason } from "../account.js";
 import {
   DECIMALS,
   type Funds,
+  jlpWorth,
   parseAmount,
   SOURCE_SYMBOL,
   type Source,
@@ -20,10 +23,17 @@ import {
   withdrawn,
 } from "../funds.js";
 import { type Problem, useTransaction } from "../tx.js";
-import { AmountField, FundsTabs, Owned, OwnerForm, Sending } from "./fundsParts.js";
+import { AmountField, Done, FundsTabs, Owned, OwnerForm, Sending } from "./fundsParts.js";
 import type { Go } from "./parts.js";
 
 const SOURCES = ["free", "kamino", "phoenix"] as const satisfies readonly Source[];
+
+/** Kamino's debt load once the most JLP that may leave has left, in basis points. */
+function loadAtMax(funds: Funds, max: bigint): number {
+  const { model, positions } = funds.reading;
+  const after = lending(withdrawn(model, "kamino", max), positions.jlp, positions.prices);
+  return after.liquidationDebt > 0n ? Number((after.debt * 10_000n) / after.liquidationDebt) : 0;
+}
 
 /**
  * Whether a refusal is SPL Token's "insufficient funds": Phoenix queued the request, so
@@ -39,7 +49,7 @@ export function Withdraw({ account, go }: { readonly account: Address; readonly 
     <Owned
       account={account}
       go={go}
-      title={i18n.t("funds.withdraw.title")}
+      title={i18n.t("funds.title")}
       lead={<FundsTabs account={account} go={go} current="withdraw" />}
     >
       {(funds, wallet, again) => {
@@ -89,6 +99,10 @@ function Form({
   const [text, setText] = useState("");
   // Set once the owner agreed to queue a request Phoenix would not pay at once.
   const [queued, setQueued] = useState(false);
+  // The amount sent for signature: what the success screen names, whatever the field holds.
+  const [signed, setSigned] = useState<bigint | null>(null);
+  // The account as the preview showed it after signing: the success screen's result.
+  const [signedAfter, setSignedAfter] = useState<State | null>(null);
   const symbol = SOURCE_SYMBOL[from];
   const max = limits[from];
   const tokens = (amount: bigint) => i18n.token(amount, DECIMALS, { symbol });
@@ -103,29 +117,28 @@ function Form({
   const submit = (queue: boolean) => {
     if (amount !== null) {
       setQueued(queue);
+      setSigned(amount);
+      setSignedAfter(queue ? null : stateFor(funds, withdrawn(funds.reading.model, from, amount)));
       void withdrawInstructions(funds, wallet, from, amount, max, queue).then((instructions) =>
         send(wallet, instructions),
       );
     }
   };
 
-  if (state.phase === "confirmed" && amount !== null) {
+  const sent = signed ?? amount;
+  if (state.phase === "confirmed" && sent !== null) {
     return (
-      <Card
+      <Done
         title={i18n.t(queued ? "funds.withdraw.queued.done.title" : "funds.withdraw.done.title")}
-      >
-        <p>
-          {i18n.t(queued ? "funds.withdraw.queued.done.body" : "funds.withdraw.done.body", {
-            amount: tokens(amount),
-          })}
-        </p>
-        <div className="actions">
-          <Button variant="primary" onClick={() => go({ screen: "account", account })}>
-            {i18n.t("nav.overview")}
-          </Button>
-          <Button onClick={again}>{i18n.t("funds.withdraw.button")}</Button>
-        </div>
-      </Card>
+        body={i18n.t(queued ? "funds.withdraw.queued.done.body" : "funds.withdraw.done.body", {
+          amount: tokens(sent),
+        })}
+        signature={state.signature}
+        account={account}
+        go={go}
+        again={{ label: i18n.t("funds.withdraw.more.button"), run: again }}
+        after={signedAfter}
+      />
     );
   }
   const before = stateFor(funds, funds.reading.model);
@@ -142,13 +155,32 @@ function Form({
           max: tokens(max),
           venue: i18n.t(`venue.${from}`),
         });
+  // What each source holds, and how much of it can leave.
+  const holds: Record<Source, bigint> = {
+    free: funds.reading.model.idle + funds.unclaimed,
+    kamino: funds.reading.model.jlp / 1_000n,
+    phoenix: funds.reading.model.margin,
+  };
+  const described = (source: Source) => {
+    // As the field's "Available" and the button say it: one precision on the screen.
+    const amount = (value: bigint) =>
+      i18n.token(value, DECIMALS, { symbol: SOURCE_SYMBOL[source] });
+    return limits[source] >= holds[source]
+      ? i18n.t("funds.from.holds.description", { held: amount(holds[source]) })
+      : i18n.t("funds.from.limited.description", {
+          held: amount(holds[source]),
+          max: amount(limits[source]),
+        });
+  };
+  const change =
+    before === null || after === null
+      ? null
+      : stateChange(before, after, funds.settings.mode, i18n);
   return (
     <OwnerForm
-      change={
-        before === null || after === null
-          ? null
-          : stateChange(before, after, funds.settings.mode, i18n)
-      }
+      change={change}
+      invalid={text !== "" && amount === null}
+      locked={state.busy}
       send={
         queueing ? (
           <Card title={i18n.t("funds.withdraw.queued.done.title")}>
@@ -163,12 +195,19 @@ function Form({
           <>
             <div className="actions">
               <Button
-                variant="primary"
+                variant={dangerous(change) ? "danger" : "primary"}
                 busy={state.busy}
-                unavailable={unavailable}
+                unavailable={
+                  unavailable ??
+                  (amount === null
+                    ? i18n.t(text === "" ? "funds.amount.empty.note" : "funds.amount.fix.note")
+                    : null)
+                }
                 onClick={() => submit(false)}
               >
-                {i18n.t("funds.withdraw.button")}
+                {amount === null
+                  ? i18n.t("funds.withdraw.button")
+                  : i18n.t("funds.withdraw.amount.button", { amount: tokens(amount) })}
               </Button>
             </div>
             <Sending state={state} />
@@ -181,7 +220,11 @@ function Form({
         <Choice
           legend={i18n.t("funds.from.label")}
           layout="stack"
-          options={held.map((value) => ({ value, label: name(value) }))}
+          options={held.map((value) => ({
+            value,
+            label: name(value),
+            description: described(value),
+          }))}
           value={from}
           onChange={(next) => {
             setFrom(next);
@@ -202,7 +245,23 @@ function Form({
         }}
         max={max}
         symbol={symbol}
-        {...(limited === undefined ? {} : { tooMuch: limited })}
+        available={i18n.t("funds.available.withdraw", { amount: tokens(max) })}
+        {...(limited === undefined
+          ? {}
+          : {
+              tooMuch: limited,
+              // What the maximum does, in the autopilot's own terms.
+              limit:
+                from === "phoenix"
+                  ? i18n.t("funds.withdraw.limit.phoenix.note", {
+                      min: i18n.bps(funds.settings.trading.min),
+                    })
+                  : i18n.t("funds.withdraw.limit.kamino.note", {
+                      load: i18n.bps(loadAtMax(funds, max)),
+                      trigger: i18n.bps(funds.settings.lending.trigger),
+                    }),
+            })}
+        worth={from === "kamino" ? (units) => jlpWorth(funds, units) : undefined}
       />
       {from === "free" && funds.unclaimed > 0n ? (
         <p className="note">

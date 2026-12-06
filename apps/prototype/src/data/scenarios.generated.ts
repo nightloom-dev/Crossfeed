@@ -19,6 +19,8 @@ export const DATA: PrototypeData = {
         account: {
           address: "WXcbrY5XcTUqRfgABHPNa8baRqomKdF4jyJ9kMZar9rp",
           netValue: 20000003776n,
+          hedge: 10000,
+          hedgeExtra: 3n,
           prices: { sol: 182160000n, eth: 3643200000n, btc: 96140000000n },
           kamino: {
             jlp: 11520740645374n,
@@ -3483,6 +3485,8 @@ export const DATA: PrototypeData = {
         account: {
           address: "64dJKDWxp1iD6zqUj4TfzDrECnAiNWwmtuepiDKXtxoe",
           netValue: 20000002308n,
+          hedge: 10000,
+          hedgeExtra: 2n,
           prices: { sol: 234000000n, eth: 4680000000n, btc: 123500000000n },
           kamino: {
             jlp: 11520740645374n,
@@ -7299,6 +7303,8 @@ export const DATA: PrototypeData = {
         account: {
           address: "Wz2jCbBxeVboDkvtxEbk7UAfJkKfUayMMX8uv8DahKrB",
           netValue: 19999999993n,
+          hedge: 10000,
+          hedgeExtra: 2n,
           prices: { sol: 135000000n, eth: 2700000000n, btc: 71250000000n },
           kamino: {
             jlp: 11520740645374n,
@@ -10673,6 +10679,8 @@ export const DATA: PrototypeData = {
         account: {
           address: "rWdYrVvS4iqLLxQDGioJGYDP9UJ3rB2fUVkDiTZBCiYG",
           netValue: 20000009509n,
+          hedge: 10000,
+          hedgeExtra: 3n,
           prices: { sol: 292366620n, eth: 5847332400n, btc: 154304605000n },
           kamino: {
             jlp: 11520740645374n,
@@ -14318,6 +14326,8 @@ export const DATA: PrototypeData = {
         account: {
           address: "4p4y5X5mYxewjqya9q6XVwonEgS95eB9pJor7xwU7DFt",
           netValue: 20000004146n,
+          hedge: 10000,
+          hedgeExtra: 3n,
           prices: { sol: 191700000n, eth: 3834000000n, btc: 101175000000n },
           kamino: {
             jlp: 11520740645374n,
@@ -17434,6 +17444,8 @@ export const DATA: PrototypeData = {
           account: {
             address: "4p4y5X5mYxewjqya9q6XVwonEgS95eB9pJor7xwU7DFt",
             netValue: 20000004146n,
+            hedge: 10000,
+            hedgeExtra: 3n,
             prices: { sol: 191700000n, eth: 3834000000n, btc: 101175000000n },
             kamino: {
               jlp: 11520740645374n,
@@ -20888,6 +20900,8 @@ export const DATA: PrototypeData = {
         account: {
           address: "Yitj3CaRPXndjQjRrUVrwcyC19xofDisC9qUcZV7Dma4",
           netValue: 20000010136n,
+          hedge: 10000,
+          hedgeExtra: 3n,
           prices: { sol: 183600000n, eth: 3672000000n, btc: 96900000000n },
           kamino: {
             jlp: 11520740645374n,

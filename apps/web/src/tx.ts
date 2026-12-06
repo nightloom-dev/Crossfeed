@@ -4,8 +4,13 @@
  * the transaction would fail.
  */
 import {
+  BALLAST_PROGRAM_ADDRESS,
   compile,
   confirmTransaction,
+  KLEND_PROGRAM_ADDRESS,
+  PHOENIX_EMBER_ADDRESS,
+  PHOENIX_ETERNAL_ADDRESS,
+  PHOENIX_HAWKEYE_ADDRESS,
   type ProgramError,
   priorityPrice,
   ranOutOfCompute,
@@ -26,8 +31,17 @@ import { signTransaction } from "./wallet.js";
 export type Problem =
   /** The program refused it. */
   | { readonly kind: "program"; readonly error: ProgramError }
-  /** The chain or another program refused it; `code` is what it said. */
-  | { readonly kind: "chain"; readonly code: string }
+  /**
+   * The chain or another program refused it: `code` is what it said, `short` a code to read
+   * out ("Kamino · ReserveStale"), and `refusal` the venue's error by name, when its logs
+   * name it.
+   */
+  | {
+      readonly kind: "chain";
+      readonly code: string;
+      readonly short: string;
+      readonly refusal?: { readonly venue: Venue; readonly name: string };
+    }
   /**
    * The simulation ran out of compute units: on Phoenix, a book crossed deeper than a
    * transaction pays to match (T-87).
@@ -91,7 +105,7 @@ export async function run(
   if (!simulated.ok) {
     return ranOutOfCompute(simulated)
       ? { phase: "failed", busy: false, problem: { kind: "compute" }, landed: false }
-      : { ...failed(simulated.programError, simulated.error), landed: false };
+      : { ...failed(simulated.programError, simulated.error, simulated.logs), landed: false };
   }
   // ponytail: the SDK's ceiling on the price; a higher one when transactions expire under load.
   const units = unitLimit(simulated.units);
@@ -140,7 +154,11 @@ export async function run(
 }
 
 /** The problem in what a simulation or a landing reported: the program's error, or what the chain said. */
-export function problemOf(error: ProgramError | undefined, raw: unknown): Problem {
+export function problemOf(
+  error: ProgramError | undefined,
+  raw: unknown,
+  logs: readonly string[] = [],
+): Problem {
   if (error !== undefined) {
     return { kind: "program", error };
   }
@@ -148,11 +166,157 @@ export function problemOf(error: ProgramError | undefined, raw: unknown): Proble
     typeof raw === "string"
       ? raw
       : JSON.stringify(raw, (_, value) => (typeof value === "bigint" ? Number(value) : value));
-  return { kind: "chain", code: said.slice(0, 80) };
+  const failure = failureIn(logs);
+  const what = failure?.what ?? innermost(raw);
+  const who = failure === undefined ? undefined : (PROGRAMS.get(failure.program) ?? undefined);
+  const short = [who === undefined ? undefined : VENUE_NAMES[who], what]
+    .filter((part) => part !== undefined)
+    .join(" · ")
+    .slice(0, 48);
+  return {
+    kind: "chain",
+    code: [said, ...(failure === undefined ? [] : [failure.line])].join("\n").slice(0, 600),
+    short: short === "" ? said.slice(0, 48) : short,
+    ...(who !== undefined && who !== "ballast" && failure?.name !== undefined
+      ? { refusal: { venue: who, name: failure.name } }
+      : {}),
+  };
 }
 
-function failed(error: ProgramError | undefined, raw: unknown): TxState {
-  return { phase: "failed", busy: false, problem: problemOf(error, raw) };
+type Venue = "kamino" | "phoenix";
+
+const PROGRAMS: ReadonlyMap<string, Venue | "ballast"> = new Map([
+  [KLEND_PROGRAM_ADDRESS, "kamino"],
+  [PHOENIX_ETERNAL_ADDRESS, "phoenix"],
+  [PHOENIX_HAWKEYE_ADDRESS, "phoenix"],
+  [PHOENIX_EMBER_ADDRESS, "phoenix"],
+  [BALLAST_PROGRAM_ADDRESS, "ballast"],
+]);
+
+const VENUE_NAMES = { kamino: "Kamino", phoenix: "Phoenix", ballast: "Crossfeed" } as const;
+
+const FAILED = /^Program (\w+) failed: (.+)$/u;
+const CUSTOM = /custom program error: 0x([0-9a-f]+)/iu;
+/** Anchor's line before a refusal: `AnchorError occurred. Error Code: ReserveStale. …`. */
+const ANCHOR = /Error Code: (\w+)\./u;
+
+/**
+ * The first program to fail in a simulation's logs, the innermost, as its venue names it: the
+ * error's name from Anchor's line before it, else its number.
+ */
+function failureIn(
+  logs: readonly string[],
+): { program: string; what: string; name?: string; line: string } | undefined {
+  for (const [index, line] of logs.entries()) {
+    const failed = FAILED.exec(line);
+    if (failed?.[1] === undefined || failed[2] === undefined) {
+      continue;
+    }
+    const name = logs
+      .slice(Math.max(0, index - 3), index)
+      .map((before) => ANCHOR.exec(before)?.[1])
+      .findLast((found) => found !== undefined);
+    const custom = CUSTOM.exec(failed[2])?.[1];
+    const what = name ?? (custom === undefined ? failed[2] : String(Number.parseInt(custom, 16)));
+    return { program: failed[1], what, ...(name === undefined ? {} : { name }), line };
+  }
+  return undefined;
+}
+
+/** The innermost part of a transaction error: `{ InstructionError: [0, { Custom: 6001 }] }` is "6001". */
+function innermost(raw: unknown): string | undefined {
+  if (typeof raw === "string") {
+    return raw;
+  }
+  if (typeof raw === "number" || typeof raw === "bigint") {
+    return String(raw);
+  }
+  if (Array.isArray(raw)) {
+    const inner = raw.filter((part) => typeof part !== "number" && typeof part !== "bigint");
+    return inner.length === 0 ? undefined : innermost(inner.at(-1));
+  }
+  if (typeof raw === "object" && raw !== null) {
+    const [entry] = Object.entries(raw);
+    if (entry === undefined) {
+      return undefined;
+    }
+    const [key, value] = entry;
+    return key === "Custom" ? String(value) : key === "InstructionError" ? innermost(value) : key;
+  }
+  return undefined;
+}
+
+function failed(error: ProgramError | undefined, raw: unknown, logs?: readonly string[]): TxState {
+  return { phase: "failed", busy: false, problem: problemOf(error, raw, logs) };
+}
+
+/**
+ * What the owner can send to report a problem the page can't explain: a short code to read
+ * out, and the whole of what was said. `null` for the problems the page explains.
+ */
+export function reportOf(problem: Problem): { short: string; full: string } | null {
+  switch (problem.kind) {
+    case "rpc":
+      return null;
+    case "program":
+      return explained(problem)
+        ? null
+        : {
+            short: `Crossfeed · ${problem.error.name}`,
+            full: `${problem.error.code} ${problem.error.name}: ${problem.error.description}`,
+          };
+    case "compute":
+      return { short: "out-of-compute", full: "out-of-compute" };
+    case "chain":
+      return problem.refusal !== undefined && VENUE_REFUSALS[problem.refusal.name] !== undefined
+        ? null
+        : { short: problem.short, full: problem.code };
+  }
+}
+
+/**
+ * The venues' refusals a person can act on, by the error's name in the venue's program:
+ * Kamino's stale prices, the cash a reserve has free, and a reserve's limits.
+ */
+const VENUE_REFUSALS: Readonly<Record<string, "stale" | "liquidity" | "limit">> = {
+  ReserveStale: "stale",
+  ObligationStale: "stale",
+  PriceTooOld: "stale",
+  PriceNotValid: "stale",
+  InvalidOracleConfig: "stale",
+  InsufficientLiquidity: "liquidity",
+  DepositLimitExceeded: "limit",
+  BorrowLimitExceeded: "limit",
+  DebtWithdrawalCapExceeded: "limit",
+  WithdrawalCapReached: "limit",
+};
+
+/** The program's refusals a person can act on, by the error's name; the rest are reported by code. */
+const PROGRAM_REFUSALS: Readonly<
+  Record<
+    string,
+    | "lendingLimit"
+    | "tradingLimit"
+    | "withdrawalPending"
+    | "notOwner"
+    | "venueNotOpen"
+    | "settingsNotDue"
+    | "stale"
+  >
+> = {
+  AboveBorrowCap: "lendingLimit",
+  AboveLendingTrigger: "lendingLimit",
+  BelowTradingMinimum: "tradingLimit",
+  WithdrawalPending: "withdrawalPending",
+  NotTheOwner: "notOwner",
+  VenueNotOpen: "venueNotOpen",
+  SettingsNotDue: "settingsNotDue",
+  PriceChecksMissing: "stale",
+  ObligationStale: "stale",
+};
+
+function explained(problem: { readonly error: ProgramError }): boolean {
+  return PROGRAM_REFUSALS[problem.error.name] !== undefined;
 }
 
 /** The owner's transaction on a screen: its state, and how to send it. */
@@ -187,37 +351,48 @@ export function useTransaction(): {
   return { state, send, reset };
 }
 
-/** What to tell the owner about a problem. */
-export function problemText(i18n: I18n, problem: Problem): string {
+/** What to tell the owner about a problem. `landed`: it reached the chain and paid its fee. */
+export function problemText(i18n: I18n, problem: Problem, landed = false): string {
+  const unexpected = landed ? i18n.t("error.unexpected.landed") : i18n.t("error.unexpected");
   switch (problem.kind) {
     case "rpc":
       return i18n.t("error.rpcUnavailable");
-    case "program":
-      switch (problem.error.name) {
-        case "AboveBorrowCap":
-        case "AboveLendingTrigger":
-          return i18n.t("error.program.lendingLimit");
-        case "BelowTradingMinimum":
-          return i18n.t("error.program.tradingLimit");
-        case "WithdrawalPending":
-          return i18n.t("error.program.withdrawalPending");
-        case "NotTheOwner":
-          return i18n.t("error.program.notOwner");
-        case "VenueNotOpen":
-          return i18n.t("error.program.venueNotOpen");
-        case "SettingsNotDue":
-          return i18n.t("error.program.settingsNotDue");
-        case "PriceChecksMissing":
-        case "ObligationStale":
-          return i18n.t("error.venueStale", { venue: i18n.t("venue.kamino") });
-        default:
-          // The rest are the app's own mistakes or rare: the error's name is the code to report.
-          return i18n.t("error.unexpected", { code: problem.error.name });
-      }
+    case "program": {
+      const said = programText(i18n, problem.error);
+      return said === null
+        ? unexpected
+        : landed
+          ? i18n.t("tx.failed.body", { reason: said })
+          : said;
+    }
     case "compute":
       // A screen that can clear the book says so itself (the strategy's shorts).
-      return i18n.t("error.unexpected", { code: "out-of-compute" });
-    case "chain":
-      return i18n.t("error.unexpected", { code: problem.code });
+      return unexpected;
+    case "chain": {
+      const refusal =
+        problem.refusal === undefined ? undefined : VENUE_REFUSALS[problem.refusal.name];
+      if (problem.refusal === undefined || refusal === undefined) {
+        return unexpected;
+      }
+      const venue = i18n.t(`venue.${problem.refusal.venue}`);
+      const said =
+        refusal === "stale"
+          ? i18n.t("error.venueStale", { venue })
+          : i18n.t(`error.venue.${refusal}`, { venue });
+      return landed ? i18n.t("tx.failed.body", { reason: said }) : said;
+    }
+  }
+}
+
+function programText(i18n: I18n, error: ProgramError): string | null {
+  const refusal = PROGRAM_REFUSALS[error.name];
+  switch (refusal) {
+    case undefined:
+      // The rest are the app's own mistakes or rare: the error's name is the code to report.
+      return null;
+    case "stale":
+      return i18n.t("error.venueStale", { venue: i18n.t("venue.kamino") });
+    default:
+      return i18n.t(`error.program.${refusal}`);
   }
 }

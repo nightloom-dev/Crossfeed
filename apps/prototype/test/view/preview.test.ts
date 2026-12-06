@@ -62,7 +62,7 @@ describe("a new mode, before and after", () => {
 });
 
 describe("the warn-only suggestion, done by hand", () => {
-  it("lowers risk and marks where the other venue gives up room", () => {
+  it("lowers risk, and leaves the other venue's rise unmarked while the account stays healthy", () => {
     const scenario = DATA.scenarios.warnOnly;
     const before = now("warnOnly");
     const after = scenario.suggestion?.after;
@@ -72,14 +72,19 @@ describe("the warn-only suggestion, done by hand", () => {
     const change = suggestionChange(before, after, en);
     expect(change.risk).toBe("down");
     const row = (id: string) => change.rows.find((candidate) => candidate.id === id);
-    // A top-up: Phoenix's margin level rises, Kamino's debt load rises with the loan.
+    // A top-up: Phoenix's margin level rises, Kamino's debt load rises with the loan, but
+    // inside the autopilot's band on a healthy account: shown, not marked.
+    expect(after.health).toBe("ok");
     expect(row("marginLevel")?.worse).toBe(false);
-    expect(row("debtLoad")?.worse).toBe(true);
+    expect(row("debtLoad")?.after).not.toBe(row("debtLoad")?.before);
+    expect(row("debtLoad")?.worse).toBe(false);
     expect(row("headroom")?.after).toBe(headroomText(after.notActing.risk.headroom, en));
     expect(row("netValue")?.worse).toBe(false);
+    // Warn only: no hedge cut on either side, each row ends where a venue liquidates.
     expect(change.headroom).toEqual({
       before: before.notActing.risk.headroom,
       after: after.notActing.risk.headroom,
+      cut: { before: [], after: [] },
     });
   });
 });

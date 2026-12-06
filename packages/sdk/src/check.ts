@@ -11,25 +11,26 @@ import {
   type Account,
   type Asset,
   aloneHeadroom,
-  BPS,
-  DEFAULT_SETTINGS,
+  bpsOf,
+  HEDGED_JLP,
   JLP_WEIGHTS,
   type Jlp,
   jlpBasket,
   jlpPrice,
-  max,
-  OPENING,
+  min,
+  movePrices,
   open,
   type PerAsset,
   type Position,
   type Prices,
   perAsset,
-  portfolio,
+  RATES,
   type RiskMap,
   type Rule,
   replay,
   riskMap,
   tokenValue,
+  yieldOf,
 } from "./risk/index.js";
 import {
   decodeKaminoReserve,
@@ -200,16 +201,35 @@ export interface BallastEstimate {
   readonly capital: bigint;
   /** The JLP the wallet holds as collateral, in micro-dollars. */
   readonly walletJlp: bigint;
-  /**
-   * The JLP the strategy holds, in micro-dollars: as much as the wallet's if the autopilot's
-   * default settings carry that loan, otherwise the most they carry (`reduced`).
-   */
+  /** The JLP the strategy holds at 1×, in micro-dollars: the capital, no more than the wallet's. */
   readonly jlp: bigint;
-  /** The strategy holds less JLP than the wallet: the wallet's loan is beyond the default settings. */
+  /** The strategy holds less JLP than the wallet: the wallet borrows for JLP, and 1× doesn't. */
   readonly reduced: boolean;
+  /** The strategy's Kamino debt, its hedge's margin included, in micro-dollars. */
+  readonly debt: bigint;
   /** The strategy's headroom, and what the autopilot does at each move of crypto. */
   readonly risk: RiskMap;
+  /**
+   * A year's income at the example rates ({@link RATES}), in micro-dollars: the wallet's
+   * JLP less its loan's interest today; the strategy's as the account's yield counts it,
+   * its hedge's funding and loan included.
+   */
+  readonly income: { readonly today: bigint; readonly withBallast: bigint };
+  /**
+   * Net value after crypto falls by {@link FALL}: the wallet's today, `null` if Kamino
+   * liquidates it on the way; the strategy's with the autopilot acting, `null` if a venue
+   * does; and the same capital in JLP with no loan and no hedge.
+   */
+  readonly fall: {
+    readonly move: number;
+    readonly today: bigint | null;
+    readonly withBallast: bigint | null;
+    readonly unhedged: bigint;
+  };
 }
+
+/** The fall the check values each portfolio at, in basis points: −30%. */
+export const FALL = -3_000;
 
 /** What 5 and 6 February 2026 would do to the wallet's leveraged JLP as it is today. */
 export interface CrashReplay {
@@ -217,6 +237,8 @@ export interface CrashReplay {
   readonly alone: boolean;
   /** A venue would liquidate {@link BallastEstimate}'s strategy. */
   readonly withBallast: boolean;
+  /** A venue would liquidate the strategy with its hedge but no autopilot acting. */
+  readonly hedgeOnly: boolean;
 }
 
 /** The check's result. Moves are in signed basis points, `null` where nothing happens. */
@@ -309,9 +331,11 @@ export function checkWallet(positions: WalletPositions, rule: Rule): WalletCheck
   };
 }
 
-/** How far the strategy's leverage steps down while the default settings don't carry it: 0.05×. */
-const LEVERAGE_STEP = 500n;
-
+/**
+ * What Crossfeed opens today on the wallet's own money: Hedged JLP at 1×, at its default
+ * settings ({@link HEDGED_JLP}). Kamino lends only the hedge's margin, so the strategy holds
+ * less JLP than a leveraged wallet does: 2× is not a template yet.
+ */
 function estimate(
   kamino: KaminoHolding,
   jlp: Jlp,
@@ -323,31 +347,18 @@ function estimate(
   if (capital <= 0n) {
     return null;
   }
-  const settings = { ...DEFAULT_SETTINGS, returnThreshold: (capital * 50n) / 10_000n };
-  /** The strategy at `leverage`, if Kamino lends that much and the autopilot would leave it alone. */
-  const opened = (leverage: bigint): Account | null => {
-    try {
-      const account = open({ ...OPENING, capital, jlpLeverage: leverage }, jlp, prices);
-      const action = rule.decide(portfolio(account, jlp, prices), settings);
-      return action.kind === "none" ? account : null;
-    } catch (error) {
-      if (error instanceof RangeError) {
-        return null;
-      }
-      throw error;
+  const { settings } = HEDGED_JLP;
+  let account: Account;
+  try {
+    account = open({ ...HEDGED_JLP.opening, capital }, jlp, prices);
+  } catch (error) {
+    if (error instanceof RangeError) {
+      return null;
     }
-  };
-  const wallet = max((walletJlp * BPS) / capital, BPS);
-  let leverage = wallet;
-  let account = opened(leverage);
-  // ponytail: a linear walk down, at most a hundred or so steps of a cheap check.
-  while (account === null && leverage > BPS) {
-    leverage = max(leverage - 1n - ((leverage - 1n) % LEVERAGE_STEP), BPS);
-    account = opened(leverage);
+    throw error;
   }
-  if (account === null) {
-    return null;
-  }
+  const price = jlpPrice(jlp, prices);
+  const held = min(tokenValue(account.jlp, price, "down"), walletJlp);
   const alone: Account = {
     jlp: kamino.jlp ?? 0n,
     debt: kamino.debt,
@@ -355,15 +366,35 @@ function estimate(
     positions: perAsset<Position>(() => ({ size: 0n, entry: 0n })),
     idle: 0n,
   };
+  const risk = riskMap(account, jlp, prices, rule, settings);
+  const fallen = movePrices(prices, FALL);
+  const fallenPrice = jlpPrice(jlp, fallen);
+  const atFall = risk.whatIf.find((point) => point.move === FALL);
+  const kaminoAt = aloneHeadroom(alone, jlp, prices).kamino;
   return {
     capital,
     walletJlp,
-    jlp: leverage < wallet ? tokenValue(account.jlp, jlpPrice(jlp, prices), "down") : walletJlp,
-    reduced: leverage < wallet,
-    risk: riskMap(account, jlp, prices, rule, settings),
+    jlp: held,
+    reduced: held < walletJlp,
+    debt: account.debt,
+    risk,
+    income: {
+      today: bpsOf(walletJlp, RATES.jlp, "down") - bpsOf(kamino.debt, RATES.borrow, "up"),
+      withBallast: yieldOf(account, jlp, prices, { address: "", spent: 0n, minutes: 1 }).total,
+    },
+    fall: {
+      move: FALL,
+      today:
+        kaminoAt !== null && kaminoAt >= FALL
+          ? null
+          : tokenValue(alone.jlp, fallenPrice, "down") - alone.debt,
+      withBallast: atFall === undefined || atFall.liquidated.length > 0 ? null : atFall.netValue,
+      unhedged: (capital * fallenPrice) / price,
+    },
     replay: {
       alone: liquidated(alone, jlp, prices, rule, { ...settings, mode: "off" }),
       withBallast: liquidated(account, jlp, prices, rule, settings),
+      hedgeOnly: liquidated(account, jlp, prices, rule, { ...settings, mode: "off" }),
     },
   };
 }

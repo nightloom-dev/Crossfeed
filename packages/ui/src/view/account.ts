@@ -13,6 +13,7 @@ import type {
 } from "@ballast/sdk/risk";
 import { HEALTH_TONES, type Tone } from "@ballast/tokens";
 import type { I18n } from "../i18n.js";
+import { usdTogether } from "./i18n.js";
 
 /** A venue's health scale (docs/ux/risk-visualization.md, "Здоровье площадок"). */
 export interface VenueMeterView {
@@ -23,8 +24,10 @@ export interface VenueMeterView {
   /** "Debt load" or "Margin level". */
   readonly metric: string;
   readonly value: string;
-  /** How far the fill reaches, 0–100: liquidation is always on the right. */
+  /** Where the value is on the scale, 0–100: liquidation is always on the right. */
   readonly fill: number;
+  /** Where the autopilot's concern starts, 0–100: from there to liquidation is the risky end. */
+  readonly risky: number;
   /** The autopilot's thresholds on the scale; liquidation is its right end. */
   readonly ticks: readonly { readonly at: number; readonly label: string }[];
   /** The autopilot's threshold in a sentence. */
@@ -34,6 +37,23 @@ export interface VenueMeterView {
 }
 
 const clampShare = (share: number) => Math.min(100, Math.max(0, share * 100));
+
+/**
+ * The autopilot is handling it: in the protect mode, a venue is out of its band and a
+ * transfer is on its way. Then the screens say "Autopilot acting" in place of "Needs
+ * attention": there is nothing for the owner to do.
+ */
+export function autopilotHandling(state: State, settings: Settings): boolean {
+  return settings.mode === "protect" && state.health === "watch" && state.protect.acting.length > 0;
+}
+
+/**
+ * The target's tick on a scale: its number, or "target" when the value stands right on it, so
+ * the same number isn't said twice, over the mark and under it.
+ */
+function targetLabel(target: number, value: number, i18n: I18n): string {
+  return i18n.bps(target) === i18n.bps(value) ? i18n.t("venue.scale.target") : i18n.bps(target);
+}
 
 /**
  * A venue's health: liquidating at 100%, otherwise out of the autopilot's band means
@@ -74,7 +94,10 @@ export function venueMeters(
 
   const load = account.kamino.debtLoad;
   const kaminoHealth = venueHealth("kamino", account, settings, decision);
-  const trigger = i18n.t("venue.trigger", { trigger: i18n.bps(settings.lending.trigger) });
+  const trigger = i18n.t("venue.trigger", {
+    trigger: i18n.bps(settings.lending.trigger),
+    target: i18n.bps(settings.lending.target),
+  });
   const loadLabel = i18n.t("venue.debtLoad.label");
   meters.push({
     venue: "kamino",
@@ -84,8 +107,12 @@ export function venueMeters(
     metric: loadLabel,
     value: i18n.bps(load),
     fill: clampShare(load / 10_000),
+    risky: settings.lending.trigger / 100,
     ticks: [
-      { at: settings.lending.target / 100, label: i18n.bps(settings.lending.target) },
+      {
+        at: settings.lending.target / 100,
+        label: targetLabel(settings.lending.target, load, i18n),
+      },
       { at: settings.lending.trigger / 100, label: i18n.bps(settings.lending.trigger) },
     ],
     threshold: trigger,
@@ -98,7 +125,11 @@ export function venueMeters(
     const { min, target, max } = settings.trading;
     const at = (value: number) => clampShare((max - value) / (max - 10_000));
     const phoenixHealth = venueHealth("phoenix", account, settings, decision);
-    const minimum = i18n.t("venue.minimum", { min: i18n.bps(min) });
+    const minimum = i18n.t("venue.minimum", {
+      min: i18n.bps(min),
+      target: i18n.bps(target),
+      max: i18n.bps(max),
+    });
     const levelLabel = i18n.t("venue.marginLevel.label");
     meters.push({
       venue: "phoenix",
@@ -108,9 +139,10 @@ export function venueMeters(
       metric: levelLabel,
       value: i18n.bps(level),
       fill: at(level),
+      risky: at(min),
       ticks: [
         { at: at(max), label: i18n.bps(max) },
-        { at: at(target), label: i18n.bps(target) },
+        { at: at(target), label: targetLabel(target, level, i18n) },
         { at: at(min), label: i18n.bps(min) },
       ],
       threshold: minimum,
@@ -153,29 +185,37 @@ export function moneyOf(account: AccountView, yieldView: YieldView, i18n: I18n):
   const positive = (value: bigint) => (value > 0n ? value : 0n);
   const total =
     positive(amounts.collateral) + positive(amounts.margin) + positive(amounts.free) || 1n;
+  const debt = account.kamino.debt;
+  // The parts, the debt and the net value are one column: one precision.
+  const [collateral = "", margin = "", free = "", owed = "", net = ""] = usdTogether(
+    [amounts.collateral, amounts.margin, amounts.free, -debt, account.netValue],
+    i18n,
+  );
+  const shown = { collateral, margin, free };
   const part = (id: MoneyPart["id"], earning: boolean): MoneyPart => ({
     id,
     label: i18n.t(
       id === "collateral" ? "money.collateral" : id === "margin" ? "money.margin" : "money.free",
     ),
-    amount: i18n.usd(amounts[id]),
+    amount: shown[id],
     earning,
     share: Number((positive(amounts[id]) * 10_000n) / total) / 100,
   });
-  const debt = account.kamino.debt;
   const rate = debt === 0n ? 0 : Number((-yieldView.borrowInterest * 10_000n) / debt);
   return {
     parts: [part("collateral", true), part("margin", false), part("free", false)],
     debt: {
       label: i18n.t("money.debt"),
-      amount: i18n.usd(-debt),
+      amount: owed,
       rate: i18n.t("account.yield.perYear", { rate: i18n.rate(rate) }),
     },
-    netValue: { label: i18n.t("account.netValue.title"), amount: i18n.usd(account.netValue) },
+    netValue: { label: i18n.t("account.netValue.title"), amount: net },
     earningShare: i18n.t("money.earningShare", {
+      amount: i18n.usd(amounts.collateral),
       share: i18n.bps(
         account.netValue > 0n ? Number((amounts.collateral * 10_000n) / account.netValue) : 0,
       ),
+      loan: amounts.collateral > account.netValue && debt > 0n ? "yes" : "no",
     }),
     positions: account.phoenix.positions.map((position) => ({
       asset: position.asset.toUpperCase(),
@@ -194,13 +234,18 @@ export function yieldRows(
   yieldView: YieldView,
   i18n: I18n,
 ): readonly { readonly label: string; readonly amount: string; readonly total?: true }[] {
-  const signed = (value: bigint) => i18n.usd(value, { sign: "always" });
+  // One column: one precision.
+  const [jlp = "", interest = "", funding = "", fees = "", total = ""] = usdTogether(
+    [yieldView.jlp, yieldView.borrowInterest, yieldView.funding, yieldView.fees, yieldView.total],
+    i18n,
+    { sign: "always" },
+  );
   return [
-    { label: i18n.t("yield.jlp"), amount: signed(yieldView.jlp) },
-    { label: i18n.t("yield.borrowInterest"), amount: signed(yieldView.borrowInterest) },
-    { label: i18n.t("yield.funding"), amount: signed(yieldView.funding) },
-    { label: i18n.t("yield.fees"), amount: signed(yieldView.fees) },
-    { label: i18n.t("yield.total"), amount: signed(yieldView.total), total: true },
+    { label: i18n.t("yield.jlp"), amount: jlp },
+    { label: i18n.t("yield.borrowInterest"), amount: interest },
+    { label: i18n.t("yield.funding"), amount: funding },
+    { label: i18n.t("yield.fees"), amount: fees },
+    { label: i18n.t("yield.total"), amount: total, total: true },
   ];
 }
 
@@ -294,7 +339,61 @@ export function bannersFor(inputs: BannerInputs, i18n: I18n): readonly BannerVie
   return banners.sort((a, b) => a.priority - b.priority);
 }
 
-/** One step of "close everything", with what it moves. */
+/**
+ * What closing everything needs from the owner's wallet: the Kamino debt that the account's
+ * own USDC, its Phoenix margin and free balance, doesn't cover. Zero when it covers it.
+ */
+export function closeShortfall(state: State): bigint {
+  const { steps } = state.closeAll;
+  const margin = steps.find((step) => step.step === "withdrawMargin")?.amount ?? 0n;
+  const debt = steps.find((step) => step.step === "repayDebt")?.amount ?? 0n;
+  const cash = margin + state.account.idle;
+  return debt > cash ? debt - cash : 0n;
+}
+
+/**
+ * Closing everything as the close screen tells it: all the JLP comes back, and the loan is
+ * repaid with the account's own USDC and, for what that doesn't cover, the owner's. The
+ * overview says the same numbers.
+ */
+export interface ClosePlan {
+  /** USDC the owner sends from the wallet to repay the rest of the loan, in micro-dollars. */
+  readonly send: bigint;
+  /** All the collateral, in JLP billionths. */
+  readonly jlp: bigint;
+  /** USDC left over once the debt is repaid. */
+  readonly leftover: bigint;
+  /** What returns to the wallet: the collateral and the USDC left, in micro-dollars. */
+  readonly back: bigint;
+  /** Fees and slippage, without a sale of collateral. */
+  readonly costs: bigint;
+}
+
+export function closePlan(state: State): ClosePlan {
+  const { steps } = state.closeAll;
+  const margin = steps.find((step) => step.step === "withdrawMargin")?.amount ?? 0n;
+  const repay = steps.find(
+    (step): step is Extract<CloseStep, { step: "repayDebt" }> => step.step === "repayDebt",
+  );
+  const debt = repay?.amount ?? 0n;
+  const cash = margin + state.account.idle;
+  const leftover = cash > debt ? cash - debt : 0n;
+  const { jlp, collateral } = state.account.kamino;
+  return {
+    send: closeShortfall(state),
+    jlp,
+    leftover,
+    back: collateral + leftover,
+    costs: state.closeAll.costs - (repay?.cost ?? 0n),
+  };
+}
+
+/** USDC to send, in whole USDC rounded up: a cent short would stop the closing. */
+export function usdcUp(amount: bigint, i18n: I18n): string {
+  const whole = ((amount + 999_999n) / 1_000_000n) * 1_000_000n;
+  return i18n.token(whole, 6, { symbol: "USDC", maxFractionDigits: 0 });
+}
+
 export interface CloseStepView {
   readonly step: CloseStep["step"];
   readonly label: string;

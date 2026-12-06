@@ -4,16 +4,21 @@ import type { Messages } from "./message.js";
 export const operations = {
   "strategy.catalog.title": { ru: "Стратегии", en: "Strategies" },
   "strategy.open.button": { ru: "Открыть", en: "Open" },
+  "strategy.hedgedJlp.open.button": { ru: "Открыть «JLP без цены SOL»", en: "Open Hedged JLP" },
   "strategy.comingSoon": { ru: "Скоро", en: "Coming soon" },
   "strategy.for.label": { ru: "Для кого", en: "Who it’s for" },
   "strategy.inside.label": { ru: "Что внутри", en: "What’s inside" },
   "strategy.risk.label": { ru: "Главный риск", en: "Main risk" },
-  "strategy.yield.label": { ru: "Доход по текущим ставкам", en: "Yield at current rates" },
+  "strategy.yield.label": { ru: "Доход по условным ставкам", en: "Yield at example rates" },
 
   "strategy.hedgedJlp.name": { ru: "JLP без цены SOL", en: "Hedged JLP" },
   "strategy.hedgedJlp.summary": {
     ru: "Доход JLP без ставки на цену SOL, ETH и BTC: шорты на Phoenix гасят движение крипты в JLP.",
     en: "JLP yield without a bet on SOL, ETH and BTC prices: shorts on Phoenix offset the crypto inside JLP.",
+  },
+  "strategy.hedgedJlp.partial.summary": {
+    ru: "Доход JLP с шортами на Phoenix против {hedged} внутри JLP. {unhedged} на этом счёте остаётся без хеджа: у счёта нет этого рынка на Phoenix.",
+    en: "JLP yield with shorts on Phoenix against the {hedged} inside JLP. On this account {unhedged} stays unhedged: it has no such market on Phoenix.",
   },
   "strategy.hedgedJlp.for": {
     ru: "Держатели JLP и JLP Multiply",
@@ -52,13 +57,35 @@ export const operations = {
     ru: "USDC обменяется на JLP через Jupiter.",
     en: "USDC is swapped to JLP via Jupiter.",
   },
-  "strategy.preview.loan": { ru: "Заём в Kamino: {amount}", en: "Kamino loan: {amount}" },
-  "strategy.preview.shorts.title": { ru: "Шорты на Phoenix", en: "Shorts on Phoenix" },
   "strategy.preview.scenarios.title": {
     ru: "Если цена крипты изменится",
     en: "If crypto prices move",
   },
   "strategy.preview.risks.title": { ru: "Риски", en: "Risks" },
+  "strategy.summary.title": { ru: "Коротко", en: "At a glance" },
+  "strategy.summary.signatures.label": { ru: "Подписей", en: "Signatures" },
+  "strategy.glance.hedge.label": { ru: "Хедж на Phoenix", en: "Hedged on Phoenix" },
+  "strategy.glance.hedge.partial": {
+    ru: "{hedged}; {unhedged} без хеджа",
+    en: "{hedged}; {unhedged} unhedged",
+  },
+  "strategy.glance.loan.label": { ru: "Заём в Kamino", en: "Kamino loan" },
+  "strategy.glance.past.label": {
+    ru: "На ценах 2026 года, по 30 дней",
+    en: "On 2026’s prices, 30-day windows",
+  },
+  "strategy.glance.past.value": {
+    ru: "медиана +6,6\u00a0% годовых · худшие 30 дней −3,4\u00a0%",
+    en: "median +6.6% a year · worst 30 days −3.4%",
+  },
+  "strategy.glance.example.note": {
+    ru: "По условным ставкам вышло бы ≈\u00a0{rate} годовых. Это не прогноз: строка выше — то, что дали прошлые цены.",
+    en: "At example rates it would be ≈\u00a0{rate} a year. That’s no forecast: the line above is what past prices gave.",
+  },
+  "strategy.summary.details.note": {
+    ru: "Подробно — ниже: запас хода, что внутри и риски. После каждой подписи счёт в безопасном состоянии.",
+    en: "The details are below: the headroom, what’s inside and the risks. After each signature your account is in a safe state.",
+  },
   "strategy.preview.negativeYield.body": {
     ru: "Сейчас стратегия убыточна: {rate} годовых. Открыть можно, но доход не покроет расходы.",
     en: "Right now this strategy loses money: {rate} a year. You can still open it, but the income won’t cover the costs.",
@@ -73,28 +100,32 @@ export const operations = {
     en: "The overview shows the account as the chain has it now.",
   },
   "strategy.hedgedJlp.once.note": {
-    ru: "Шаблон открывается на 1×: ваш JLP становится залогом, а заём идёт только на маржу хеджа. 2× не предлагаем: ему нужен обмен, которого программа пока не делает.",
-    en: "The template opens at 1×: your JLP becomes the collateral, and the loan is only the hedge’s margin. 2× is not offered: it needs a swap the program does not do yet.",
+    ru: "Стратегия открывается на 1×: ваш JLP становится залогом, а заём идёт только на маржу хеджа. 2× пока недоступно.",
+    en: "The strategy opens at 1×: your JLP becomes the collateral, and the loan only funds the hedge’s margin. 2× isn’t available yet.",
   },
   "strategy.hedgedJlp.hedgeCut.body": {
     ru: "Долгий рост цен может заставить автопилот закрыть часть хеджа. Тогда счёт растёт и падает вместе с криптой, пока вы не восстановите хедж.",
-    en: "A long rally can make the autopilot close part of the hedge. The account then rises and falls with crypto prices until you restore the hedge.",
+    en: "A long rally can make the autopilot close part of the hedge. The account then rises and falls with crypto prices until you rebalance the hedge from the overview.",
   },
   "strategy.hedgedJlp.borrowCap.body": {
-    ru: "На маржу хеджа автопилот занимает не больше {cap} от стоимости залога. Дальше он сокращает хедж.",
-    en: "For the hedge’s margin the autopilot borrows up to {cap} of the collateral’s value. Beyond that it reduces the hedge.",
+    ru: "На маржу хеджа автопилот занимает не дальше загрузки займа {load}. Дальше он сокращает хедж.",
+    en: "For the hedge’s margin the autopilot borrows up to debt load {load}. Beyond that it reduces the hedge.",
   },
   "strategy.hedgedJlp.backtest.body": {
-    ru: "На истории цен эта стратегия на 1× дала по медиане 6,6 % годовых в окнах, начавшихся в 2026 году, 16,8 % в 2025 и 42,3 % в 2024. Два окна из 30 закончились в минусе, худшее — на 41,7 % годовых. Прошлое ничего не обещает.",
-    en: "On past prices this strategy at 1× made a median of 6.6% a year in the windows that started in 2026, 16.8% in 2025 and 42.3% in 2024. Two windows of 30 lost money, the worst 41.7% a year. The past promises nothing.",
+    ru: "На истории цен эта стратегия на 1× дала по медиане 6,6 % годовых в 30-дневных окнах, начавшихся в 2026 году (16,8 % в 2025-м и 42,3 % в 2024-м). Два окна из 30 закончились в минусе; худшее потеряло 3,4 % за свои 30 дней. Прошлое ничего не обещает.",
+    en: "On past prices this strategy at 1× earned a median of 6.6% a year over the 30-day windows that started in 2026 (16.8% in 2025, 42.3% in 2024). 2 of those 30 windows lost money; the worst lost 3.4% in its 30 days. The past promises nothing.",
   },
   "strategy.open.notEmpty.body": {
-    ru: "На счёте уже есть средства. Шаблон открывается на пустом счёте, а этот пополняется в разделах «Средства» и «Заём».",
-    en: "The account already holds funds. The template opens on an empty account; add to this one from Funds and Loan.",
+    ru: "На этом счёте уже есть средства, а стратегия открывается на пустом счёте. Чтобы вернуть хедж к составу JLP, пересоберите его; пополнить счёт можно в разделах «Средства» и «Заём».",
+    en: "This account already holds funds, and the strategy opens on an empty account. To bring the hedge back to JLP’s mix, rebalance it; to add funds, use Funds and Loan.",
+  },
+  "strategy.open.notEmpty.title": {
+    ru: "Счёт уже открыт",
+    en: "The account is already open",
   },
   "strategy.open.resume.note": {
-    ru: "Если уйти посередине, сделанное останется на счёте. Довести можно в разделах «Средства» и «Заём», а выйти — через «Закрыть всё».",
-    en: "If you leave midway, what is done stays in the account. Finish from Funds and Loan, or leave with Close everything.",
+    ru: "Если уйти посередине, сделанное останется на счёте. Недостающие шорты поставит «Пересобрать хедж»; остальное двигают «Средства» и «Заём в Kamino»; «Закрыть всё» отменит всё целиком.",
+    en: "If you leave midway, what is done stays in the account. Rebalance hedge places the missing shorts; Funds and Kamino loan move the rest; Close everything undoes it all.",
   },
   "strategy.step.settings.label": {
     ru: "Поставить пороги автопилота для этой стратегии",
@@ -104,7 +135,32 @@ export const operations = {
     ru: "Внести {amount} в Kamino как залог",
     en: "Add {amount} to Kamino as collateral",
   },
+  "strategy.step.sign.button": { ru: "Подписать шаг {number}", en: "Sign step {number}" },
+  "strategy.step.confirmed.body": {
+    ru: "Шаг {number} подтверждён в сети.",
+    en: "Step {number} is confirmed on chain.",
+  },
   "strategy.step.loan.label": { ru: "Занять {amount} в Kamino", en: "Borrow {amount} on Kamino" },
+  "strategy.step.settings.body": {
+    ru: "Кошелёк попросит подписать пороги автопилота для Hedged JLP. Деньги на этом шаге не двигаются.",
+    en: "Your wallet asks you to sign the autopilot’s thresholds for Hedged JLP. No money moves in this step.",
+  },
+  "strategy.step.collateral.body": {
+    ru: "Кошелёк попросит перевести {amount} с него в залог счёта в Kamino.",
+    en: "Your wallet asks to move {amount} from it to the account’s collateral on Kamino.",
+  },
+  "strategy.step.loan.body": {
+    ru: "Kamino даст в долг {amount} под этот залог. До следующего шага они лежат на счёте как свободные USDC.",
+    en: "Kamino lends {amount} against that collateral. Until the next step it stays in the account as free USDC.",
+  },
+  "strategy.step.margin.body": {
+    ru: "Занятые {amount} уходят на Phoenix маржой для шортов.",
+    en: "The {amount} borrowed goes to Phoenix as margin for the shorts.",
+  },
+  "strategy.step.short.body": {
+    ru: "Рыночная продажа на Phoenix с проскальзыванием не больше {slippage}. Если заявка исполнится частично, подпишите шаг ещё раз — на остаток.",
+    en: "A market sell on Phoenix, with slippage of at most {slippage}. If it fills only in part, sign the step again for the rest.",
+  },
   "strategy.step.margin.label": {
     ru: "Внести {amount} на Phoenix как маржу",
     en: "Add {amount} to Phoenix as margin",
@@ -118,8 +174,12 @@ export const operations = {
     en: "Phoenix did not fill the whole order within the slippage. Sign again to place the rest.",
   },
   "strategy.short.notPinned.body": {
-    ru: "Счёт не закрепил рынок {asset} на Phoenix, поэтому шаблон не может открыть этот шорт.",
-    en: "The account does not pin Phoenix’s {asset} market, so the template cannot open this short.",
+    ru: "Счёт не подключён к рынку {asset} на Phoenix, поэтому этот шорт открыть нельзя.",
+    en: "The account isn’t set up for Phoenix’s {asset} market, so this short can’t be opened.",
+  },
+  "strategy.preview.unhedged.body": {
+    ru: "Шорт {asset} не откроется: рынки Phoenix задаются при создании счёта, и у этого счёта нет рынка {asset}. {asset} внутри вашего JLP, около {value}, останется без хеджа; запас хода это уже учитывает. Стратегию можно открыть и так.",
+    en: "No {asset} short: Phoenix markets are fixed when an account is created, and this one has no {asset} market. The {asset} inside your JLP, about {value}, stays unhedged; the headroom already counts it. You can still open the strategy as it is.",
   },
   "strategy.short.noMarket.body": {
     ru: "Phoenix не ответил про рынок {asset}. Попробуйте ещё раз чуть позже.",
@@ -143,6 +203,113 @@ export const operations = {
     en: "The hedge is {drift} off JLP’s mix. Rebalance it in one transaction.",
   },
   "strategy.rebalance.button": { ru: "Пересобрать хедж", en: "Rebalance hedge" },
+  "strategy.rebalance.title": {
+    ru: "Пересобрать хедж",
+    en: "Rebalance hedge",
+  },
+  "strategy.rebalance.share": {
+    ru: "Сейчас хедж покрывает {share} крипты в JLP.",
+    en: "The hedge now covers {share} of JLP’s crypto.",
+  },
+  "strategy.rebalance.after": {
+    ru: "С новыми шортами он покроет {share}.",
+    en: "With the new shorts it covers {share}.",
+  },
+  "strategy.rebalance.unpinned": {
+    ru: "{assets}: на этом счёте нет рынка Phoenix, эта часть JLP остаётся без хеджа.",
+    en: "{assets}: this account has no Phoenix market for it, so that part of JLP stays unhedged.",
+  },
+  "strategy.rebalance.none": {
+    ru: "Все шорты, которые этот счёт может открыть, уже открыты в нужном размере.",
+    en: "Every short this account can place is already the right size.",
+  },
+  "strategy.rebalance.empty.title": {
+    ru: "Хеджировать пока нечего",
+    en: "Nothing to hedge yet",
+  },
+  "strategy.rebalance.empty.body": {
+    ru: "На счёте ещё нет JLP. Откройте Hedged JLP: шорты встанут вместе с ним.",
+    en: "The account holds no JLP yet. Open Hedged JLP: the shorts come with it.",
+  },
+  "strategy.rebalance.short.value": {
+    ru: "{amount} · {value}",
+    en: "{amount} · {value}",
+  },
+  "strategy.rebalance.again.note": {
+    ru: "Повторная подпись не удваивает шорт: страница выставляет только то, чего ещё не хватает.",
+    en: "Signing again never doubles a short: the page places only what is still missing.",
+  },
+  "strategy.rebalance.topUp.note": {
+    ru: "После новых шортов уровень маржи Phoenix — {level}, ниже вашего минимума {min}: автопилот займёт около {amount} в Kamino и внесёт их маржой.",
+    en: "After the new shorts the Phoenix margin level is {level}, below your {min} minimum: the autopilot will borrow about {amount} on Kamino and add it as margin.",
+  },
+  "strategy.rebalance.cut.note": {
+    ru: "После новых шортов уровень маржи Phoenix — {level}, ниже минимума {min}, а Kamino не может дать столько в долг: автопилот сразу закроет часть хеджа. Сначала внесите маржу в разделе «Средства».",
+    en: "After the new shorts the Phoenix margin level is {level}, below your {min} minimum, and Kamino can’t lend enough: the autopilot would close part of the hedge right away. Add margin from Funds first.",
+  },
+  "strategy.rebalance.belowMin.note": {
+    ru: "После новых шортов уровень маржи Phoenix — {level}, ниже вашего минимума {min}, а в этом режиме автопилот её не доложит. Сначала внесите маржу в разделе «Средства».",
+    en: "After the new shorts the Phoenix margin level is {level}, below your {min} minimum, and in this mode the autopilot won’t top it up. Add margin from Funds first.",
+  },
+  "strategy.rebalance.over": {
+    ru: "Шорт {assets} больше, чем {assets} внутри вашего JLP: на росте этот излишек теряет деньги. Уменьшать шорт приложение пока не умеет.",
+    en: "The {assets} short is larger than the {assets} inside your JLP: on a rise that extra loses money. The app can’t reduce a short yet.",
+  },
+  "strategy.rebalance.over.fix": {
+    ru: "Чтобы выровнять: добавьте около {jlp} (≈ {value}) в залог Kamino и пересоберите хедж снова. Или закройте всё.",
+    en: "To even it out: add about {jlp} (≈ {value}) to Kamino collateral, then rebalance again. Or close everything.",
+  },
+  "strategy.rebalance.over.link": {
+    ru: "Добавить {jlp}",
+    en: "Add {jlp}",
+  },
+  "strategy.rebalance.resume.note": {
+    ru: "Каждый шорт — отдельная подпись. Если уйти посередине, открытые шорты останутся, а остальное можно добавить, вернувшись на эту страницу.",
+    en: "Each short is its own signature. If you leave midway, the shorts placed stay, and this page adds the rest when you come back.",
+  },
+  "strategy.rebalance.result.title": { ru: "Хедж пересобран", en: "The hedge is rebalanced" },
+  "strategy.rebalance.result.body": {
+    ru: "Новые шорты открыты на Phoenix. Обзор показывает счёт таким, какой он сейчас в сети.",
+    en: "The new shorts are open on Phoenix. The overview shows the account as the chain has it now.",
+  },
+  "money.hedge.title": { ru: "Хедж", en: "Hedge" },
+  "money.hedge.label": { ru: "Крипта JLP под хеджем", en: "JLP’s crypto hedged" },
+  "money.hedge.hint": {
+    ru: "Шорты на Phoenix против SOL, ETH и BTC внутри вашего JLP, по стоимости.",
+    en: "The shorts on Phoenix against the SOL, ETH and BTC inside your JLP, by value.",
+  },
+  "money.hedge.off.note": {
+    ru: "Состав JLP сдвинулся, и часть его крипты без хеджа: она двигает ваш капитал вместе с ценами.",
+    en: "JLP’s mix has moved, so part of its crypto is unhedged and moves your net value with prices.",
+  },
+  "money.hedge.over.note": {
+    ru: "Шорт {asset} на {extra} больше, чем {asset} внутри вашего JLP: этот излишек — ставка против {asset}.",
+    en: "The {asset} short is {extra} larger than the {asset} inside your JLP: that extra is a bet against {asset}.",
+  },
+  "money.hedge.asset.short": {
+    ru: "шорт {short} при {held} в JLP · {share}",
+    en: "short {short} of {held} in JLP · {share}",
+  },
+  "money.hedge.asset.none": {
+    ru: "без шорта, {held} в JLP · 0 %",
+    en: "no short, {held} in JLP · 0%",
+  },
+  "money.hedge.asset.noMarket": {
+    ru: "{held} в JLP, рынка на этом счёте нет",
+    en: "{held} in JLP, no market on this account",
+  },
+  "header.hedge.tag": {
+    ru: "Хедж {share}",
+    en: "Hedge {share}",
+  },
+  "header.hedge.label": {
+    ru: "Хедж покрывает {share} крипты в JLP: пересобрать",
+    en: "The hedge covers {share} of JLP’s crypto: rebalance it",
+  },
+  "header.hedge.view.label": {
+    ru: "Хедж покрывает {share} крипты в JLP",
+    en: "The hedge covers {share} of JLP’s crypto",
+  },
 
   "trade.title": { ru: "Торговля", en: "Trade" },
   "trade.market.label": { ru: "Рынок", en: "Market" },
@@ -184,12 +351,48 @@ export const operations = {
   },
 
   "funds.tabs.label": { ru: "Пополнить или вывести", en: "Add or withdraw" },
+  "funds.title": { ru: "Средства", en: "Funds" },
   "funds.deposit.title": { ru: "Пополнить", en: "Add funds" },
   "funds.withdraw.title": { ru: "Вывести", en: "Withdraw" },
   "funds.asset.label": { ru: "Актив", en: "Asset" },
   "funds.amount.label": { ru: "Сумма", en: "Amount" },
   "funds.max.button": { ru: "Максимум", en: "Max" },
-  "funds.available": { ru: "Доступно: {amount}", en: "Available: {amount}" },
+  "funds.available": {
+    ru: "Доступно: {amount}.",
+    en: "Available: {amount}.",
+  },
+  "funds.available.wallet": {
+    ru: "В кошельке: {amount}.",
+    en: "In your wallet: {amount}.",
+  },
+  "funds.available.account": {
+    ru: "На счёте: {amount}.",
+    en: "In the account: {amount}.",
+  },
+  "funds.available.withdraw": {
+    ru: "Можно вывести: {amount}.",
+    en: "Available to withdraw: {amount}.",
+  },
+  "funds.amount.worth": { ru: "≈ {amount}", en: "≈ {amount}" },
+  "funds.amount.empty.note": { ru: "Сначала введите сумму.", en: "Enter an amount first." },
+  "funds.amount.fix.note": { ru: "Сначала исправьте сумму.", en: "Fix the amount first." },
+  "funds.from.holds.description": { ru: "Здесь {held}.", en: "Holds {held}." },
+  "funds.from.limited.description": {
+    ru: "Здесь {held}, вывести можно до {max}.",
+    en: "Holds {held}; up to {max} can leave.",
+  },
+  "funds.withdraw.limit.note": {
+    ru: "Столько выпускает программа: на максимуме у автопилота не остаётся места на {venue}, поэтому перед подписью посмотрите «Что изменится».",
+    en: "That is what the program lets leave: at the maximum the autopilot has no room left on {venue}, so check What changes before you sign.",
+  },
+  "funds.withdraw.limit.phoenix.note": {
+    ru: "На максимуме уровень маржи Phoenix опустится до {min}, минимума автопилота: при следующем росте он займёт в Kamino, чтобы пополнить маржу.",
+    en: "At the maximum, Phoenix margin level drops to {min}, the autopilot’s minimum: on the next rise it borrows on Kamino to top the margin up.",
+  },
+  "funds.withdraw.limit.kamino.note": {
+    ru: "На максимуме долговая нагрузка Kamino дойдёт до {load}; выше {trigger} автопилот гасит заём из маржи Phoenix.",
+    en: "At the maximum, Kamino debt load reaches {load}; above {trigger} the autopilot repays the loan from Phoenix margin.",
+  },
   "funds.amount.invalid.tooMuch": {
     ru: "Больше, чем доступно. Максимум — {max}.",
     en: "More than is available. The maximum is {max}.",
@@ -214,8 +417,8 @@ export const operations = {
     en: "To your wallet {address}. The account can’t send anywhere else.",
   },
   "funds.withdraw.limited": {
-    ru: "Вывести можно не больше {max}: иначе {venue} окажется слишком близко к ликвидации.",
-    en: "You can withdraw at most {max}; more would leave {venue} too close to liquidation.",
+    ru: "Вывести можно не больше {max}: иначе {venue} выйдет за настройки автопилота.",
+    en: "You can withdraw at most {max}: more would take {venue} past the autopilot’s settings.",
   },
   "funds.withdraw.queued": {
     ru: "Вывод с Phoenix встанет в очередь: общий бюджет выводов Phoenix сейчас исчерпан. Заявка стоит {fee}, выплата придёт, когда очередь дойдёт до неё.",
@@ -252,10 +455,36 @@ export const operations = {
     ru: "Занять пока не под что, и долга нет. Сначала внесите залог в Kamino.",
     en: "There’s nothing to borrow against yet, and no debt. Add Kamino collateral first.",
   },
-  "loan.debt.note": { ru: "Долг сейчас: {debt}.", en: "Debt now: {debt}." },
+  "loan.debt.label": { ru: "Долг в Kamino сейчас", en: "Kamino debt now" },
+  "loan.borrow.available": {
+    ru: "Занять можно до {amount}. У этого предела у автопилота почти не остаётся места: перед подписью посмотрите «Что изменится».",
+    en: "You can borrow up to {amount}. Near that limit the autopilot has little room left: check What changes before you sign.",
+  },
+  "loan.borrow.amount.button": { ru: "Занять {amount}", en: "Borrow {amount}" },
+  "loan.repay.amount.button": { ru: "Погасить {amount}", en: "Repay {amount}" },
+  "loan.borrow.where.note": {
+    ru: "Занятые USDC останутся на счёте свободными и ничего не приносят, пока вы не внесёте их в маржу Phoenix или не выведете на кошелёк.",
+    en: "Borrowed USDC stays in the account as free USDC. It earns nothing until you add it to Phoenix margin or withdraw it.",
+  },
+  "loan.borrow.why.note": {
+    ru: "Больший заём поднимает загрузку займа в Kamino и оставляет автопилоту меньше места, чтобы занять на маржу Phoenix при росте цен: поэтому запас хода сужается.",
+    en: "A bigger loan raises Kamino debt load and leaves the autopilot less room to borrow for Phoenix margin when prices rise: that is why the headroom narrows.",
+  },
+  "loan.repay.why.note": {
+    ru: "Меньший заём снижает загрузку займа в Kamino и оставляет автопилоту больше места, чтобы занять на маржу Phoenix при росте цен: поэтому запас хода шире.",
+    en: "A smaller loan lowers Kamino debt load and leaves the autopilot more room to borrow for Phoenix margin when prices rise: that is why the headroom widens.",
+  },
+  "loan.borrow.cost.note": {
+    ru: "Процент: около {yearly} в год за эту сумму по условной ставке {rate} годовых. Сайт пока не читает живые ставки: проверьте нынешнюю ставку на Kamino.",
+    en: "Interest: about {yearly} a year on this amount at an example rate of {rate} a year. The site doesn’t read live rates yet: check Kamino’s current rate before you borrow.",
+  },
+  "loan.borrow.cap.note": {
+    ru: "Предел — меньшее из двух: ваш потолок займа (загрузка {capLoad}) и триггер автопилота (загрузка {trigger}).",
+    en: "The limit is the lower of two: your borrow cap (debt load {capLoad}) and the autopilot’s trigger (debt load {trigger}).",
+  },
   "loan.borrow.limited": {
-    ru: "Занять можно не больше {max}: иначе Kamino окажется слишком близко к ликвидации.",
-    en: "You can borrow at most {max}; more would leave Kamino too close to liquidation.",
+    ru: "Занять можно не больше {max}: это меньшее из потолка займа и триггера автопилота.",
+    en: "You can borrow at most {max}: that is the lower of your borrow cap and the autopilot’s trigger.",
   },
   "loan.borrow.button": { ru: "Занять", en: "Borrow" },
   "loan.repay.button": { ru: "Погасить", en: "Repay" },
@@ -301,6 +530,11 @@ export const operations = {
   },
   "funds.deposit.button": { ru: "Пополнить", en: "Add funds" },
   "funds.withdraw.button": { ru: "Вывести", en: "Withdraw" },
+  "funds.deposit.amount.button": { ru: "Внести {amount}", en: "Add {amount}" },
+  "funds.withdraw.amount.button": { ru: "Вывести {amount}", en: "Withdraw {amount}" },
+  "funds.deposit.more.button": { ru: "Внести ещё", en: "Add more" },
+  "funds.withdraw.more.button": { ru: "Вывести ещё", en: "Withdraw more" },
+  "loan.more.button": { ru: "Ещё действие с займом", en: "Another loan action" },
 
   "history.title": { ru: "История операций", en: "History" },
   "history.loading": { ru: "Читаем транзакции счёта…", en: "Reading the account’s transactions…" },
@@ -316,6 +550,18 @@ export const operations = {
   "history.by.owner": { ru: "Владелец", en: "Owner" },
   "history.by.autopilot": { ru: "Автопилот", en: "Autopilot" },
   "history.caller": { ru: "Запустил {address}.", en: "Triggered by {address}." },
+  "history.bot.note": {
+    ru: "Действия автопилота запускал бот Crossfeed, если у записи не сказано иное.",
+    en: "Crossfeed’s bot started the autopilot’s actions unless an entry says otherwise.",
+  },
+  "history.timeZone.note": {
+    ru: "Время — ваше, {zone}.",
+    en: "Times are in your time zone, {zone}.",
+  },
+  "history.example.swap.note": {
+    ru: "Остальные {amount} займа ушли на покупку JLP вне счёта (этот обмен здесь не показан). Купленный JLP внесён залогом следующей транзакцией, она выше.",
+    en: "The other {amount} of the loan bought JLP outside the account (that swap isn’t shown here). The JLP it bought went in as collateral in the next transaction, above.",
+  },
   "history.event.created": { ru: "Счёт создан", en: "Account created" },
   "history.event.settings.applied": {
     ru: "Настройки автопилота изменены",
@@ -334,29 +580,29 @@ export const operations = {
     en: "Kamino position opened",
   },
   "history.event.venue.phoenix": {
-    ru: "Подключён торговый аккаунт Phoenix",
-    en: "Phoenix trading account connected",
+    ru: "Зарегистрирован на Phoenix",
+    en: "Registered on Phoenix",
   },
   "history.event.depositCollateral": {
-    ru: "Внесён залог в Kamino: {amount}",
-    en: "Collateral added on Kamino: {amount}",
+    ru: "Внесено в залог Kamino {amount}",
+    en: "Added {amount} of collateral on Kamino",
   },
   "history.event.withdrawCollateral": {
-    ru: "Залог выведен из Kamino: {amount}",
-    en: "Collateral withdrawn from Kamino: {amount}",
+    ru: "Выведено из залога Kamino {amount}",
+    en: "Withdrew {amount} of collateral from Kamino",
   },
-  "history.event.borrow": { ru: "Заём в Kamino: {amount}", en: "Borrowed on Kamino: {amount}" },
+  "history.event.borrow": { ru: "Занято в Kamino {amount}", en: "Borrowed {amount} on Kamino" },
   "history.event.repay": {
-    ru: "Погашен долг в Kamino: {amount}",
-    en: "Kamino debt repaid: {amount}",
+    ru: "Погашено долга в Kamino {amount}",
+    en: "Repaid {amount} of Kamino debt",
   },
   "history.event.depositMargin": {
-    ru: "Внесена маржа на Phoenix: {amount}",
-    en: "Margin added on Phoenix: {amount}",
+    ru: "Внесено маржи на Phoenix {amount}",
+    en: "Added {amount} of margin on Phoenix",
   },
   "history.event.withdrawMargin": {
-    ru: "Маржа выведена с Phoenix: {amount}",
-    en: "Margin withdrawn from Phoenix: {amount}",
+    ru: "Выведено маржи с Phoenix {amount}",
+    en: "Withdrew {amount} of margin from Phoenix",
   },
   "history.event.withdrawMargin.queued": {
     ru: "Вывод {amount} с Phoenix встал в очередь",
@@ -367,8 +613,8 @@ export const operations = {
     en: "Queued Phoenix withdrawal received: {amount}",
   },
   "history.event.withdrawTokens": {
-    ru: "Выведено на кошелёк владельца: {amount}",
-    en: "Withdrawn to the owner’s wallet: {amount}",
+    ru: "Выведено на кошелёк владельца {amount}",
+    en: "Sent {amount} to the owner’s wallet",
   },
   "history.event.withdrawTokens.other": {
     ru: "Токены выведены на кошелёк владельца",
@@ -378,13 +624,17 @@ export const operations = {
     ru: "Закрыт пустой токен-аккаунт, владельцу вернулось {amount}",
     en: "An empty token account was closed; {amount} went back to the owner",
   },
-  "history.event.order.placed": {
-    ru: "Ордер на Phoenix: {side} {size}",
-    en: "Phoenix order: {side} {size}",
+  "history.event.order.shorted": {
+    ru: "Открыт шорт на Phoenix: {size}",
+    en: "Opened a short on Phoenix: {size}",
+  },
+  "history.event.order.bought": {
+    ru: "Выкуплено на Phoenix: {size}",
+    en: "Bought back on Phoenix: {size}",
   },
   "history.event.order.reduced": {
-    ru: "Сокращение позиции на Phoenix: {side} {size}",
-    en: "Phoenix position reduced: {side} {size}",
+    ru: "Сокращена позиция на Phoenix: {side} {size}",
+    en: "Reduced a Phoenix position: {side} {size}",
   },
   "history.event.order.cancelled": {
     ru: "Отменены ордера на рынке {market}",
@@ -392,6 +642,34 @@ export const operations = {
   },
   "history.side.buy": { ru: "покупка", en: "buy" },
   "history.side.sell": { ru: "продажа", en: "sell" },
+  "history.event.protected.why.topUpTrading": {
+    ru: "Почему: уровень маржи на Phoenix упал до {level}, ниже минимума автопилота.",
+    en: "Why: Phoenix margin level had fallen to {level}, below the autopilot’s minimum.",
+  },
+  "history.event.protected.why.repayLending": {
+    ru: "Почему: загрузка займа в Kamino выросла до {load}, выше триггера автопилота.",
+    en: "Why: Kamino debt load had risen to {load}, above the autopilot’s trigger.",
+  },
+  "history.event.protected.why.returnExcess": {
+    ru: "Почему: уровень маржи на Phoenix был {level}, выше максимума автопилота. Лишняя маржа не приносит дохода.",
+    en: "Why: Phoenix margin level was {level}, above the autopilot’s maximum. Excess margin earns nothing.",
+  },
+  "history.event.protected.why.reduceTrading": {
+    ru: "Почему: уровень маржи {level}, загрузка займа {load}, и переноса денег между площадками в пределах настроек автопилота не хватало.",
+    en: "Why: margin level was {level} and debt load {load}, and moving money between the venues within the autopilot’s settings wasn’t enough.",
+  },
+  "history.event.protected.why.reduceLending": {
+    ru: "Почему: загрузка займа выросла до {load}, а маржи на Phoenix не хватало, чтобы погасить долг.",
+    en: "Why: debt load had risen to {load}, and Phoenix margin wasn’t enough to repay the debt.",
+  },
+  "history.filter.label": { ru: "Показать", en: "Show" },
+  "history.filter.all": { ru: "Все", en: "All" },
+  "history.filter.autopilot": { ru: "Автопилот", en: "Autopilot" },
+  "history.filter.owner": { ru: "Владелец", en: "Owner" },
+  "history.filter.empty": {
+    ru: "На загруженных днях таких операций нет.",
+    en: "None of the loaded days has such activity.",
+  },
   "history.event.protected.queued": {
     ru: "Phoenix поставил вывод в очередь. Долг погасится, когда придёт выплата.",
     en: "Phoenix queued the withdrawal. The debt is repaid once it pays out.",
@@ -416,6 +694,20 @@ export const operations = {
     en: "Phoenix positions close, Kamino debt is repaid, and your collateral and balances return to your wallet.",
   },
   "closeAll.estimate": { ru: "Вернётся на кошелёк: {amount}", en: "Back to your wallet: {amount}" },
+  "closeAll.result.label": {
+    ru: "Останется у вас, после комиссий и проскальзывания на {costs}",
+    en: "You end up with, after {costs} of fees and slippage",
+  },
+  "closeAll.result.value": { ru: "≈ {amount}", en: "≈ {amount}" },
+  "closeAll.back.label": { ru: "Вернётся на кошелёк", en: "Comes back to your wallet" },
+  "closeAll.back.jlp": { ru: "+{jlp} · {value}", en: "+{jlp} · {value}" },
+  "closeAll.back.both": { ru: "+{jlp} и {usdc} · {value}", en: "+{jlp} and {usdc} · {value}" },
+  "closeAll.send.label": { ru: "Отправите с кошелька", en: "You send from your wallet" },
+  "closeAll.send.value": { ru: "−{amount}", en: "−{amount}" },
+  "closeAll.start.short": {
+    ru: "Добавьте на кошелёк {missing}, чтобы начать. Без них закрытие остановится после закрытия хеджа, а заём останется открытым.",
+    en: "Add {missing} to your wallet to start. Without it, closing would stop after the hedge is closed, with the loan still open.",
+  },
   "closeAll.costs": {
     ru: "Комиссии и проскальзывание: {amount}",
     en: "Fees and slippage: {amount}",
@@ -432,12 +724,56 @@ export const operations = {
   },
   "closeAll.run.title": { ru: "Ход закрытия", en: "Closing progress" },
   "closeAll.run.note": {
-    ru: "Страница запускает тот же инструмент закрытия, что и командная строка, и показывает его сообщения, на английском. Перед каждой транзакцией он спрашивает вас, а затем спрашивает кошелёк.",
-    en: "This page runs the same close-all tool as the command line and shows its messages. It asks you before every transaction, and then your wallet asks.",
+    ru: "Каждый шаг — одна подпись в кошельке. Если остановиться, закрытие продолжится позже с того шага, где вы остановились, — но не останавливайтесь между закрытием позиций и погашением займа. Технические подробности — на английском.",
+    en: "Each step is one signature in your wallet. If you stop, closing continues later from the step you reached — but don’t stop between closing the positions and repaying the loan.",
+  },
+  "closeAll.gap.note": {
+    ru: "Между закрытием позиций на Phoenix и погашением займа у счёта нет хеджа, а заём открыт. Подписывайте шаги один за другим: сейчас Kamino в одиночку выдерживает падение крипты до {move}, а дальше может ликвидировать заём.",
+    en: "Between closing the Phoenix positions and repaying the loan the account has no hedge, and its loan is open. Sign the steps one after another: Kamino alone holds until crypto falls {move}; past that it can liquidate the loan.",
+  },
+  "closeAll.gap.far.note": {
+    ru: "Между закрытием позиций на Phoenix и погашением займа у счёта нет хеджа, а заём открыт. Заём небольшой: Kamino в одиночку выдерживает любое падение до {move}. И всё же подписывайте шаги один за другим.",
+    en: "Between closing the Phoenix positions and repaying the loan the account has no hedge, and its loan is open. The loan is small: Kamino alone holds through any fall up to {move}. Still, sign the steps one after another.",
+  },
+  "closeAll.run.waiting": {
+    ru: "Ждём вас: подпишите шаг {number}.",
+    en: "Waiting for you: sign step {number}.",
+  },
+  "closeAll.run.signing": {
+    ru: "Подтвердите шаг {number} в кошельке.",
+    en: "Confirm step {number} in your wallet.",
+  },
+  "closeAll.run.refused": {
+    ru: "Подпись отменена. Ничего не изменилось: шаг {number} всё ещё ждёт.",
+    en: "Signature cancelled. Nothing changed: step {number} is still waiting.",
   },
   "closeAll.run.working": { ru: "Идёт закрытие", en: "Closing in progress" },
-  "closeAll.run.yes.button": { ru: "Да", en: "Yes" },
-  "closeAll.run.no.button": { ru: "Нет, остановить", en: "No, stop" },
+  "closeAll.run.yes.button": { ru: "Да, продолжить", en: "Yes, continue" },
+  "closeAll.run.no.button": { ru: "Остановиться здесь", en: "Stop here" },
+  "closeAll.run.no.unhedged.button": {
+    ru: "Остановиться без хеджа",
+    en: "Stop here, unhedged",
+  },
+  "closeAll.progress.done": { ru: "Готово", en: "Done" },
+  "closeAll.progress.now": { ru: "Сейчас", en: "Now" },
+  "closeAll.progress.next": { ru: "Дальше", en: "Up next" },
+  "closeAll.run.details.label": { ru: "Технические подробности", en: "Technical details" },
+  "closeAll.run.autopilot.body": {
+    ru: "Сначала доводится до конца вывод, который автопилот уже начал на Phoenix.",
+    en: "First, the withdrawal the autopilot already started on Phoenix is finished.",
+  },
+  "closeAll.run.stoppedAt.body": {
+    ru: "Закрытие остановлено перед шагом {number}: «{step}». Сделанное остаётся сделанным; продолжайте, когда будете готовы.",
+    en: "Closing stopped before step {number}, “{step}”. What’s done stays done; continue when you’re ready.",
+  },
+  "closeAll.run.unhedged.body": {
+    ru: "Позиции на Phoenix уже закрыты, поэтому счёт больше не захеджирован, а заём и залог всё ещё в Kamino.",
+    en: "Your Phoenix positions are closed, so the account is no longer hedged; the loan and the collateral are still on Kamino.",
+  },
+  "closeAll.jlp.note": {
+    ru: "Вернётся JLP, а не доллары: на кошельке он без хеджа и движется вместе с ценами крипты.",
+    en: "You get JLP back, not dollars: in your wallet it has no hedge and moves with crypto prices.",
+  },
   "closeAll.run.stopped.title": { ru: "Закрытие остановлено", en: "Closing stopped" },
   "closeAll.run.failed.title": { ru: "Закрытие не удалось", en: "Closing failed" },
   "closeAll.run.resume.body": {
@@ -456,7 +792,10 @@ export const operations = {
     ru: "На счёте ничего нет: закрывать нечего.",
     en: "The account holds nothing: there is nothing to close.",
   },
-  "closeAll.steps.title": { ru: "Шаги по порядку", en: "The steps, in order" },
+  "closeAll.steps.title": {
+    ru: "{count, plural, one {# шаг, одна подпись} few {# шага, по подписи на каждый} many {# шагов, по подписи на каждый} other {# шага, по подписи на каждый}}",
+    en: "{count, plural, one {# step, one signature} other {# steps, one signature each}}",
+  },
   "closeAll.step.closePositions": {
     ru: "Отменить ордера и закрыть позиции на Phoenix",
     en: "Cancel orders and close Phoenix positions",
@@ -486,9 +825,58 @@ export const operations = {
     ru: "USDC на счёте не хватает на весь долг. Залог при закрытии не продаётся: инструмент спросит, отправить ли недостающие USDC с вашего кошелька, и тогда весь залог вернётся вам. Оценка выше посчитана так, будто эта часть залога продана.",
     en: "The account’s USDC does not cover its debt. Closing sells no collateral: the tool asks whether to send the missing USDC from your wallet, and then all the collateral returns to you. The estimate above counts as if that part of the collateral were sold.",
   },
+  "closeAll.send.body": {
+    ru: "На шаге «Погасить долг в Kamino» вы отправите {amount} со своего кошелька: заём купил часть JLP, и того, что вернётся с Phoenix, на него не хватит. Зато весь JLP вернётся вам.",
+    en: "At the step “Repay Kamino debt” you send {amount} from your wallet: the loan bought part of the JLP, and what comes back from Phoenix doesn’t cover it. All the JLP then returns to you.",
+  },
+  "closeAll.wallet.enough.body": {
+    ru: "На вашем кошельке {amount}: хватает.",
+    en: "Your wallet holds {amount}: enough.",
+  },
+  "closeAll.rounds.title": {
+    ru: "Закрыть без USDC в кошельке",
+    en: "Close without USDC in your wallet",
+  },
+  "closeAll.rounds.withdraw": {
+    ru: "Выведите часть залога JLP: экран вывода показывает, сколько Kamino сейчас отпускает.",
+    en: "Withdraw part of your JLP collateral: the withdraw screen shows how much Kamino lets go now.",
+  },
+  "closeAll.rounds.swap": {
+    ru: "Обменяйте этот JLP на USDC в кошельке: на Jupiter или любой бирже.",
+    en: "Swap that JLP to USDC in your wallet, on Jupiter or any exchange.",
+  },
+  "closeAll.rounds.repay": {
+    ru: "Погасите столько же займа из кошелька.",
+    en: "Repay that much of the loan from your wallet.",
+  },
+  "closeAll.rounds.repeat": {
+    ru: "Повторяйте: каждое погашение отпускает больше JLP. Когда заём погашен, закрытие не попросит USDC из кошелька.",
+    en: "Repeat: each repayment lets more JLP go. Once the loan is repaid, closing asks for no USDC from your wallet.",
+  },
+  "closeAll.rounds.order.note": {
+    ru: "Делайте это до «Начать закрытие»: пока шорты открыты, на падении автопилот переносит их прибыль в Kamino. Каждый круг оставляет шорты чуть больше крипты в вашем JLP. Продать залог при закрытии сам Crossfeed пока не умеет.",
+    en: "Do these rounds before Start closing: while the shorts are open, the autopilot moves their gains to Kamino on a fall. Each round leaves the shorts a little larger than your JLP’s crypto. Crossfeed can’t sell the collateral for you when closing yet.",
+  },
+  "closeAll.wallet.fromAccount.link": { ru: "Вывести залог", en: "Withdraw collateral" },
+  "closeAll.wallet.repay.link": {
+    ru: "Погасить заём",
+    en: "Repay the loan",
+  },
+  "closeAll.wallet.short.body": {
+    ru: "На вашем кошельке {amount}, не хватает {missing}. Пополните кошелёк до начала: без этого закрытие не погасит заём.",
+    en: "Your wallet holds {amount}, {missing} short. Add USDC to it before you start: closing can’t repay the loan without it.",
+  },
+  "closeAll.step.closePositions.detail": {
+    ru: "{count, plural, one {# шорт размером {notional}: закрытие вернёт только его прибыль или убыток} few {# шорта общим размером {notional}: закрытие вернёт только их прибыль или убыток} many {# шортов общим размером {notional}: закрытие вернёт только их прибыль или убыток} other {# шорта общим размером {notional}: закрытие вернёт только их прибыль или убыток}}",
+    en: "{count, plural, one {# short, {notional} in size: closing it returns only its profit or loss} other {# shorts, {notional} in size: closing them returns only their profit or loss}}",
+  },
+  "closeAll.step.repayDebt.detail": {
+    ru: "{amount}, из них {fromWallet} с вашего кошелька",
+    en: "{amount}, {fromWallet} of it from your wallet",
+  },
   "closeAll.done.title": { ru: "Всё закрыто", en: "Everything is closed" },
   "closeAll.done.body": {
-    ru: "На ваш кошелёк вернулось {amount}.",
-    en: "{amount} has returned to your wallet.",
+    ru: "На ваш кошелёк вернулось {amount}. Пустой счёт остаётся вместе со своей рентой Solana: закрыть сам счёт пока нельзя.",
+    en: "{amount} has returned to your wallet. The empty account stays, with its Solana rent: closing the account itself isn’t possible yet.",
   },
 } satisfies Messages;

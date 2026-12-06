@@ -57,10 +57,14 @@ test("the owner withdraws margin: a preview, the fee before the signature, then 
   await expect(page.getByText("Risk goes up")).toBeVisible();
   await expectAccessible(page);
 
-  await page.getByRole("button", { name: "Withdraw", exact: true }).click();
+  await page.getByRole("button", { name: /^Withdraw 100\sUSDC$/u }).click();
   await expect(status(page)).toHaveText("Waiting for signature");
   // 5,000 lamports for the signature, and 2,000 micro-lamports for each of 133,000 units.
-  await expect(page.getByText("Network fee for this transaction: 0.000005266 SOL.")).toBeVisible();
+  await expect(
+    page.getByText(
+      /^To change anything, reject the request in your wallet\. Network fee: 0\.0000053\sSOL, under \$0\.01\.$/u,
+    ),
+  ).toBeVisible();
   expect(served.sent).toEqual([]);
 
   await sign(page);
@@ -73,7 +77,7 @@ test("a signature the owner refuses changes nothing, and the form stays as it wa
 }) => {
   const served = await asOwner(page, "withdraw");
   await amount(page).fill("25");
-  await page.getByRole("button", { name: "Withdraw", exact: true }).click();
+  await page.getByRole("button", { name: /^Withdraw 25\s/u }).click();
   await sign(page, false);
   await expect(page.getByText("Signature cancelled. Nothing changed.")).toBeVisible();
   await expect(amount(page)).toHaveValue("25");
@@ -85,7 +89,7 @@ test("what the program would refuse is said before the wallet is asked", async (
   // `AboveBorrowCap`, from the third instruction.
   served.refusal = { InstructionError: [2, { Custom: 0xba110600 }] };
   await amount(page).fill("500");
-  await page.getByRole("button", { name: "Borrow", exact: true }).click();
+  await page.getByRole("button", { name: /^Borrow 500\s/u }).click();
   await expect(page.getByText(/the Kamino debt would be too close to liquidation/u)).toBeVisible();
   expect(await signaturesAsked(page)).toBe(0);
   expect(served.sent).toEqual([]);
@@ -94,12 +98,12 @@ test("what the program would refuse is said before the wallet is asked", async (
 test("the owner adds collateral from the wallet", async ({ page }) => {
   const served = await asOwner(page, "deposit");
   await page.getByRole("radio", { name: "Kamino collateral" }).check();
-  await expect(page.getByText("Available: 500 JLP")).toBeVisible();
+  await expect(page.getByText("In your wallet: 500 JLP")).toBeVisible();
   await expect(page.getByText("Enter an amount to see what changes.")).toBeVisible();
   await amount(page).fill("120.5");
   await expect(page.getByRole("row", { name: "Kamino debt load 34% 33%" })).toBeVisible();
   await expect(page.getByText("Risk goes down")).toBeVisible();
-  await page.getByRole("button", { name: "Add funds", exact: true }).click();
+  await page.getByRole("button", { name: /^Add 120\.5\sJLP$/u }).click();
   await sign(page);
   await expect(page.getByRole("heading", { name: "Funds added" })).toBeVisible();
   await expect(page.getByText("120.5 JLP is now here: Kamino collateral.")).toBeVisible();
@@ -120,8 +124,9 @@ test("the owner borrows against the collateral, then the loan is taken", async (
   const served = await asOwner(page, "loan");
   await expect(page.getByText(/\$4,000/u).first()).toBeVisible();
   await amount(page).fill("500");
-  await expect(page.getByText("Risk goes up")).toBeVisible();
-  await page.getByRole("button", { name: "Borrow", exact: true }).click();
+  // Only the rise narrows, to where the autopilot trims the hedge: said as that, not liquidation.
+  await expect(page.getByText(/^Headroom on a rise shrinks: past \+\d+%/u)).toBeVisible();
+  await page.getByRole("button", { name: /^Borrow 500\s/u }).click();
   await sign(page);
   await expect(page.getByRole("heading", { name: "Loan taken" })).toBeVisible();
   expect(served.sent).toHaveLength(1);
@@ -134,9 +139,13 @@ test("turning the autopilot off is previewed, signed, and waits for its delay", 
   await page.getByRole("radio", { name: /^Off/u }).check();
   await expect(page.getByText("Mode “Protect” → “Off”")).toBeVisible();
   await expect(page.getByText(/protection gets weaker/u)).toBeVisible();
+  // The verdict names the liquidation the mode leaves to the owner.
+  await expect(
+    page.getByText(/^With the autopilot off, Phoenix liquidates the hedge if crypto rises \d+%\./u),
+  ).toBeVisible();
   await expectAccessible(page);
-  await page.getByRole("button", { name: "Sign in wallet" }).click();
-  await expect(page.getByText(/Network fee for this transaction: 0\.\d+\sSOL\./u)).toBeVisible();
+  await page.getByRole("button", { name: "Switch off the autopilot" }).click();
+  await expect(page.getByText(/Network fee: 0\.\d+\sSOL, under \$0\.01\./u)).toBeVisible();
   await sign(page);
   await expect(page.getByText(/^Takes effect in .+: protection gets weaker/u)).toBeVisible();
   expect(served.sent).toHaveLength(1);
@@ -160,7 +169,8 @@ test.describe("on data that is out of date", () => {
     const served = await asOwner(page, "withdraw");
     await page.getByRole("radio", { name: "Phoenix margin" }).check();
     await amount(page).fill("100");
-    const withdraw = page.getByRole("button", { name: "Withdraw", exact: true });
+    // The button names the amount: "Withdraw 100 USDC".
+    const withdraw = page.getByRole("button", { name: /^Withdraw(\s|$)/u });
     await expect(withdraw).not.toHaveAttribute(...unavailable);
 
     await goStale(page, served);
@@ -169,8 +179,9 @@ test.describe("on data that is out of date", () => {
     await withdraw.click({ force: true });
     expect(await signaturesAsked(page)).toBe(0);
 
-    // Free USDC backs nothing.
+    // Free USDC backs nothing. Another source starts with an empty amount.
     await page.getByRole("radio", { name: "Free USDC in the account" }).check();
+    await amount(page).fill("1");
     await expect(withdraw).not.toHaveAttribute(...unavailable);
   });
 
@@ -182,7 +193,8 @@ test.describe("on data that is out of date", () => {
       ...unavailable,
     );
     await page.getByRole("radio", { name: "Repay from wallet" }).check();
-    await expect(page.getByRole("button", { name: "Repay", exact: true })).not.toHaveAttribute(
+    await amount(page).fill("1");
+    await expect(page.getByRole("button", { name: /^Repay(\s|$)/u })).not.toHaveAttribute(
       ...unavailable,
     );
   });
@@ -193,8 +205,10 @@ test("on a phone the form fits the screen's width, wallet and all", async ({ pag
   await asOwner(page, "loan");
   // Whole percents would show 34% twice: tenths show what borrowing $100 does.
   await amount(page).fill("100");
-  await expect(page.getByText("Before 33.6%")).toBeVisible();
-  await expect(page.getByText("After 34.5%")).toBeVisible();
+  // A row a line: before → after, and the rows that don't change folded into one.
+  const load = page.locator(".change-list .change", { hasText: "Debt load" });
+  await expect(load).toContainText(/33\.6%\s→\s.*34\.5%/u);
+  await expect(page.locator(".change-list .change.is-same")).toContainText("Unchanged");
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(PHONE.width);
   await expectAccessible(page);
@@ -203,8 +217,11 @@ test("on a phone the form fits the screen's width, wallet and all", async ({ pag
 test("another wallet only looks: the forms are the owner's alone", async ({ page }) => {
   await asOwner(page, "deposit", STRANGER);
   await expect(page.getByRole("heading", { name: "View only" })).toBeVisible();
-  await expect(page.getByText("Only the owner can act.")).toBeVisible();
+  await expect(page.getByText("Connect the owner’s wallet to act on it.")).toBeVisible();
   await expect(amount(page)).toHaveCount(0);
+  // Nothing to switch between, and a way back.
+  await expect(page.getByRole("navigation", { name: "Add or withdraw" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Back to overview" })).toBeVisible();
 });
 
 test("the overview says what the autopilot does now, why, and what it changes", async ({
@@ -221,13 +238,16 @@ test("the overview says what the autopilot does now, why, and what it changes", 
   await serve(page, await ownerChain(700_000_000n));
   // Not `open`: it waits for the spinners to go, and "the autopilot is acting" keeps one.
   await page.goto(`/account/${chain.account}`);
+  // At the top of the overview: what it does, why, what it changes, and that nothing is asked.
+  const attention = page.locator(".attention");
   await expect(
-    autopilot.getByText("The autopilot is borrowing $560.00 on Kamino and adding it to Phoenix."),
+    attention.getByText("The autopilot is borrowing $560 on Kamino and adding it to Phoenix."),
   ).toBeVisible();
   await expect(
-    autopilot.getByText("Phoenix margin level fell to 500%, below the 600% minimum."),
+    attention.getByText("Phoenix margin level fell to 500%, below the 600% minimum."),
   ).toBeVisible();
-  await expect(autopilot.getByText("Phoenix margin level: 500% → 900%")).toBeVisible();
+  await expect(attention.getByText("This brings Phoenix margin level to 900%.")).toBeVisible();
+  await expect(attention.getByText(/^You don’t need to do anything/u)).toBeVisible();
   await expectAccessible(page);
 });
 
@@ -241,30 +261,39 @@ test("the owner closes everything step by step: the command line tool's run, ask
   await open(page, `/account/${closing.account}/close`);
   await page.getByRole("button", { name: "Start closing" }).click();
 
+  // Each step is asked at the step: its own name on the button, and a way to stop.
+  const now = page.locator(".close-steps li[aria-current='step']");
+  await expect(now).toContainText("Cancel orders and close Phoenix positions");
+  await expect(now.getByText("Now")).toBeVisible();
+  // The tool's own lines are there for whoever opens them.
+  await page.getByRole("button", { name: "Technical details" }).click();
   const log = page.getByRole("log", { name: "Closing progress" });
-  const ask = page.getByRole("group", { name: "Sign and send it?" });
-  // Positions first: the whole short, bought back, read from Hawkeye's views.
   await expect(log).toContainText("The Crossfeed account");
   await expect(log).toContainText("The next transaction (positions)");
   await expect(log).toContainText("reduce_position: buy 7000 base lots");
-  await expect(ask).toBeVisible();
   await expectAccessible(page);
   expect(await signaturesAsked(page)).toBe(0);
 
   served.afterSend = () => {
     closing.lots.clear();
   };
-  await ask.getByRole("button", { name: "Yes" }).click();
+  await expect(page.getByText("Waiting for you: sign step 1.")).toBeVisible();
+  await now.getByRole("button", { name: "Sign step 1" }).click();
   await sign(page);
   await expect(log).toContainText("Landed");
   expect(served.sent).toHaveLength(1);
 
-  // The chain is read again, and the next step is the margin's: the owner says no.
-  await expect(log).toContainText("The next transaction (margin)");
-  await expect(log).toContainText("withdraw_margin");
-  await ask.getByRole("button", { name: "No, stop" }).click();
-  await expect(page.getByText("Closing stopped")).toBeVisible();
-  await expect(page.getByText(/stopped before the transaction, as you answered/u)).toBeVisible();
+  // The chain is read again, and the next step is the margin's: the owner stops there.
+  await expect(now).toContainText("Withdraw margin from Phoenix");
+  await expect(page.locator(".close-steps li.is-done")).toContainText("Done");
+  await now.getByRole("button", { name: "Stop here" }).click();
+  await expect(page.getByText("Closing stopped", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Closing stopped before step 2, “Withdraw margin from Phoenix”.", {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await expect(page.getByText(/the account is no longer hedged/u)).toBeVisible();
   await expect(page.getByRole("button", { name: "Continue closing" })).toBeVisible();
   expect(await signaturesAsked(page)).toBe(1);
   expect(served.sent).toHaveLength(1);
@@ -283,20 +312,31 @@ test.describe("the autopilot's thresholds", () => {
   /** Opens the form with the values in force. */
   async function editing(page: Page): Promise<Served> {
     const served = await asOwner(page, "autopilot");
-    await page.getByRole("button", { name: "Change the settings" }).click();
+    await page.getByRole("button", { name: "Edit settings" }).click();
     return served;
   }
   const margin = (page: Page) => page.getByRole("group", { name: "Phoenix margin band" });
+  /** A value's "before → after" in the preview beside the form, where it is a pair, not a row. */
+  const changed = (page: Page, name: string) =>
+    page
+      .locator(".settings-outcome .change")
+      .filter({ has: page.getByRole("term").filter({ hasText: name }) })
+      .getByRole("definition");
 
   test("a stricter threshold is previewed, signed, and in force at once", async ({ page }) => {
     const served = await editing(page);
     await expect(margin(page).getByLabel("Minimum, %")).toHaveValue("600");
     await margin(page).getByLabel("Minimum, %").fill("700");
-    await expect(page.getByText("Phoenix margin band: Minimum: 600% → 700%")).toBeVisible();
+    // The value that changes is a pair of the preview beside the form, its effect said under it.
+    await expect(changed(page, "Phoenix margin minimum")).toHaveText("Before600% → After700%");
+    await expect(
+      page.getByText(/top up Phoenix sooner: below 700% instead of 600%/u),
+    ).toBeVisible();
     await expect(page.getByText(/right away: protection gets stricter/u)).toBeVisible();
     await expectAccessible(page);
     const card = page.locator(".card-settings-edit");
-    await card.getByRole("button", { name: "Sign in wallet" }).click();
+    // What the change does and its button stay beside the form.
+    await page.getByRole("button", { name: "Save the new thresholds" }).click();
     await sign(page);
     await expect(card.getByText(/^Takes effect right away/u)).toBeVisible();
     expect(served.sent).toHaveLength(1);
@@ -307,23 +347,35 @@ test.describe("the autopilot's thresholds", () => {
   }) => {
     await editing(page);
     const minimum = margin(page).getByLabel("Minimum, %");
+    await expect(minimum).toHaveAccessibleDescription("Default: 600%");
     await minimum.fill("500");
-    await expect(page.getByText("Phoenix margin band: Minimum: 600% → 500%")).toBeVisible();
+    await expect(changed(page, "Phoenix margin minimum")).toHaveText("Before600% → After500%");
     const card = page.locator(".card-settings-edit");
-    await expect(card.getByText(/^Takes effect in .+: protection gets weaker/u)).toBeVisible();
+    await expect(page.getByText(/^Takes effect in .+: protection gets weaker/u)).toBeVisible();
 
-    const sign = card.getByRole("button", { name: "Sign in wallet" });
+    const sign = page.getByRole("button", { name: "Save the new thresholds" });
     await minimum.fill("950");
+    // The button stays where it was, unavailable, and says why; the reason is under the band,
+    // with the two values that clash marked, and only those.
+    await expect(sign).toHaveAttribute("aria-disabled", "true");
+    await expect(sign).toHaveAccessibleDescription("Fix the marked values first.");
     await expect(
-      page.getByText("The minimum must be below the target, and the target below the maximum."),
+      margin(page).getByText("The minimum (950%) must be below the target (900%)."),
     ).toBeVisible();
-    await expect(sign).toHaveCount(0);
+    await expect(margin(page).getByLabel("Target, %")).toHaveAttribute("aria-invalid", "true");
+    await expect(margin(page).getByLabel("Maximum, %")).not.toHaveAttribute("aria-invalid");
     await minimum.fill("90");
     await expect(page.getByText(/The minimum must be above 100%/u)).toBeVisible();
     await minimum.fill("six");
     await expect(page.getByText("Enter a number with at most two decimal places.")).toBeVisible();
     await expect(minimum).toHaveAttribute("aria-invalid", "true");
-    await expect(sign).toHaveCount(0);
+    await minimum.fill("");
+    await expect(page.getByText("Enter a number.", { exact: true })).toBeVisible();
+    await expect(sign).toHaveAttribute("aria-disabled", "true");
+    // The defaults are a button away.
+    await card.getByRole("button", { name: "Reset to Hedged JLP defaults" }).click();
+    await expect(minimum).toHaveValue("600");
+    await expect(minimum).not.toHaveAttribute("aria-invalid");
   });
 });
 
@@ -335,17 +387,23 @@ test("the owner opens the hedged JLP strategy: what it will be, then a step a si
   const served = await serve(page, empty);
   await connectWallet(page, OWNER);
   await open(page, `/account/${empty.account}`);
-  await page.getByRole("button", { name: "Open a strategy" }).click();
+  await page.getByRole("button", { name: "Open Hedged JLP" }).click();
   await amount(page).fill("400");
 
   // The account as it would be, and what the template cannot do on this account.
-  await expect(page.getByText(/^Kamino loan: \$[\d,.]+$/u)).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Shorts on Phoenix" })).toBeVisible();
+  // What's inside, each part in dollars: collateral, loan, margin and a short per asset.
+  const inside = page.locator(".card", {
+    has: page.getByRole("heading", { name: "What’s inside" }),
+  });
+  await expect(inside.getByText(/^400\sJLP · \$[\d,]+$/u)).toBeVisible();
+  await expect(inside.getByText(/^[\d.]+\sSOL · \$[\d,]+$/u)).toBeVisible();
   await expect(
-    page.getByText("The account does not pin Phoenix’s BTC market", { exact: false }),
+    page.getByText("No BTC short: Phoenix markets are fixed when an account is created", {
+      exact: false,
+    }),
   ).toBeVisible();
   await expect(page.getByText(/it needs 5 signatures/u)).toBeVisible();
-  await expect(page.getByText(/^On past prices this strategy at 1× made/u)).toBeVisible();
+  await expect(page.getByText(/^On past prices this strategy at 1× earned/u)).toBeVisible();
   await expectAccessible(page);
 
   // Phoenix fills the first order by half, then everything it is asked.
@@ -357,35 +415,36 @@ test("the owner opens the hedged JLP strategy: what it will be, then a step a si
       empty.lots.set(order.assetId, (empty.lots.get(order.assetId) ?? 0n) - filled);
     }
   };
-  await page.getByRole("button", { name: "Open", exact: true }).click();
+  // "At a glance" by the amount and the end of the preview open it alike.
+  await page.getByRole("button", { name: "Open Hedged JLP", exact: true }).first().click();
   const step = page.locator(".card-strategy-step");
   const signIt = async () => {
-    await step.getByRole("button", { name: "Sign in wallet" }).click();
+    await step.getByRole("button", { name: /^Sign step \d$/u }).click();
     await sign(page);
   };
   for (const name of [
     /^Add 400\sJLP to Kamino as collateral$/u,
-    /^Borrow \$[\d,.]+ on Kamino$/u,
-    /^Add \$[\d,.]+ to Phoenix as margin$/u,
+    /^Borrow [\d,.]+\sUSDC on Kamino$/u,
+    /^Add [\d,.]+\sUSDC to Phoenix as margin$/u,
   ]) {
     await expect(step.getByRole("heading", { name })).toBeVisible();
     await signIt();
-    await step.getByRole("button", { name: "Continue" }).click();
   }
+  // A step confirmed whole moves on at once: no "Continue" between signatures.
+  await expect(page.getByText("Step 3 is confirmed on chain.")).toBeVisible();
   await expect(
     step.getByRole("heading", { name: /^Short [\d,.]+\sSOL on Phoenix$/u }),
   ).toBeVisible();
   await signIt();
   await expect(step.getByText(/did not fill the whole order within the slippage/u)).toBeVisible();
   await signIt();
-  await step.getByRole("button", { name: "Continue" }).click();
   await expect(
     step.getByRole("heading", { name: /^Short [\d,.]+\sETH on Phoenix$/u }),
   ).toBeVisible();
   // ETH's book is crossed deeper than the order's transaction pays to match (T-87): the
   // wallet is not asked, and the step offers Phoenix's uncross crank, a transaction of its own.
   served.refusal = { InstructionError: [2, "ComputationalBudgetExceeded"] };
-  await step.getByRole("button", { name: "Sign in wallet" }).click();
+  await step.getByRole("button", { name: /^Sign step \d$/u }).click();
   await expect(step.getByText(/holds orders at old prices/u)).toBeVisible();
   expect(await signaturesAsked(page)).toBe(5);
   await expectAccessible(page);
@@ -397,7 +456,6 @@ test("the owner opens the hedged JLP strategy: what it will be, then a step a si
   expect(crank.programs).toContain(PHOENIX_ETERNAL_ADDRESS);
   expect(crank.programs).not.toContain(BALLAST_PROGRAM_ADDRESS);
   await signIt();
-  await step.getByRole("button", { name: "Continue" }).click();
 
   await expect(page.getByRole("heading", { name: "Strategy opened" })).toBeVisible();
   // Six steps and the crank.
@@ -405,6 +463,52 @@ test("the owner opens the hedged JLP strategy: what it will be, then a step a si
   // Both shorts are whole: the second SOL order asked only for what the first left.
   expect(orders).toBe(3);
   expect([...empty.lots.keys()].sort()).toEqual([0, 2]);
+});
+
+test("the overview shows how much of JLP's crypto the hedge covers, and the owner grows it back", async ({
+  page,
+}) => {
+  // 4,000 JLP against a 70 SOL short: ETH is unhedged, BTC has no market on this account.
+  const drifted = await ownerChain();
+  const served = await serve(page, drifted);
+  await connectWallet(page, OWNER);
+  await open(page, `/account/${drifted.account}`);
+  const card = page.locator(".card-hedge");
+  // The SOL short beyond SOL's share covers no ETH or BTC: 73%, not 80%.
+  await expect(card.getByText("73%", { exact: true })).toBeVisible();
+  await expect(card.getByText(/part of its crypto is unhedged/u)).toBeVisible();
+  // Each asset apart: BTC has no market here, ETH no short.
+  await expect(card.getByText(/in JLP, no market on this account$/u)).toBeVisible();
+  await expect(card.getByText(/^no short, .* in JLP · 0%$/u)).toBeVisible();
+  await card.getByRole("link", { name: "Rebalance hedge" }).click();
+
+  await expect(page.getByRole("heading", { name: "Rebalance hedge", level: 1 })).toBeVisible();
+  await expect(
+    page.getByText(
+      /^The hedge now covers 73% of JLP’s crypto\. With the new shorts it covers 85%\.$/u,
+    ),
+  ).toBeVisible();
+  // What signing changes, before the signature, as on every form that signs.
+  const preview = page.locator(".preview");
+  // The verdict says what it gains first: BTC, with no market here, stays out of the share.
+  await expect(
+    preview.getByText("Price risk goes down: the hedge covers 85% of JLP’s crypto, up from 73%."),
+  ).toBeVisible();
+  await expect(preview.getByRole("table").getByText("ETH short")).toBeVisible();
+  await expect(preview.getByRole("table").getByText("Phoenix margin level")).toBeVisible();
+  await expectAccessible(page);
+  served.afterSend = (wire) => {
+    for (const order of placed(wire, drifted)) {
+      drifted.lots.set(order.assetId, (drifted.lots.get(order.assetId) ?? 0n) - order.baseLots);
+    }
+  };
+  // One short: the button says what it signs, with no steps around it.
+  await page.getByRole("button", { name: /^Short [\d,.]+\sETH on Phoenix$/u }).click();
+  await sign(page);
+  await expect(page.getByRole("heading", { name: "The hedge is rebalanced" })).toBeVisible();
+  // One order, on ETH's market only: the SOL short is left as it is.
+  expect(served.sent).toHaveLength(1);
+  expect([...drifted.lots.entries()].filter(([, lots]) => lots !== 0n)).toHaveLength(2);
 });
 
 /** The transaction `wire` as the chain reads it: who signs it, and the accounts it names. */
@@ -445,9 +549,17 @@ test("the owner creates an account a step a signature: the account, Phoenix's re
   await open(page, "/new");
 
   // The account and Kamino.
-  await expect(page.getByText("A Phoenix trading account for margin and positions.")).toBeVisible();
-  await expect(page.getByText("3 signatures needed")).toBeVisible();
-  await expect(page.getByText("Network fees: 0.000005 SOL")).toBeVisible();
+  await expect(
+    page.getByText(
+      /^A Phoenix trading account for margin and shorts, with the SOL, ETH and BTC markets/u,
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Your wallet asks to sign 3 times, once for each step"),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Network fee for this step: 0.000005 SOL, under $0.01"),
+  ).toBeVisible();
   await expectAccessible(page);
   served.afterSend = created;
   await page.getByRole("button", { name: "Create account" }).click();
@@ -455,9 +567,11 @@ test("the owner creates an account a step a signature: the account, Phoenix's re
 
   // Phoenix's registration: its API builds it, the owner signs, the API sends it.
   await expect(page.getByRole("heading", { name: "Register on Phoenix" })).toBeVisible();
-  await expect(page.getByText("2 signatures needed")).toBeVisible();
+  await expect(
+    page.getByText("Your wallet asks to sign 2 times, once for each step"),
+  ).toBeVisible();
   // The owner pays for Phoenix's signature too.
-  await expect(page.getByText("Network fees: 0.00001 SOL")).toBeVisible();
+  await expect(page.getByText("Network fee for this step: 0.00001 SOL, under $0.01")).toBeVisible();
   await expectAccessible(page);
   await page.getByRole("button", { name: "Register", exact: true }).click();
   await expect(status(page)).toHaveText("Waiting for signature");
@@ -465,10 +579,10 @@ test("the owner creates an account a step a signature: the account, Phoenix's re
   await sign(page);
 
   // Pinning Phoenix and the strategies' markets.
-  await expect(page.getByRole("heading", { name: "Open Phoenix" })).toBeVisible();
-  await expect(page.getByText("1 signature needed")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Phoenix markets" })).toBeVisible();
+  await expect(page.getByText("Your wallet asks to sign 1 time, for this step")).toBeVisible();
   served.afterSend = pinned;
-  await page.getByRole("button", { name: "Open Phoenix" }).click();
+  await page.getByRole("button", { name: "Pin the markets" }).click();
   await sign(page);
   await expect(page.getByRole("heading", { name: "Your account is ready" })).toBeVisible();
   await page.getByRole("button", { name: "Go to the account" }).click();
@@ -503,7 +617,11 @@ test("a registration Phoenix's API built wrong is not signed", async ({ page }) 
   await expect(
     page.getByRole("heading", { name: "Phoenix didn’t activate the account" }),
   ).toBeVisible();
-  await expect(page.getByText(/contact support with code phoenix-answer/u)).toBeVisible();
+  await expect(page.getByText(/send us the code below/u)).toBeVisible();
+  await expect(page.locator(".problem-report code")).toHaveText("phoenix-answer");
+  await expect(
+    page.locator("#main").getByRole("link", { name: "Report a problem" }),
+  ).toHaveAttribute("href", /issues\/new\?title=Transaction\+failed%3A\+phoenix-answer/u);
   await expect(page.getByRole("button", { name: "Register", exact: true })).toHaveCount(0);
   expect(await signaturesAsked(page)).toBe(0);
   expect(served.registered).toEqual([]);

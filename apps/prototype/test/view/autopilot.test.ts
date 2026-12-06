@@ -62,7 +62,7 @@ describe("history by day", () => {
     expect(days).toHaveLength(15);
     expect(days[0]?.heading).toBe("Today");
     expect(days[1]?.heading).toBe("Yesterday");
-    expect(days.at(-1)?.heading).toBe("November 20");
+    expect(days.at(-1)?.heading).toBe("November 20, 2026");
   });
 
   it("counts a check a minute while the account existed", () => {

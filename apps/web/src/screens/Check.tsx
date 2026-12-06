@@ -6,23 +6,38 @@
 
 import { loadBallastMath } from "@ballast/math";
 import type { KaminoHolding, WalletCheck } from "@ballast/sdk";
-import { type CrashTest, crashTest } from "@ballast/sdk/risk";
+import {
+  type CrashTest,
+  crashTest,
+  HEDGED_JLP,
+  KAMINO,
+  max,
+  RATES,
+  type RiskMap,
+} from "@ballast/sdk/risk";
 import {
   Address,
   Button,
+  bound,
   Card,
+  ChangeTable,
+  Disclosure,
   HeadroomCard,
   HeadroomChart,
+  HealthBadge,
   headroomWords,
   type I18n,
   StatusLine,
+  signedBound,
+  unsignedBound,
   useI18n,
 } from "@ballast/ui";
 import { isAddress, type Address as SolanaAddress } from "@solana/kit";
-import { type FormEvent, useEffect, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { EXAMPLE_CAPITAL, useAccount } from "../account.js";
 import { EXAMPLE_DEBT, EXAMPLE_JLP, useWalletCheck } from "../check.js";
 import { EXAMPLE } from "../rpc.js";
+import { RouteLink } from "../shell.js";
 import { Flow } from "./Flow.js";
 import { type Go, ReadError, Reading, Title } from "./parts.js";
 
@@ -120,6 +135,74 @@ export function Home({ go }: { readonly go: Go }) {
 }
 
 const CLAIMS = ["protect", "noPool", "exit"] as const;
+
+/** `/check`: the wallet check on a screen of its own, apart from the landing. */
+export function CheckStart({ go }: { readonly go: Go }) {
+  const i18n = useI18n();
+  const [text, setText] = useState("");
+  // What is wrong with the address: nothing typed yet, or not an address.
+  const [problem, setProblem] = useState<"empty" | "invalid" | null>(null);
+  const invalid = problem !== null;
+  const field = useRef<HTMLInputElement>(null);
+  const fieldId = useId();
+  const hintId = useId();
+  const errorId = useId();
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const wallet = text.trim();
+    if (!isAddress(wallet)) {
+      setProblem(wallet === "" ? "empty" : "invalid");
+      // The field is where the fix goes.
+      field.current?.focus();
+      return;
+    }
+    go({ screen: "check", wallet });
+  };
+  return (
+    <div className="screen-text check-start">
+      <Title>{i18n.t("nav.check")}</Title>
+      <p className="lead">{i18n.t("walletCheck.lead")}</p>
+      <form className="look-form" onSubmit={submit} noValidate>
+        <label htmlFor={fieldId}>{i18n.t("walletCheck.address.label")}</label>
+        <div className="look-field">
+          <input
+            ref={field}
+            id={fieldId}
+            type="text"
+            className={`field look-address${invalid ? " is-invalid" : ""}`}
+            autoComplete="off"
+            spellCheck={false}
+            value={text}
+            aria-invalid={invalid || undefined}
+            aria-describedby={invalid ? `${errorId} ${hintId}` : hintId}
+            onChange={(event) => {
+              setText(event.target.value);
+              setProblem(null);
+            }}
+          />
+          <Button variant="primary" type="submit" onClick={() => {}}>
+            {i18n.t("walletCheck.submit.button")}
+          </Button>
+        </div>
+        {invalid ? (
+          <p id={errorId} className="field-error tone-critical" role="alert">
+            {i18n.t(
+              problem === "empty" ? "walletCheck.address.empty" : "walletCheck.address.invalid",
+            )}
+          </p>
+        ) : null}
+        <p id={hintId} className="note">
+          {i18n.t("check.address.hint")}
+        </p>
+      </form>
+      <p>
+        <RouteLink to={{ screen: "check", wallet: EXAMPLE }} go={go}>
+          {i18n.t("walletCheck.example.link")}
+        </RouteLink>
+      </p>
+    </div>
+  );
+}
 
 /**
  * The crash test in two lines: what the model's invented rally does to each of the two
@@ -261,29 +344,59 @@ function Checked({
     return <Reading>{i18n.t("check.loading")}</Reading>;
   }
   if (state.status === "error") {
-    return <ReadError retry={retry} />;
+    return (
+      <ReadError retry={retry}>
+        <RouteLink className="button button-regular" to={{ screen: "wallet-check" }} go={go}>
+          {i18n.t("check.another.button")}
+        </RouteLink>
+      </ReadError>
+    );
   }
-  return <Found check={state.check} go={go} />;
+  return <Found check={state.check} go={go} example={wallet === EXAMPLE} />;
 }
 
-function Found({ check, go }: { readonly check: WalletCheck; readonly go: Go }) {
+function Found({
+  check,
+  go,
+  example,
+}: {
+  readonly check: WalletCheck;
+  readonly go: Go;
+  readonly example: boolean;
+}) {
   const i18n = useI18n();
   const { kamino, phoenix } = check.positions;
   const trading = phoenix.subaccounts.filter((sub) => sub.positions.length > 0);
   if (kamino.length === 0 && trading.length === 0) {
+    // Not a dead end: an account, another wallet, or what an account looks like.
     return (
       <Card title={i18n.t("check.empty.title")}>
         <p>{i18n.t("check.empty.body")}</p>
+        <div className="actions">
+          <Button variant="primary" onClick={() => go({ screen: "new" })}>
+            {i18n.t("check.create.button")}
+          </Button>
+          <RouteLink className="button button-regular" to={{ screen: "wallet-check" }} go={go}>
+            {i18n.t("check.another.button")}
+          </RouteLink>
+          <RouteLink
+            className="button button-quiet"
+            to={{ screen: "account", account: EXAMPLE }}
+            go={go}
+          >
+            {i18n.t("account.demo.button")}
+          </RouteLink>
+        </div>
       </Card>
     );
   }
   return (
-    <div className="check-found">
+    <div className="check-found screen-text">
       {kamino.map((holding, i) => (
         <KaminoCard key={holding.address} holding={holding} alone={check.kaminoAlone[i] ?? null} />
       ))}
       {trading.length > 0 ? <PhoenixCard check={check} /> : null}
-      <BallastCard check={check} go={go} />
+      <BallastCard check={check} go={go} example={example} />
     </div>
   );
 }
@@ -296,12 +409,23 @@ function KaminoCard({
   readonly alone: number | null;
 }) {
   const i18n = useI18n();
-  const load =
+  // Debt load is the debt as a share of the debt at which Kamino liquidates, as on every
+  // other screen; the loan-to-value beside it is the debt as a share of the collateral.
+  const ltv =
     holding.collateralValue === 0n
       ? null
       : Number((holding.debt * 10_000n) / holding.collateralValue);
+  const load = ltv === null ? null : Math.floor((ltv * 10_000) / Number(KAMINO.liquidationLtv));
+  // Health in the words of every other screen: past the trigger of the strategy's defaults, it
+  // needs attention.
+  const { trigger } = HEDGED_JLP.settings.lending;
+  const health =
+    load === null ? null : load >= 10_000 ? "liquidating" : load > trigger ? "watch" : "ok";
   return (
-    <Card title={i18n.t("check.kamino.title")}>
+    <Card
+      title={i18n.t("check.kamino.title")}
+      action={health === null ? undefined : <HealthBadge level={health} size="card" />}
+    >
       <dl className="rows">
         <Row label={i18n.t("money.collateral")} value={i18n.usd(holding.collateralValue)} />
         <Row label={i18n.t("money.debt")} value={i18n.usd(holding.debt)} />
@@ -309,10 +433,25 @@ function KaminoCard({
           <Row label={i18n.t("venue.debtLoad.label")} value={i18n.bps(load)} />
         )}
       </dl>
+      {load === null || ltv === null ? null : (
+        <Disclosure>
+          <p className="note">{i18n.t("check.kamino.load.note", { trigger: i18n.bps(trigger) })}</p>
+          <dl className="rows">
+            <Row label={i18n.t("check.kamino.ltv.label")} value={i18n.bps(ltv)} />
+          </dl>
+        </Disclosure>
+      )}
       {holding.jlp === null ? null : (
         <p className="check-verdict">
-          <span>{i18n.t("headroom.alone", { venue: i18n.t("venue.kamino") })}: </span>
-          <strong>{liquidation(alone, i18n)}</strong>
+          <span>{i18n.t("check.kamino.today.label")}: </span>
+          {/* In the units of Crossfeed's headroom beside it: how far crypto can fall. */}
+          <strong>
+            {alone === null
+              ? i18n.t("headroom.table.noLiquidation")
+              : i18n.t("check.kamino.today.fall", {
+                  move: unsignedBound(bound(alone, -1), i18n),
+                })}
+          </strong>
         </p>
       )}
     </Card>
@@ -357,15 +496,29 @@ function PhoenixCard({ check }: { readonly check: WalletCheck }) {
         <p className="note">{i18n.t("check.phoenix.unsupported")}</p>
       ) : (
         <p className="check-verdict">
-          <span>{i18n.t("headroom.alone", { venue: i18n.t("venue.phoenix") })}: </span>
-          <strong>{liquidation(check.phoenixAlone, i18n)}</strong>
+          <span>{i18n.t("check.phoenix.today.label")}: </span>
+          <strong>
+            {check.phoenixAlone === null
+              ? i18n.t("headroom.table.noLiquidation")
+              : i18n.t("check.phoenix.today.rise", {
+                  move: unsignedBound(bound(check.phoenixAlone, 1), i18n),
+                })}
+          </strong>
         </p>
       )}
     </Card>
   );
 }
 
-function BallastCard({ check, go }: { readonly check: WalletCheck; readonly go: Go }) {
+function BallastCard({
+  check,
+  go,
+  example,
+}: {
+  readonly check: WalletCheck;
+  readonly go: Go;
+  readonly example: boolean;
+}) {
   const i18n = useI18n();
   const estimate = check.withBallast;
   if (estimate === null) {
@@ -378,21 +531,180 @@ function BallastCard({ check, go }: { readonly check: WalletCheck; readonly go: 
   const capital = i18n.usd(estimate.capital);
   const jlp = i18n.usd(estimate.jlp);
   const { replay } = estimate;
+  const today = bound(check.kaminoAlone[0] ?? null, -1);
+  // With no position on Phoenix the wallet never liquidates on a rise: an arrow to the edge.
+  const noShorts =
+    check.unsupported.length === 0 &&
+    check.positions.phoenix.subaccounts.every((sub) => sub.positions.length === 0);
+  const todayUp = noShorts ? null : bound(check.phoenixAlone, 1);
+  // The hedge's margin is borrowed too: the debt beyond what bought the JLP (none at 1×).
+  const margin = estimate.debt - max(estimate.jlp - estimate.capital, 0n);
+  // Where the autopilot starts closing part of the hedge, if that comes before a liquidation:
+  // the move the card's headline names.
+  const cut =
+    estimate.risk.headroom.up !== null &&
+    estimate.risk.headroom.up !== liquidatesWith(estimate.risk, 1)
+      ? estimate.risk.headroom.up
+      : null;
+  // A year at the example rates, as the account's yield counts it: the change is either way.
+  const income = estimate.income;
+  const change = income.withBallast - income.today;
+  const fall = i18n.bps(-estimate.fall.move, { fractionDigits: 0 });
+  const worth = (value: bigint | null) =>
+    value === null
+      ? i18n.t("check.table.value.liquidated")
+      : i18n.t("check.table.value.value", { amount: i18n.usd(value, { precision: "whole" }) });
   return (
     <HeadroomCard
       risk={estimate.risk}
       mode="protect"
       stale={false}
       acting={false}
-      title={i18n.t("headroom.withBallast")}
+      title={i18n.t("check.result.withBallast.title")}
+      alone="noAutopilot"
+      today={{ down: today, up: todayUp }}
+      estimate={i18n.t("check.result.estimate.note")}
+      actions={
+        // Seen the example, the next step is one's own wallet; seen one's own, an account.
+        example ? (
+          <>
+            <RouteLink className="button button-primary" to={{ screen: "wallet-check" }} go={go}>
+              {i18n.t("check.yours.button")}
+            </RouteLink>
+            <Button onClick={() => go({ screen: "new" })}>{i18n.t("check.create.button")}</Button>
+            <Button onClick={() => go({ screen: "account", account: EXAMPLE })}>
+              {i18n.t("account.demo.button")}
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button variant="primary" onClick={() => go({ screen: "new" })}>
+              {i18n.t("check.create.button")}
+            </Button>
+            <Button onClick={() => go({ screen: "account", account: EXAMPLE })}>
+              {i18n.t("account.demo.button")}
+            </Button>
+            <RouteLink className="button button-quiet" to={{ screen: "wallet-check" }} go={go}>
+              {i18n.t("check.another.button")}
+            </RouteLink>
+          </>
+        )
+      }
+      {...(example ? {} : { actionsNote: i18n.t("check.create.untouched.note") })}
+      compare={
+        <>
+          {/* Like for like: where each venue liquidates, today and with Crossfeed. */}
+          <ChangeTable
+            before={i18n.t("check.table.today")}
+            after={i18n.t("check.table.with")}
+            marked={() => false}
+            rows={[
+              {
+                id: "jlp",
+                label: i18n.t("check.table.jlp.label"),
+                before: i18n.usd(estimate.walletJlp),
+                after: jlp,
+                worse: false,
+              },
+              {
+                id: "margin",
+                label: i18n.t("check.table.margin.label"),
+                before: i18n.t("preview.none"),
+                after: i18n.usd(margin),
+                worse: false,
+              },
+              {
+                id: "loan",
+                label: i18n.t("check.table.loan.label"),
+                before: i18n.usd(estimate.walletJlp - estimate.capital),
+                after: i18n.usd(estimate.debt),
+                worse: false,
+              },
+              // The sum of the rows above: the same money of one's own in both.
+              {
+                id: "own",
+                label: i18n.t("check.table.own.label"),
+                before: capital,
+                after: capital,
+                worse: false,
+              },
+              {
+                id: "fall",
+                label: i18n.t("check.table.fall.label"),
+                before: liquidationMove(check.kaminoAlone[0] ?? null, -1, i18n),
+                after: liquidationMove(liquidatesWith(estimate.risk, -1), -1, i18n),
+                worse: false,
+              },
+              {
+                id: "rise",
+                label: i18n.t("check.table.rise.label"),
+                before: noShorts
+                  ? i18n.t("headroom.table.noLiquidation")
+                  : liquidationMove(check.phoenixAlone, 1, i18n),
+                after: liquidationMove(liquidatesWith(estimate.risk, 1), 1, i18n),
+                worse: false,
+              },
+              ...(cut === null
+                ? []
+                : [
+                    {
+                      id: "cut",
+                      label: i18n.t("check.table.cut.label"),
+                      before: i18n.t("preview.none"),
+                      after: signedBound(bound(cut, 1), i18n),
+                      worse: false,
+                    },
+                  ]),
+              {
+                id: "value",
+                label: i18n.t("check.table.value.label", { fall }),
+                before: worth(estimate.fall.today),
+                after: worth(estimate.fall.withBallast),
+                worse: false,
+              },
+              {
+                id: "income",
+                label: i18n.t("check.table.income.label"),
+                before: i18n.t("check.table.income.today", {
+                  amount: i18n.usd(income.today, { precision: "whole" }),
+                }),
+                after:
+                  change < 0n
+                    ? i18n.t("check.table.income.value", {
+                        amount: i18n.usd(income.withBallast, { precision: "whole" }),
+                        less: i18n.usd(-change, { precision: "whole" }),
+                      })
+                    : i18n.t("check.table.income.more", {
+                        amount: i18n.usd(income.withBallast, { precision: "whole" }),
+                        more: i18n.usd(change, { precision: "whole" }),
+                      }),
+                worse: false,
+              },
+            ]}
+          />
+          {estimate.fall.withBallast === null ? null : (
+            <p>
+              {i18n.t(estimate.reduced ? "check.result.hedge.reduced" : "check.result.hedge.same", {
+                capital,
+                fall,
+                unhedged: i18n.usd(estimate.fall.unhedged, { precision: "whole" }),
+                hedged: i18n.usd(estimate.fall.withBallast, { precision: "whole" }),
+              })}
+            </p>
+          )}
+          <p className="note">
+            {i18n.t("check.table.income.note", {
+              jlpRate: i18n.bps(Number(RATES.jlp), { fractionDigits: 0 }),
+              borrowRate: i18n.bps(Number(RATES.borrow), { fractionDigits: 1 }),
+              fundingRate: i18n.bps(Number(RATES.funding), { fractionDigits: 0 }),
+            })}
+          </p>
+        </>
+      }
       lead={
         <p>
           {estimate.reduced
-            ? i18n.t("check.result.reduced", {
-                capital,
-                jlp,
-                walletJlp: i18n.usd(estimate.walletJlp),
-              })
+            ? i18n.t("check.result.reduced", { capital })
             : i18n.t("check.result.same", { capital, jlp })}
         </p>
       }
@@ -404,21 +716,27 @@ function BallastCard({ check, go }: { readonly check: WalletCheck; readonly go: 
               ? "check.result.replay.survived"
               : replay.withBallast
                 ? "check.result.replay.liquidatedAnyway"
-                : "check.result.replay.liquidated",
+                : replay.hedgeOnly
+                  ? "check.result.replay.liquidated"
+                  : "check.result.replay.hedge",
           )}
         </strong>
       </p>
-      <p className="note">{i18n.t("check.result.estimate.note")}</p>
-      <div className="actions">
-        <Button variant="primary" onClick={() => go({ screen: "new" })}>
-          {i18n.t("check.create.button")}
-        </Button>
-        <Button onClick={() => go({ screen: "account", account: EXAMPLE })}>
-          {i18n.t("account.demo.button")}
-        </Button>
-      </div>
     </HeadroomCard>
   );
+}
+
+/** With the autopilot acting: the first move on a side at which a venue still liquidates. */
+function liquidatesWith(risk: RiskMap, direction: 1 | -1): number | null {
+  const first = risk.whatIf
+    .filter((point) => point.move * direction > 0 && point.liquidated.length > 0)
+    .sort((a, b) => Math.abs(a.move) - Math.abs(b.move))[0];
+  return first === undefined ? null : first.move;
+}
+
+/** A liquidation move for a table's cell: "−18%", or "beyond −90%" as on the scale. */
+function liquidationMove(move: number | null, direction: 1 | -1, i18n: I18n): string {
+  return signedBound(bound(move, direction), i18n);
 }
 
 function Row({ label, value }: { readonly label: string; readonly value: string }) {
@@ -428,10 +746,4 @@ function Row({ label, value }: { readonly label: string; readonly value: string 
       <dd className="number">{value}</dd>
     </div>
   );
-}
-
-function liquidation(move: number | null, i18n: I18n): string {
-  return move === null
-    ? i18n.t("headroom.table.noLiquidation")
-    : i18n.t("headroom.liquidationAt", { move: i18n.move(move) });
 }

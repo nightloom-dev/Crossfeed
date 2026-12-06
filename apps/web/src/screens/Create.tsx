@@ -3,14 +3,14 @@
  * (`create.ts`): the account with Kamino, Phoenix's registration, then pinning Phoenix. An
  * account left half-way opens at the step it stopped on.
  */
-import { Button, Card, TxStatus, useI18n } from "@ballast/ui";
+import { Button, Card, Stepper, TxStatus, useI18n } from "@ballast/ui";
 import { useEffect, useState } from "react";
 import { type Creation, STEPS, useCreation } from "../create.js";
-import { problemOf, problemText, useTransaction } from "../tx.js";
+import { problemOf, useTransaction } from "../tx.js";
 import { useWallet } from "../wallet.js";
-import { SigningNote } from "./fundsParts.js";
+import { FEE_BOUND, ProblemCard, Report, SigningNote } from "./fundsParts.js";
 import { Risks } from "./Help.js";
-import { type Go, ReadError, Reading, Title } from "./parts.js";
+import { type Go, PreviewNote, ReadError, Reading, Title } from "./parts.js";
 
 const SOL_DECIMALS = 9;
 
@@ -33,6 +33,7 @@ export function Create({ go }: { readonly go: Go }) {
   return (
     <>
       <Title>{i18n.t("create.title")}</Title>
+      <PreviewNote />
       {owner === null || state.status === "loading" ? (
         <Reading>{i18n.t("create.loading")}</Reading>
       ) : state.status === "error" ? (
@@ -58,12 +59,13 @@ export function Create({ go }: { readonly go: Go }) {
   );
 }
 
-/** Phoenix did not register or activate the trading account; `code` is what to tell support. */
+/** Phoenix did not register or activate the trading account; `code` is what to report. */
 function NotActivated({ code, retry }: { readonly code: string; readonly retry?: () => void }) {
   const i18n = useI18n();
   return (
     <Card title={i18n.t("create.activationFailed.title")}>
-      <p>{i18n.t("create.activationFailed.body", { code })}</p>
+      <p>{i18n.t("create.activationFailed.body")}</p>
+      <Report problem={{ kind: "chain", code, short: code.slice(0, 48) }} />
       {retry === undefined ? null : (
         <div className="actions">
           <Button onClick={retry}>{i18n.t("create.activate.button")}</Button>
@@ -112,11 +114,23 @@ function Plan({
   }
   // The problem the owner sees: the one their transaction met, or the one the preview found.
   const problem =
-    state.problem ?? (preview.ok ? undefined : problemOf(preview.programError, preview.error));
+    state.problem ??
+    (preview.ok ? undefined : problemOf(preview.programError, preview.error, preview.logs));
+  const at = STEPS.indexOf(step);
   return (
-    <div className="check-found">
+    <div className="check-found screen-text">
+      {/* The three signatures named, and which one this is. */}
+      <Stepper
+        steps={STEPS.map((id, index) => ({
+          id,
+          label: i18n.t(`create.step.${id}`),
+          detail: "",
+          status: index < at ? "done" : index === at ? "active" : "upcoming",
+        }))}
+        busy={false}
+      />
       <Card title={i18n.t("create.what.title")}>
-        <ul>
+        <ul className="help-lines">
           <li>{i18n.t("create.item.account")}</li>
           <li>{i18n.t("create.item.kamino")}</li>
           <li>{i18n.t("create.item.phoenix")}</li>
@@ -135,12 +149,9 @@ function Plan({
         {cost === null ? null : (
           <>
             <p>{i18n.t("create.cost.rent", { amount: sol(cost - fee) })}</p>
-            <p>{i18n.t("create.cost.fees", { amount: sol(fee) })}</p>
+            <p>{i18n.t("create.cost.fees", { amount: sol(fee), bound: i18n.usd(FEE_BOUND) })}</p>
           </>
         )}
-        <p className="note">
-          {i18n.t("create.signatures", { count: STEPS.length - STEPS.indexOf(step) })}
-        </p>
       </Card>
       <div className="actions">
         <Button
@@ -163,6 +174,8 @@ function Plan({
           )}
         </Button>
       </div>
+      {/* How many times the wallet will ask, said where the asking starts. */}
+      <p className="note">{i18n.t("create.signatures.note", { count: STEPS.length - at })}</p>
       <TxStatus phase={state.phase} />
       <SigningNote state={state} />
       {step === "register" && state.phase === "sent" ? (
@@ -174,13 +187,7 @@ function Plan({
         // Phoenix's API or its program refused: the account and Kamino are as they were.
         <NotActivated code={problem.code} />
       ) : (
-        <Card title={i18n.t("error.title")}>
-          <p>
-            {state.landed
-              ? i18n.t("tx.failed.body", { reason: problemText(i18n, problem) })
-              : problemText(i18n, problem)}
-          </p>
-        </Card>
+        <ProblemCard problem={problem} landed={state.landed === true} />
       )}
     </div>
   );

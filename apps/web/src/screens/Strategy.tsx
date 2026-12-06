@@ -6,30 +6,45 @@
  * account is whole, and the owner can stop.
  */
 import { updateSettingsInstruction } from "@ballast/sdk";
-import { ASSETS, type Asset, type OpeningPlan } from "@ballast/sdk/risk";
+import {
+  type Account,
+  ASSETS,
+  type Asset,
+  hedgeRatio,
+  KAMINO,
+  type OpeningPlan,
+} from "@ballast/sdk/risk";
 import {
   Button,
   Card,
+  type ChangeRow,
   FigureCards,
   HeadroomCard,
+  headroomWords,
+  Preview,
   StatusLine,
   Stepper,
+  stateChange,
   TxStatus,
   useI18n,
 } from "@ballast/ui";
 import type { Address, Instruction } from "@solana/kit";
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 import { forgetAccounts } from "../account.js";
 import {
   DECIMALS,
   depositInstructions,
   type Funds,
+  jlpWorth,
   loanInstructions,
   parseAmount,
   stateFor,
 } from "../funds.js";
+import { jlpToMatch, type Rebalance, rebalanced } from "../hedge.js";
+import { RouteLink } from "../shell.js";
 import {
   planFor,
+  rebalanceFor,
   ShortError,
   shortInstructions,
   shortLeft,
@@ -38,13 +53,15 @@ import {
   unpinned,
 } from "../strategy.js";
 import { problemText, useTransaction } from "../tx.js";
-import { AmountField, Owned, Problem, SigningNote } from "./fundsParts.js";
-import type { Go } from "./parts.js";
+import { AmountField, FEE_BOUND, Owned, Problem, SigningNote } from "./fundsParts.js";
+import { type Go, useFocusedHeading } from "./parts.js";
 
 /** One transaction of the opening. */
 interface OpenStep {
   readonly id: string;
   readonly label: string;
+  /** What the wallet will ask, beyond the label: on the step's card. */
+  readonly body?: string;
   /** What to sign; `null` when the chain already shows the step done. */
   readonly build: () => Promise<Instruction[] | null>;
   /** Whether the step is done once its transaction landed: Phoenix may fill an order in part. */
@@ -55,11 +72,26 @@ interface OpenStep {
 
 const symbolOf = (asset: Asset) => asset.toUpperCase();
 
+/** What `size` billionths of `asset` are worth at the price the account was read at. */
+function worth(size: bigint, funds: Funds, asset: Asset): bigint {
+  return (size * funds.reading.positions.prices[asset]) / 1_000_000_000n;
+}
+
 export function Strategy({ account, go }: { readonly account: Address; readonly go: Go }) {
   const i18n = useI18n();
   return (
-    <Owned account={account} go={go} title={i18n.t("strategy.hedgedJlp.name")}>
+    <Owned account={account} go={go} title={i18n.t("strategy.hedgedJlp.name")} back>
       {(funds, wallet) => <Wizard funds={funds} wallet={wallet} go={go} />}
+    </Owned>
+  );
+}
+
+/** `/account/{id}/hedge`: the open strategy's shorts brought back to JLP's crypto. */
+export function Hedge({ account, go }: { readonly account: Address; readonly go: Go }) {
+  const i18n = useI18n();
+  return (
+    <Owned account={account} go={go} title={i18n.t("strategy.rebalance.title")} back>
+      {(funds, wallet) => <Rebalancing funds={funds} wallet={wallet} go={go} />}
     </Owned>
   );
 }
@@ -91,9 +123,19 @@ function Wizard({
     );
   }
   if (stateFor(funds, model) !== null) {
+    const account = funds.reading.address;
     return (
-      <Card title={i18n.t("strategy.hedgedJlp.name")}>
+      <Card title={i18n.t("strategy.open.notEmpty.title")}>
         <p>{i18n.t("strategy.open.notEmpty.body")}</p>
+        <p className="card-links">
+          <RouteLink
+            className="button button-regular"
+            to={{ screen: "account", account, page: "hedge" }}
+            go={go}
+          >
+            {i18n.t("strategy.rebalance.button")}
+          </RouteLink>
+        </p>
       </Card>
     );
   }
@@ -108,46 +150,154 @@ function Wizard({
       : 3 +
         (templateSettings(funds) === null ? 0 : 1) +
         ASSETS.filter((asset) => plan.shorts[asset] > 0n).length;
+  const words = state === null ? null : headroomWords(state.protect.risk.headroom, i18n);
+  // The shorts this account can't place: said before the amount, at the button and inside.
+  const out = unpinned(funds);
+  const covered = ASSETS.filter((asset) => !out.includes(asset));
+  const list = (assets: readonly Asset[]) =>
+    new Intl.ListFormat(i18n.locale, { type: "conjunction" }).format(assets.map(symbolOf));
+  const glance = {
+    headroom: words === null ? "" : i18n.t("headroom.short", { down: words.fall, up: words.rise }),
+    yield:
+      state === null
+        ? ""
+        : i18n.bps(Math.round(state.yield.rate / 100) * 100, { fractionDigits: 0 }),
+  };
   return (
     <div className="check-found">
-      <p className="lead">{i18n.t("strategy.hedgedJlp.summary")}</p>
+      <p className="lead">
+        {out.length === 0
+          ? i18n.t("strategy.hedgedJlp.summary")
+          : i18n.t("strategy.hedgedJlp.partial.summary", {
+              hedged: list(covered),
+              unhedged: list(out),
+            })}
+      </p>
       <Card title={i18n.t("strategy.amount.label")}>
-        <AmountField text={text} onChange={setText} max={funds.available.kamino} symbol="JLP" />
+        <AmountField
+          text={text}
+          onChange={setText}
+          max={funds.available.kamino}
+          symbol="JLP"
+          available={i18n.t("funds.available.wallet", {
+            amount: i18n.token(funds.available.kamino, DECIMALS, { symbol: "JLP" }),
+          })}
+        />
         <p className="note">{i18n.t("strategy.hedgedJlp.once.note")}</p>
       </Card>
       {plan === null || state === null || amount === null ? null : (
         <>
+          <Card title={i18n.t("strategy.summary.title")} className="card-summary">
+            <dl className="rows">
+              <div className="row">
+                <dt>{i18n.t("headroom.title")}</dt>
+                <dd className="number">{glance.headroom}</dd>
+              </div>
+              {/* What happened on real prices first; the example rates after it, as such. */}
+              <div className="row">
+                <dt>{i18n.t("strategy.glance.past.label")}</dt>
+                <dd className="number">{i18n.t("strategy.glance.past.value")}</dd>
+              </div>
+              <div className="row">
+                <dt>{i18n.t("strategy.glance.hedge.label")}</dt>
+                <dd>
+                  {out.length === 0
+                    ? list(covered)
+                    : i18n.t("strategy.glance.hedge.partial", {
+                        hedged: list(covered),
+                        unhedged: list(out),
+                      })}
+                </dd>
+              </div>
+              <div className="row">
+                <dt>{i18n.t("strategy.glance.loan.label")}</dt>
+                <dd className="number">{i18n.usd(plan.loan)}</dd>
+              </div>
+              <div className="row">
+                <dt>{i18n.t("strategy.summary.signatures.label")}</dt>
+                <dd className="number">{signatures}</dd>
+              </div>
+            </dl>
+            {/* The example rates' sum is no forecast: said under what past prices gave. */}
+            <p className="note">{i18n.t("strategy.glance.example.note", { rate: glance.yield })}</p>
+            {ASSETS.filter((asset) => plan.unhedged[asset] > 0n).map((asset) => (
+              <StatusLine key={asset} tone="warning">
+                {i18n.t("strategy.preview.unhedged.body", {
+                  asset: symbolOf(asset),
+                  value: i18n.usd(worth(plan.unhedged[asset], funds, asset)),
+                })}
+              </StatusLine>
+            ))}
+            <p className="secondary">{i18n.t("strategy.summary.details.note")}</p>
+            <div className="actions">
+              <Button variant="primary" onClick={() => setOpening({ amount, plan })}>
+                {i18n.t("strategy.hedgedJlp.open.button")}
+              </Button>
+            </div>
+          </Card>
           <HeadroomCard risk={state.protect.risk} mode="protect" stale={false} acting={false} />
-          <FigureCards state={state} />
-          <p className="note">{i18n.t("yield.estimate.note")}</p>
+          <FigureCards
+            state={state}
+            closeNote={false}
+            yieldAs="example"
+            past={{
+              label: i18n.t("strategy.glance.past.label"),
+              value: i18n.t("strategy.glance.past.value"),
+            }}
+          />
           <Card title={i18n.t("strategy.inside.label")}>
-            <p>{i18n.t("strategy.preview.loan", { amount: i18n.usd(plan.loan) })}</p>
-            <h3 className="label">{i18n.t("strategy.preview.shorts.title")}</h3>
-            <ul className="help-lines">
-              {ASSETS.filter((asset) => plan.shorts[asset] > 0n).map((asset) => (
-                <li key={asset}>
-                  {i18n.token(plan.shorts[asset], 9, { symbol: symbolOf(asset) })}
-                </li>
+            {/* In dollars beside the amounts: each part can be set against the others. */}
+            <dl className="rows">
+              <div className="row">
+                <dt>{i18n.t("preview.row.collateral")}</dt>
+                <dd className="number">
+                  {i18n.t("strategy.rebalance.short.value", {
+                    amount: i18n.token(amount, DECIMALS, { symbol: "JLP" }),
+                    value: i18n.usd(state.account.kamino.collateral, { precision: "whole" }),
+                  })}
+                </dd>
+              </div>
+              <div className="row">
+                <dt>{i18n.t("strategy.glance.loan.label")}</dt>
+                <dd className="number">{i18n.usd(plan.loan)}</dd>
+              </div>
+              <div className="row">
+                <dt>{i18n.t("preview.row.margin")}</dt>
+                <dd className="number">{i18n.usd(plan.loan)}</dd>
+              </div>
+              {ASSETS.map((asset) => (
+                <div className="row" key={asset}>
+                  <dt>{i18n.t("preview.row.short", { asset: symbolOf(asset) })}</dt>
+                  <dd className="number">
+                    {plan.shorts[asset] > 0n
+                      ? i18n.t("strategy.rebalance.short.value", {
+                          amount: i18n.token(plan.shorts[asset], 9, { symbol: symbolOf(asset) }),
+                          value: i18n.usd(worth(plan.shorts[asset], funds, asset), {
+                            precision: "whole",
+                          }),
+                        })
+                      : i18n.t("preview.none")}
+                  </dd>
+                </div>
               ))}
-            </ul>
+            </dl>
           </Card>
           <Card title={i18n.t("strategy.preview.risks.title")}>
             <ul className="help-lines">
+              <li>{i18n.t("strategy.hedgedJlp.backtest.body")}</li>
               <li>{i18n.t("strategy.hedgedJlp.risk")}</li>
               <li>{i18n.t("strategy.hedgedJlp.hedgeCut.body")}</li>
               <li>
                 {i18n.t("strategy.hedgedJlp.borrowCap.body", {
-                  cap: i18n.bps(settings.lending.borrowCapLtv),
+                  load: i18n.bps(
+                    Math.round(
+                      (settings.lending.borrowCapLtv * 10_000) / Number(KAMINO.liquidationLtv),
+                    ),
+                  ),
                 })}
               </li>
-              <li>{i18n.t("strategy.hedgedJlp.backtest.body")}</li>
             </ul>
           </Card>
-          {unpinned(funds).map((asset) => (
-            <StatusLine key={asset} tone="warning">
-              {i18n.t("strategy.short.notPinned.body", { asset: symbolOf(asset) })}
-            </StatusLine>
-          ))}
           {state.yield.total < 0n ? (
             <StatusLine tone="warning">
               {i18n.t("strategy.preview.negativeYield.body", {
@@ -158,7 +308,7 @@ function Wizard({
           <p className="note">{i18n.t("strategy.preview.multiTx.body", { count: signatures })}</p>
           <div className="actions">
             <Button variant="primary" onClick={() => setOpening({ amount, plan })}>
-              {i18n.t("strategy.open.button")}
+              {i18n.t("strategy.hedgedJlp.open.button")}
             </Button>
           </div>
         </>
@@ -182,11 +332,17 @@ function Opening({
   readonly plan: OpeningPlan;
 }) {
   const i18n = useI18n();
-  const [at, setAt] = useState(0);
   const account = funds.reading.address;
-  const steps = useMemo((): OpenStep[] => {
+  // The account is read again after each step, so the header shows what it now holds; each
+  // step is built from the latest reading.
+  const latest = useRef(funds);
+  latest.current = funds;
+  // The steps as they were when opening started: a reading after the settings' step no longer
+  // asks for it, and the place in the steps mustn't shift.
+  const [steps] = useState((): OpenStep[] => {
     const settings = templateSettings(funds);
-    const loan = i18n.usd(plan.loan);
+    // One amount, one way of writing it, in the title and under it: USDC to the cent.
+    const loanUsdc = i18n.token(plan.loan, DECIMALS, { symbol: "USDC", maxFractionDigits: 2 });
     return [
       ...(settings === null
         ? []
@@ -194,6 +350,7 @@ function Opening({
             {
               id: "settings",
               label: i18n.t("strategy.step.settings.label"),
+              body: i18n.t("strategy.step.settings.body"),
               build: async () => [updateSettingsInstruction({ owner: wallet, account, settings })],
             },
           ]),
@@ -202,17 +359,22 @@ function Opening({
         label: i18n.t("strategy.step.collateral.label", {
           amount: i18n.token(amount, DECIMALS, { symbol: "JLP" }),
         }),
-        build: () => depositInstructions(funds, wallet, "kamino", amount),
+        body: i18n.t("strategy.step.collateral.body", {
+          amount: i18n.token(amount, DECIMALS, { symbol: "JLP" }),
+        }),
+        build: () => depositInstructions(latest.current, wallet, "kamino", amount),
       },
       {
         id: "loan",
-        label: i18n.t("strategy.step.loan.label", { amount: loan }),
-        build: () => loanInstructions(funds, wallet, "borrow", plan.loan),
+        label: i18n.t("strategy.step.loan.label", { amount: loanUsdc }),
+        body: i18n.t("strategy.step.loan.body", { amount: loanUsdc }),
+        build: () => loanInstructions(latest.current, wallet, "borrow", plan.loan),
       },
       {
         id: "margin",
-        label: i18n.t("strategy.step.margin.label", { amount: loan }),
-        build: () => depositInstructions(funds, wallet, "phoenix", plan.loan, true),
+        label: i18n.t("strategy.step.margin.label", { amount: loanUsdc }),
+        body: i18n.t("strategy.step.margin.body", { amount: loanUsdc }),
+        build: () => depositInstructions(latest.current, wallet, "phoenix", plan.loan, true),
       },
       // ponytail: a short a transaction; pack them (the close-all tool's `pack`) if three
       // signatures prove a burden.
@@ -221,62 +383,396 @@ function Opening({
         label: i18n.t("strategy.step.short.label", {
           amount: i18n.token(plan.shorts[asset], 9, { symbol: symbolOf(asset) }),
         }),
-        build: () => shortInstructions(funds, wallet, asset, plan.shorts[asset]),
-        verify: async () => (await shortLeft(funds, wallet, asset, plan.shorts[asset])).left === 0n,
-        uncross: () => uncrossInstructions(funds, asset),
+        body: i18n.t("strategy.step.short.body", {
+          slippage: i18n.bps(funds.settings.maxSlippage, { fractionDigits: 1 }),
+        }),
+        build: () => shortInstructions(latest.current, wallet, asset, plan.shorts[asset]),
+        verify: async () =>
+          (await shortLeft(latest.current, wallet, asset, plan.shorts[asset])).left === 0n,
+        uncross: () => uncrossInstructions(latest.current, asset),
       })),
     ];
-  }, [funds, wallet, account, amount, plan, i18n]);
+  });
+  return (
+    <Run
+      steps={steps}
+      wallet={wallet}
+      refresh
+      focusFirst
+      note={i18n.t("strategy.open.resume.note")}
+      links={
+        <p className="card-links">
+          <RouteLink to={{ screen: "account", account, page: "hedge" }} go={go}>
+            {i18n.t("strategy.rebalance.button")}
+          </RouteLink>
+          <RouteLink to={{ screen: "account", account, page: "deposit" }} go={go}>
+            {i18n.t("funds.title")}
+          </RouteLink>
+          <RouteLink to={{ screen: "account", account, page: "loan" }} go={go}>
+            {i18n.t("loan.title")}
+          </RouteLink>
+          <RouteLink to={{ screen: "account", account, page: "close" }} go={go}>
+            {i18n.t("closeAll.title")}
+          </RouteLink>
+        </p>
+      }
+      done={
+        <Finished
+          title={i18n.t("strategy.result.title")}
+          body={i18n.t("strategy.result.body")}
+          account={account}
+          go={go}
+        />
+      }
+    />
+  );
+}
+
+/** The steps a signature each, then `done`. */
+function Run({
+  steps,
+  wallet,
+  note,
+  again,
+  done,
+  outcome,
+  refresh = false,
+  links,
+  children,
+  focusFirst = false,
+}: {
+  readonly steps: readonly OpenStep[];
+  readonly wallet: Address;
+  /** What leaving midway leaves, under the step. */
+  readonly note: string;
+  /** What signing a step again does, in place of the stepper's own words. */
+  readonly again?: string;
+  readonly done: ReactNode;
+  /** What the steps do, above them until the last is done. */
+  readonly children?: ReactNode;
+  /** What signing changes: beside the rest on a wide screen, as in the owner's forms. */
+  readonly outcome?: ReactNode;
+  /** Read the account again after each step: the header then shows what it holds. */
+  readonly refresh?: boolean;
+  /** Where to finish or leave from, under the note. */
+  readonly links?: ReactNode;
+  /**
+   * The first step takes the place of a button pressed (opening the strategy): focus goes to
+   * it. Where the steps are the screen itself, its title keeps focus until a step is signed.
+   */
+  readonly focusFirst?: boolean;
+}) {
+  const i18n = useI18n();
+  const [at, setAt] = useState(0);
   const step = steps[at];
   if (step === undefined) {
-    return (
-      <Card title={i18n.t("strategy.result.title")}>
-        <p>{i18n.t("strategy.result.body")}</p>
-        <div className="actions">
-          <Button
-            variant="primary"
-            onClick={() => {
-              forgetAccounts();
-              go({ screen: "account", account });
-            }}
-          >
-            {i18n.t("nav.overview")}
-          </Button>
-        </div>
-      </Card>
-    );
+    return done;
   }
-  return (
-    <div className="check-found">
-      <Stepper
-        steps={steps.map(({ id, label }, index) => ({
-          id,
-          label,
-          detail: "",
-          status: index < at ? "done" : index === at ? "active" : "upcoming",
-        }))}
+  // One step needs no steps around it: its button says what it signs.
+  const single = steps.length === 1;
+  const signing = (
+    <>
+      {single ? null : (
+        <Stepper
+          steps={steps.map(({ id, label }, index) => ({
+            id,
+            label,
+            detail: "",
+            status: index < at ? "done" : index === at ? "active" : "upcoming",
+          }))}
+          busy={false}
+          note={again}
+        />
+      )}
+      {at === 0 ? null : (
+        <StatusLine tone="good">
+          {i18n.t("strategy.step.confirmed.body", { number: String(at) })}
+        </StatusLine>
+      )}
+      <StepCard
+        key={step.id}
+        step={step}
+        number={single ? null : at + 1}
+        wallet={wallet}
+        focus={at > 0 || focusFirst}
+        done={() => {
+          if (refresh) {
+            forgetAccounts();
+          }
+          setAt(at + 1);
+        }}
       />
-      <StepCard key={step.id} step={step} wallet={wallet} done={() => setAt(at + 1)} />
-      <p className="note">{i18n.t("strategy.open.resume.note")}</p>
+      <p className="note">{single && again !== undefined ? `${note} ${again}` : note}</p>
+      {links}
+    </>
+  );
+  return outcome === undefined ? (
+    <div className="check-found">
+      {children}
+      {signing}
+    </div>
+  ) : (
+    <div className="owner-form">
+      <div className="owner-form-asks">{children}</div>
+      <div className="owner-form-outcome">{outcome}</div>
+      <div className="owner-form-send">{signing}</div>
     </div>
   );
 }
 
+/** The last card: the account is read again on the overview. */
+function Finished({
+  title,
+  body,
+  account,
+  go,
+}: {
+  readonly title: string;
+  readonly body: string;
+  readonly account: Address;
+  readonly go: Go;
+}) {
+  const i18n = useI18n();
+  return (
+    <Card title={title}>
+      <p>{body}</p>
+      <div className="actions">
+        <Button
+          variant="primary"
+          onClick={() => {
+            forgetAccounts();
+            go({ screen: "account", account });
+          }}
+        >
+          {i18n.t("nav.overview")}
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
+/**
+ * A strategy already open: the hedge brought back to JLP's crypto, whose mix drifts. Only
+ * shorts are added; one larger than its asset in the JLP is said, not reduced. What signing
+ * changes is shown before the first signature, as on every form that signs.
+ */
+function Rebalancing({
+  funds,
+  wallet,
+  go,
+}: {
+  readonly funds: Funds;
+  readonly wallet: Address;
+  readonly go: Go;
+}) {
+  const i18n = useI18n();
+  const { model, positions, address } = funds.reading;
+  const plan = useMemo(() => rebalanceFor(funds), [funds]);
+  const adds = useMemo(() => ASSETS.filter((asset) => plan.add[asset] > 0n), [plan]);
+  if (funds.kamino === null || funds.phoenix === null) {
+    return (
+      <Card title={i18n.t("strategy.rebalance.title")}>
+        <p>{i18n.t("funds.noVenue.body")}</p>
+        <div className="actions">
+          <Button onClick={() => go({ screen: "new" })}>{i18n.t("create.resume.button")}</Button>
+        </div>
+      </Card>
+    );
+  }
+  const before = stateFor(funds, model);
+  if (before === null) {
+    return (
+      <Card title={i18n.t("strategy.rebalance.empty.title")}>
+        <p>{i18n.t("strategy.rebalance.empty.body")}</p>
+        <p className="card-links">
+          <RouteLink
+            className="button button-primary"
+            to={{ screen: "account", account: address, page: "strategy" }}
+            go={go}
+          >
+            {i18n.t("strategy.hedgedJlp.open.button")}
+          </RouteLink>
+        </p>
+      </Card>
+    );
+  }
+  const share = (account: Account) => {
+    const ratio = hedgeRatio(account, positions.jlp, positions.prices);
+    return ratio === null ? null : i18n.bps(Number(ratio), { fractionDigits: 0 });
+  };
+  const now = share(model);
+  const list = (assets: readonly Asset[]) =>
+    new Intl.ListFormat(i18n.locale, { type: "conjunction" }).format(assets.map(symbolOf));
+  const after =
+    adds.length === 0 ? null : stateFor(funds, rebalanced(model, plan, positions.prices));
+  // The JLP that would even out an oversized short: in the JLP's base units (9 places), up to
+  // a whole JLP, then in the form's units (6 places).
+  const toMatch =
+    ((jlpToMatch(model, positions.jlp, plan.over) + 999_999_999n) / 1_000_000_000n) * 1_000_000n;
+  const matchJlp = i18n.token(toMatch, DECIMALS, { symbol: "JLP", maxFractionDigits: 0 });
+  const warnings = (
+    <>
+      {plan.unhedgeable.length > 0 ? (
+        <StatusLine tone="warning">
+          {i18n.t("strategy.rebalance.unpinned", { assets: list(plan.unhedgeable) })}
+        </StatusLine>
+      ) : null}
+      {plan.over.length > 0 ? (
+        <>
+          <StatusLine tone="warning">
+            {i18n.t("strategy.rebalance.over", { assets: list(plan.over) })}
+          </StatusLine>
+          {/* The diagnosis, then the two ways out. */}
+          <p>
+            {i18n.t("strategy.rebalance.over.fix", {
+              jlp: matchJlp,
+              value: i18n.usd(jlpWorth(funds, toMatch), { precision: "whole" }),
+            })}
+          </p>
+          <p className="card-links">
+            {/* The form opens with the amount the advice names, to Kamino as collateral. */}
+            <RouteLink
+              to={{
+                screen: "account",
+                account: address,
+                page: "deposit",
+                amount: String(toMatch / 1_000_000n),
+              }}
+              go={go}
+            >
+              {i18n.t("strategy.rebalance.over.link", { jlp: matchJlp })}
+            </RouteLink>
+            <RouteLink to={{ screen: "account", account: address, page: "close" }} go={go}>
+              {i18n.t("closeAll.title")}
+            </RouteLink>
+          </p>
+        </>
+      ) : null}
+    </>
+  );
+  if (after === null) {
+    return (
+      <div className="check-found">
+        <Card title={i18n.t("money.hedge.title")}>
+          {now === null ? null : <p>{i18n.t("strategy.rebalance.share", { share: now })}</p>}
+          <p>{i18n.t("strategy.rebalance.none")}</p>
+          {warnings}
+        </Card>
+      </div>
+    );
+  }
+  // The shorts that grow, first: what is signed; then what they do to the account.
+  const shortRows = adds.map((asset): ChangeRow => {
+    const symbol = symbolOf(asset);
+    const held = -model.positions[asset].size;
+    const sized = (size: bigint) =>
+      i18n.t("strategy.rebalance.short.value", {
+        amount: i18n.token(size, 9, { symbol }),
+        value: i18n.usd(worth(size, funds, asset)),
+      });
+    return {
+      id: `short.${asset}`,
+      label: i18n.t("preview.row.short", { asset: symbol }),
+      before: held > 0n ? sized(held) : i18n.t("preview.none"),
+      after: sized(plan.target[asset]),
+      worse: false,
+    };
+  });
+  const change = stateChange(before, after, funds.settings.mode, i18n);
+  const level = after.account.phoenix.marginLevel;
+  const { decision } = after;
+  const protecting = funds.settings.mode === "protect";
+  const below = level !== null && level < funds.settings.trading.min;
+  const margin = {
+    level: level === null ? "" : i18n.bps(level),
+    min: i18n.bps(funds.settings.trading.min),
+  };
+  return (
+    <Run
+      steps={adds.map((asset) => ({
+        id: asset,
+        label: shortLabel(plan, asset, i18n),
+        // The whole short: what Phoenix holds already is not asked for again.
+        build: () => shortInstructions(funds, wallet, asset, plan.target[asset]),
+        verify: async () => (await shortLeft(funds, wallet, asset, plan.target[asset])).left === 0n,
+        uncross: () => uncrossInstructions(funds, asset),
+      }))}
+      wallet={wallet}
+      note={i18n.t("strategy.rebalance.resume.note")}
+      again={i18n.t("strategy.rebalance.again.note")}
+      outcome={
+        <>
+          <Preview
+            change={{ ...change, rows: [...shortRows, ...change.rows] }}
+            fees={i18n.t("preview.fee.under", { amount: i18n.usd(FEE_BOUND) })}
+          />
+          {!below ? null : decision.kind === "topUpTrading" && protecting ? (
+            <StatusLine tone="warning">
+              {i18n.t("strategy.rebalance.topUp.note", {
+                ...margin,
+                amount: i18n.usd(decision.amount, { rounding: "awayFromZero", precision: "whole" }),
+              })}
+            </StatusLine>
+          ) : decision.kind === "reduceTrading" && protecting ? (
+            <StatusLine tone="critical">{i18n.t("strategy.rebalance.cut.note", margin)}</StatusLine>
+          ) : (
+            <StatusLine tone="warning">
+              {i18n.t("strategy.rebalance.belowMin.note", margin)}
+            </StatusLine>
+          )}
+        </>
+      }
+      done={
+        <Finished
+          title={i18n.t("strategy.rebalance.result.title")}
+          body={i18n.t("strategy.rebalance.result.body")}
+          account={address}
+          go={go}
+        />
+      }
+    >
+      {now === null ? null : (
+        <p className="lead">
+          {i18n.t("strategy.rebalance.share", { share: now })}{" "}
+          {i18n.t("strategy.rebalance.after", {
+            share: share(rebalanced(model, plan, positions.prices)) ?? "",
+          })}
+        </p>
+      )}
+      {warnings}
+    </Run>
+  );
+}
+
+function shortLabel(plan: Rebalance, asset: Asset, i18n: ReturnType<typeof useI18n>): string {
+  return i18n.t("strategy.step.short.label", {
+    amount: i18n.token(plan.add[asset], 9, { symbol: symbolOf(asset) }),
+  });
+}
+
 function StepCard({
   step,
+  number,
   wallet,
   done,
+  focus,
 }: {
   readonly step: OpenStep;
+  /** Its place in the steps, from 1; `null` for the only one. */
+  readonly number: number | null;
   readonly wallet: Address;
   readonly done: () => void;
+  /** Whether focus comes to the step when it shows. */
+  readonly focus: boolean;
 }) {
   const i18n = useI18n();
   const { state, send } = useTransaction();
   const [preparing, setPreparing] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  /** Whether the chain shows the step done, once its transaction landed. */
-  const [landed, setLanded] = useState<"no" | "whole" | "part">("no");
+  /** Whether Phoenix filled only part of the step's order, once its transaction landed. */
+  const [landed, setLanded] = useState<"no" | "part">("no");
+  // Each step takes the place of the button that signed the one before: focus comes here.
+  const headingId = useFocusedHeading(focus);
   const sign = async () => {
     setProblem(null);
     setPreparing(true);
@@ -287,7 +783,12 @@ function StepCard({
         return;
       }
       if (await send(wallet, instructions)) {
-        setLanded((await step.verify?.()) === false ? "part" : "whole");
+        // Confirmed whole, the step is done: the next one asks at once, no "Continue" between.
+        if ((await step.verify?.()) === false) {
+          setLanded("part");
+        } else {
+          done();
+        }
       }
     } catch (error) {
       setProblem(
@@ -302,21 +803,17 @@ function StepCard({
   const { uncross } = step;
   // The order did not fit past a crossed book, and this step can clear it.
   const crossed = uncross !== undefined && state.problem?.kind === "compute";
-  return (
-    <Card title={step.label} className="card-strategy-step">
+  const body = (
+    <>
       {landed === "part" ? (
         <StatusLine tone="warning">{i18n.t("strategy.step.partial.body")}</StatusLine>
       ) : null}
       <div className="actions">
-        {landed === "whole" ? (
-          <Button variant="primary" onClick={done}>
-            {i18n.t("common.continue.button")}
-          </Button>
-        ) : (
-          <Button variant="primary" busy={state.busy || preparing} onClick={() => void sign()}>
-            {i18n.t("tx.sign.button")}
-          </Button>
-        )}
+        <Button variant="primary" busy={state.busy || preparing} onClick={() => void sign()}>
+          {number === null
+            ? step.label
+            : i18n.t("strategy.step.sign.button", { number: String(number) })}
+        </Button>
       </div>
       <TxStatus phase={state.phase} />
       <SigningNote state={state} />
@@ -337,6 +834,15 @@ function StepCard({
           {problem}
         </p>
       )}
+    </>
+  );
+  // The only step is the form's own button, under what it changes.
+  return number === null ? (
+    <div className="owner-form-send">{body}</div>
+  ) : (
+    <Card title={step.label} className="card-strategy-step" headingId={headingId}>
+      {step.body === undefined ? null : <p>{step.body}</p>}
+      {body}
     </Card>
   );
 }

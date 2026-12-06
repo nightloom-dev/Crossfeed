@@ -389,14 +389,32 @@ function notionalOf(size: bigint, mark: bigint): bigint {
   return div(abs(size) * mark, NANO, "up");
 }
 
-/** The share of JLP's crypto the hedge shorts, by value, in basis points; `null` without crypto. */
+/**
+ * The share of JLP's crypto the hedge covers, by value, in basis points; `null` without crypto.
+ * Each asset counts up to what the JLP holds of it: a short larger than its asset is a bet of
+ * its own (`hedgeExtra`), not cover for another asset.
+ */
 export function hedgeRatio(account: Account, jlp: Jlp, prices: Prices): bigint | null {
   const held = jlpHolds(jlp, account.jlp);
   let crypto = 0n;
-  let shorts = 0n;
+  let covered = 0n;
   for (const asset of ASSETS) {
-    crypto += tokenValue(held[asset], prices[asset], "down");
-    shorts -= tokenValue(account.positions[asset].size, prices[asset], "down");
+    const inJlp = tokenValue(held[asset], prices[asset], "down");
+    const short = -tokenValue(account.positions[asset].size, prices[asset], "down");
+    crypto += inJlp;
+    covered += short < inJlp ? (short > 0n ? short : 0n) : inJlp;
   }
-  return crypto > 0n ? ratioBps(shorts, crypto) : null;
+  return crypto > 0n ? ratioBps(covered, crypto) : null;
+}
+
+/** What the shorts hold beyond the JLP's crypto, asset by asset, in micro-dollars. */
+export function hedgeExtra(account: Account, jlp: Jlp, prices: Prices): bigint {
+  const held = jlpHolds(jlp, account.jlp);
+  let extra = 0n;
+  for (const asset of ASSETS) {
+    const inJlp = tokenValue(held[asset], prices[asset], "down");
+    const short = -tokenValue(account.positions[asset].size, prices[asset], "down");
+    extra += short > inJlp ? short - inJlp : 0n;
+  }
+  return extra;
 }

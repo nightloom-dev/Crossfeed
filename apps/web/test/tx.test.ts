@@ -5,6 +5,7 @@ import {
   applySettingsInstruction,
   COMPUTE_BUDGET_PROGRAM_ADDRESS,
   findProgramError,
+  KLEND_PROGRAM_ADDRESS,
   unitLimit,
 } from "@ballast/sdk";
 import { createI18n } from "@ballast/ui";
@@ -12,7 +13,7 @@ import { address, getAddressEncoder } from "@solana/kit";
 import { describe, expect, it, vi } from "vitest";
 
 vi.stubGlobal("location", { origin: "https://app.example" });
-const { problemText, run } = await import("../src/tx.js");
+const { problemOf, problemText, reportOf, run } = await import("../src/tx.js");
 type On = Parameters<typeof run>[0];
 
 const PAYER = address("4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi");
@@ -176,7 +177,11 @@ describe("run", () => {
       phase: "failed",
       busy: false,
       landed: false,
-      problem: { kind: "chain", code: "Phoenix API /send: HTTP 403" },
+      problem: {
+        kind: "chain",
+        code: "Phoenix API /send: HTTP 403",
+        short: "Phoenix API /send: HTTP 403",
+      },
     });
   });
 
@@ -216,6 +221,41 @@ describe("problemText", () => {
     for (const name of ["WithdrawalPending", "NotTheOwner", "VenueNotOpen", "SettingsNotDue"]) {
       expect(said(name)).not.toContain(name);
     }
-    expect(said("MathOverflow")).toContain("code MathOverflow");
+    expect(said("MathOverflow")).toContain("send us the code below");
+  });
+});
+
+describe("reportOf", () => {
+  const i18n = createI18n("en");
+
+  it("is a code to send for what the page can't explain, nothing for what it can", () => {
+    expect(reportOf({ kind: "rpc" })).toBeNull();
+    const custom = problemOf(undefined, { InstructionError: [0, { Custom: 6001 }] });
+    expect(reportOf(custom)).toEqual({
+      short: "6001",
+      full: '{"InstructionError":[0,{"Custom":6001}]}',
+    });
+  });
+
+  it("names the venue that refused, from the simulation's logs", () => {
+    const logs = [
+      `Program ${KLEND_PROGRAM_ADDRESS} invoke [2]`,
+      "Program log: AnchorError occurred. Error Code: InvalidAccountOwner. Error Number: 6003. Error Message: Invalid account owner.",
+      `Program ${KLEND_PROGRAM_ADDRESS} failed: custom program error: 0x1773`,
+    ];
+    const problem = problemOf(undefined, { InstructionError: [0, { Custom: 6003 }] }, logs);
+    expect(reportOf(problem)?.short).toBe("Kamino · InvalidAccountOwner");
+    expect(problemText(i18n, problem)).toContain("send us the code below");
+  });
+
+  it("says what a venue's refusal the owner can act on means, with no code", () => {
+    const logs = [
+      "Program log: AnchorError occurred. Error Code: ReserveStale. Error Number: 6009. Error Message: Reserve state needs to be refreshed.",
+      `Program ${KLEND_PROGRAM_ADDRESS} failed: custom program error: 0x1779`,
+    ];
+    const problem = problemOf(undefined, { InstructionError: [0, { Custom: 6009 }] }, logs);
+    expect(reportOf(problem)).toBeNull();
+    expect(problemText(i18n, problem)).toContain("Kamino data is out of date");
+    expect(problemText(i18n, problem, true)).toContain("Only its fee was spent");
   });
 });

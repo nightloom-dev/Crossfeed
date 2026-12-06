@@ -89,9 +89,9 @@
 
 ### Запас хода · Headroom
 
-На сколько может вырасти или упасть цена крипты, прежде чем портфель окажется под угрозой. Для каждой площадки отдельно — пока она не ликвидирует позицию, для портфеля с Crossfeed — пока автопилоту хватает переносов денег.
+Насколько может сдвинуться крипта, пока переносов USDC между Kamino и Phoenix хватает, чтобы обе площадки были в безопасности. Дальше автопилот сокращает позиции, но это не ликвидация. Для каждой площадки отдельно запас хода кончается там, где она ликвидирует позицию.
 
-*How far crypto prices can rise or fall before your portfolio is at risk. For each venue alone, until it liquidates your position; for the portfolio with Crossfeed, as long as moving money is enough for the autopilot.*
+*How far crypto can move while moving USDC between Kamino and Phoenix keeps both venues safe. Past it the autopilot reduces positions, which isn’t liquidation. For each venue alone, headroom ends where that venue liquidates the position.*
 
 - **В коде:** `headroom`
 - **Не говорим:** буфер…, безопасн… зон…, запас прочности · *runway, buffer…, safety zone…, cushion…*
@@ -101,9 +101,9 @@
 
 ### Здоровье · Health
 
-Насколько площадка или портфель далеко от опасности: «В норме», «Внимание», «Опасно» или «Ликвидация».
+Насколько площадка или портфель далеко от опасности: «В норме», «Внимание», «Опасно» или «Ликвидация». Пока автопилот сам возвращает площадку в коридор, вместо «Внимание» стоит «Автопилот действует».
 
-*How far a venue or the portfolio is from danger: Healthy, Watch, At risk or Liquidating.*
+*How far a venue or the portfolio is from danger: Healthy, Needs attention, At risk or Liquidating. While the autopilot is bringing a venue back into its band itself, Autopilot acting stands in for Needs attention.*
 
 - **Не говорим:** health factor, хелс…, фактор здоровья · *health factor*
 - **Почему:** У Crossfeed нет одного «health factor»: здоровье — это уровень из четырёх, его выводит правило решений.
@@ -282,9 +282,9 @@
 
 ### Стратегия · Strategy
 
-Готовый набор позиций и настроек автопилота, который открывается одной подписью.
+Готовый набор позиций и настроек автопилота, который открывается за несколько подписей, шаг за шагом.
 
-*A ready-made set of positions and autopilot settings that opens with one signature.*
+*A ready-made set of positions and autopilot settings, opened step by step in a few signatures.*
 
 - **Почему:** В SDK стратегия — шаблон: инструкции открытия и настройки автопилота по умолчанию. В программе стратегий нет, есть только счёт.
 

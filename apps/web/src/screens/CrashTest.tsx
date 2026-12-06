@@ -17,17 +17,20 @@ import {
   portfolio,
   type Rule,
 } from "@ballast/sdk/risk";
-import { Button, Card, Choice, type I18n, useI18n } from "@ballast/ui";
+import { Button, Card, Choice, type I18n, StatusLine, useI18n } from "@ballast/ui";
 import { useEffect, useId, useMemo, useState } from "react";
-import { ReadError, Reading, Title } from "./parts.js";
+import { EXAMPLE } from "../rpc.js";
+import { RouteLink } from "../shell.js";
+import { type Go, ReadError, Reading, Title } from "./parts.js";
 
 /** How long playing a whole scenario takes, and how often the moment moves. */
 const PLAY_FOR = 30_000;
 const TICK = 100;
 
-export function CrashTestScreen() {
+export function CrashTestScreen({ go }: { readonly go: Go }) {
   const i18n = useI18n();
-  const [scenario, setScenario] = useState<CrashScenario>("feb2026");
+  // The invented rise first: it is where the two accounts part.
+  const [scenario, setScenario] = useState<CrashScenario>("rally");
   const [rule, setRule] = useState<Rule | "failed" | null>(null);
   const [attempt, setAttempt] = useState(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a retry loads again.
@@ -51,9 +54,10 @@ export function CrashTestScreen() {
       <p>{i18n.t("crashTest.lead")}</p>
       <Choice
         legend={i18n.t("crashTest.scenario.label")}
-        options={(["feb2026", "rally"] as const).map((value) => ({
+        className="crash-scenarios"
+        options={(["rally", "feb2026"] as const).map((value) => ({
           value,
-          label: i18n.t(`crashTest.scenario.${value}`),
+          label: i18n.t(`crashTest.choice.${value}`),
         }))}
         value={scenario}
         onChange={setScenario}
@@ -70,6 +74,21 @@ export function CrashTestScreen() {
       ) : (
         <Playback key={scenario} test={test} />
       )}
+      <Card title={i18n.t("crashTest.next.title")} className="crash-next">
+        <p>{i18n.t("crashTest.next.body")}</p>
+        <div className="actions">
+          <RouteLink className="button button-primary" to={{ screen: "wallet-check" }} go={go}>
+            {i18n.t("crashTest.next.check.button")}
+          </RouteLink>
+          <RouteLink
+            className="button button-regular"
+            to={{ screen: "account", account: EXAMPLE }}
+            go={go}
+          >
+            {i18n.t("crashTest.next.example.button")}
+          </RouteLink>
+        </div>
+      </Card>
     </>
   );
 }
@@ -77,7 +96,8 @@ export function CrashTestScreen() {
 function Playback({ test }: { readonly test: CrashTest }) {
   const i18n = useI18n();
   const last = test.frames.length - 1;
-  const [minute, setMinute] = useState(0);
+  // Opened at its end, where the outcome is; playing starts it over.
+  const [minute, setMinute] = useState(last);
   const [playing, setPlaying] = useState(false);
   const sliderId = useId();
 
@@ -104,9 +124,17 @@ function Playback({ test }: { readonly test: CrashTest }) {
     );
   return (
     <div className="check-found">
-      <Card title={moment}>
+      <Card
+        title={
+          minute === 0
+            ? i18n.t("crashTest.start.title")
+            : i18n.t("crashTest.moment.title", { moment })
+        }
+      >
+        {/* What the test is about first, then the prices it ran on. */}
+        <Verdict test={test} minute={minute} events={events} />
         <Chart test={test} minute={minute} />
-        <Legend />
+        <Legend alerts={test.events.some((event) => event.event.kind === "alert")} />
         <div className="crash-controls">
           <Button
             variant="primary"
@@ -134,6 +162,15 @@ function Playback({ test }: { readonly test: CrashTest }) {
               setPlaying(false);
               setMinute(Number(event.target.value));
             }}
+            // A minute a key is hundreds of presses: ten minutes an arrow, an hour a page.
+            onKeyDown={(event) => {
+              const by = STRIDES[event.key];
+              if (by !== undefined) {
+                event.preventDefault();
+                setPlaying(false);
+                setMinute((at) => Math.max(0, Math.min(last, at + by)));
+              }
+            }}
           />
         </div>
         <p>
@@ -144,8 +181,8 @@ function Playback({ test }: { readonly test: CrashTest }) {
           <thead>
             <tr>
               <td />
-              <th scope="col">{i18n.t("crashTest.plain.title")}</th>
-              <th scope="col">{i18n.t("crashTest.guarded.title")}</th>
+              <th scope="col">{i18n.t("crashTest.account.plain")}</th>
+              <th scope="col">{i18n.t("crashTest.account.guarded")}</th>
             </tr>
           </thead>
           <tbody>
@@ -158,9 +195,6 @@ function Playback({ test }: { readonly test: CrashTest }) {
             ))}
           </tbody>
         </table>
-        {unhedged(test, frame.plain, frame) && !unhedged(test, frame.guarded, frame) ? (
-          <p className="note">{i18n.t("crashTest.unhedged.note")}</p>
-        ) : null}
       </Card>
       <Card title={i18n.t("crashTest.events.title")}>
         {events.length === 0 ? (
@@ -173,12 +207,11 @@ function Playback({ test }: { readonly test: CrashTest }) {
                 key={index}
                 className={event.event.kind === "acted" ? undefined : "tone-critical"}
               >
-                <span className="secondary">
+                <span className="crash-event-when secondary">
                   {when(test, event.minute, i18n)}
-                  {". "}
-                  {i18n.t(`crashTest.${event.account}.title`)}
-                  {". "}
-                </span>
+                  {" · "}
+                  {i18n.t(`crashTest.account.${event.account}`)}
+                </span>{" "}
                 {told(event, i18n)}
               </li>
             ))}
@@ -190,6 +223,16 @@ function Playback({ test }: { readonly test: CrashTest }) {
 }
 
 const opening = (test: CrashTest) => (test.frames[0] as CrashFrame).prices;
+
+/** How far a key moves the moment, in minutes. */
+const STRIDES: Readonly<Record<string, number>> = {
+  ArrowRight: 10,
+  ArrowUp: 10,
+  ArrowLeft: -10,
+  ArrowDown: -10,
+  PageUp: 60,
+  PageDown: -60,
+};
 
 /** Whether `account` holds crypto in JLP and no short against it. */
 function unhedged(test: CrashTest, account: Account, frame: CrashFrame): boolean {
@@ -215,9 +258,24 @@ function rows(
     [cell(frame.plain, "plain"), cell(frame.guarded, "guarded")] as const;
   const levels = (account: Account) => levelsOf(portfolio(account, test.jlp, frame.prices));
   return [
+    // Once a liquidation has left an account unhedged, what a return to the start would leave,
+    // first: its net value now owes to where prices went, not to the account.
+    ...(unhedged(test, frame.plain, frame) || unhedged(test, frame.guarded, frame)
+      ? [
+          [
+            i18n.t("crashTest.row.back"),
+            ...both((account) => i18n.usd(netValue(account, test.jlp, opening(test)))),
+          ] as const,
+        ]
+      : []),
     [
       i18n.t("account.netValue.title"),
-      ...both((account) => i18n.usd(netValue(account, test.jlp, frame.prices))),
+      ...both((account) => {
+        const value = i18n.usd(netValue(account, test.jlp, frame.prices));
+        return unhedged(test, account, frame)
+          ? i18n.t("crashTest.netValue.unhedged", { value })
+          : value;
+      }),
     ],
     [
       `${i18n.t("venue.debtLoad.label")}, ${i18n.t("venue.kamino")}`,
@@ -250,7 +308,137 @@ function rows(
           : i18n.t("crashTest.liquidations.count", { count });
       }),
     ],
+    [
+      i18n.t("crashTest.row.closest"),
+      ...both((_, name) => {
+        const first = events.find(
+          (event) => event.account === name && event.event.kind.endsWith("Liquidation"),
+        );
+        if (first === undefined) {
+          return closestText(closest(test, frame.minute, name), i18n);
+        }
+        const moment = when(test, first.minute, i18n);
+        return i18n.t("crashTest.closest.liquidated", {
+          moment: test.start === null ? moment : i18n.t("crashTest.at", { moment }),
+        });
+      }),
+    ],
   ];
+}
+
+/**
+ * How close each venue came to liquidating `name` by `minute`: Kamino's highest debt load and
+ * Phoenix's lowest margin level. Their scales don't compare, so neither is called the closer.
+ */
+function closest(
+  test: CrashTest,
+  minute: number,
+  name: CrashEvent["account"],
+): { readonly debtLoad: number; readonly marginLevel: number | null } {
+  let debtLoad = 0;
+  let marginLevel: number | null = null;
+  for (const frame of test.frames.slice(0, minute + 1)) {
+    const levels = levelsOf(portfolio(frame[name], test.jlp, frame.prices));
+    debtLoad = Math.max(debtLoad, levels.debtLoad);
+    if (levels.marginLevel !== null && levels.marginLevel > 0) {
+      marginLevel =
+        marginLevel === null ? levels.marginLevel : Math.min(marginLevel, levels.marginLevel);
+    }
+  }
+  return { debtLoad, marginLevel };
+}
+
+function closestText({ debtLoad, marginLevel }: ReturnType<typeof closest>, i18n: I18n): string {
+  const kamino = i18n.t("crashTest.closest.kamino", { level: i18n.bps(debtLoad) });
+  return marginLevel === null
+    ? kamino
+    : `${kamino} · ${i18n.t("crashTest.closest.phoenix", { level: i18n.bps(marginLevel) })}`;
+}
+
+/** Each account's outcome by `minute`, in a sentence: liquidated and at what cost, or how close it came. */
+function Verdict({
+  test,
+  minute,
+  events,
+}: {
+  readonly test: CrashTest;
+  readonly minute: number;
+  readonly events: readonly CrashEvent[];
+}) {
+  const i18n = useI18n();
+  const frame = test.frames[minute] ?? (test.frames[0] as CrashFrame);
+  const outcome = (name: CrashEvent["account"]) => {
+    const liquidations = events.filter(
+      (event) => event.account === name && event.event.kind.endsWith("Liquidation"),
+    );
+    const first = liquidations[0];
+    if (first !== undefined) {
+      const cost = liquidations.reduce(
+        (sum, { event }) =>
+          sum +
+          (event.kind === "phoenixLiquidation"
+            ? event.closed.cost
+            : event.kind === "kaminoLiquidation"
+              ? event.liquidation.seized - event.liquidation.repaid
+              : 0n),
+        0n,
+      );
+      const moment = when(test, first.minute, i18n);
+      return {
+        tone: "critical" as const,
+        text: i18n.t("crashTest.verdict.liquidated.body", {
+          venue: i18n.t(
+            first.event.kind === "phoenixLiquidation" ? "venue.phoenix" : "venue.kamino",
+          ),
+          moment: test.start === null ? moment : i18n.t("crashTest.at", { moment }),
+          cost: i18n.usd(cost),
+        }),
+        unhedged: unhedged(test, frame[name], frame),
+      };
+    }
+    if (name === "guarded") {
+      return {
+        tone: "good" as const,
+        text: i18n.t("crashTest.verdict.guarded.body", {
+          count: events.filter((event) => event.account === name && event.event.kind === "acted")
+            .length,
+        }),
+        unhedged: false,
+      };
+    }
+    return {
+      tone: "good" as const,
+      text: i18n.t("crashTest.verdict.safe.body", {
+        closest: closestText(closest(test, minute, name), i18n),
+      }),
+      unhedged: false,
+    };
+  };
+  const sides = (["plain", "guarded"] as const).map((name) => ({ name, ...outcome(name) }));
+  // From history, where neither was liquidated: said, so that a draw doesn't read as no case.
+  const draw =
+    test.start !== null &&
+    minute === test.frames.length - 1 &&
+    sides.every((side) => side.tone === "good");
+  return (
+    <section className="crash-verdict" aria-label={i18n.t("crashTest.verdict.title")}>
+      {sides.map(({ name, tone, text, unhedged: bare }) => (
+        <div key={name} className="crash-verdict-side">
+          <p className="crash-verdict-title">{i18n.t(`crashTest.account.${name}`)}</p>
+          <StatusLine tone={tone}>{text}</StatusLine>
+          {bare ? (
+            <p>
+              {i18n.t("crashTest.unhedged.body", {
+                now: i18n.usd(netValue(frame[name], test.jlp, frame.prices)),
+                back: i18n.usd(netValue(frame[name], test.jlp, opening(test))),
+              })}
+            </p>
+          ) : null}
+        </div>
+      ))}
+      {draw ? <p className="crash-verdict-note">{i18n.t("crashTest.verdict.same.note")}</p> : null}
+    </section>
+  );
 }
 
 /** What happened, in the words the overview's crash line uses for the autopilot's actions. */
@@ -298,7 +486,7 @@ function Chart({ test, minute }: { readonly test: CrashTest; readonly minute: nu
   const i18n = useI18n();
   const clipId = useId();
   const last = test.frames.length - 1;
-  const { line, area, start } = useMemo(() => {
+  const { line, area, start, low, high } = useMemo(() => {
     const prices = test.frames.map((frame) => Number(frame.prices.sol));
     const low = Math.min(...prices);
     const span = Math.max(...prices) - low || 1;
@@ -313,65 +501,90 @@ function Chart({ test, minute }: { readonly test: CrashTest; readonly minute: nu
       line: points,
       area: `0,${HEIGHT - 24} ${points} ${WIDTH},${HEIGHT - 24}`,
       start: y(prices[0] ?? low),
+      low,
+      high: low + span,
     };
   }, [test, last]);
+  const price = (value: number) => i18n.usd(BigInt(Math.round(value)));
   const x = (at: number) => (at / last) * WIDTH;
   return (
     <div className="crash-plot">
       {/* The rows of marks, named where they are; the legend says the same in words. */}
-      <p className="label" aria-hidden="true">
-        {i18n.t("crashTest.plain.title")}
+      <p className="crash-lane" aria-hidden="true">
+        {i18n.t("crashTest.account.plain")}
       </p>
-      <svg
-        className="crash-chart"
-        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-        preserveAspectRatio="none"
-        role="img"
-        aria-label={i18n.t("crashTest.chart.label")}
-      >
-        <clipPath id={clipId}>
-          <rect x={0} y={0} width={x(minute)} height={HEIGHT} />
-        </clipPath>
-        <line className="crash-start" x1={0} x2={WIDTH} y1={start} y2={start} />
-        <polyline className="crash-line" points={line} />
-        {/* What has played: the price so far, over its ground. */}
-        <g clipPath={`url(#${clipId})`}>
-          <polygon className="crash-area" points={area} />
-          <polyline className="crash-line is-played" points={line} />
-        </g>
-        {test.events.map((event, index) => (
-          <line
-            // biome-ignore lint/suspicious/noArrayIndexKey: the events never change.
-            key={index}
-            className={[
-              "crash-mark",
-              event.event.kind === "acted" ? null : "is-liquidation",
-              event.minute > minute ? "is-ahead" : null,
-            ]
-              .filter(Boolean)
-              .join(" ")}
-            x1={x(event.minute)}
-            x2={x(event.minute)}
-            y1={event.account === "plain" ? 2 : HEIGHT - 18}
-            y2={event.account === "plain" ? 18 : HEIGHT - 2}
-          />
-        ))}
-        <line className="crash-cursor" x1={x(minute)} x2={x(minute)} y1={0} y2={HEIGHT} />
-      </svg>
-      <p className="label" aria-hidden="true">
-        {i18n.t("crashTest.guarded.title")}
+      <div className="crash-frame">
+        <svg
+          className="crash-chart"
+          viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+          preserveAspectRatio="none"
+          role="img"
+          aria-label={i18n.t("crashTest.chart.label")}
+        >
+          <clipPath id={clipId}>
+            <rect x={0} y={0} width={x(minute)} height={HEIGHT} />
+          </clipPath>
+          <line className="crash-start" x1={0} x2={WIDTH} y1={start} y2={start} />
+          <polyline className="crash-line" points={line} />
+          {/* What has played: the price so far, over its ground. */}
+          <g clipPath={`url(#${clipId})`}>
+            <polygon className="crash-area" points={area} />
+            <polyline className="crash-line is-played" points={line} />
+          </g>
+          {test.events.map((event, index) => (
+            <line
+              // biome-ignore lint/suspicious/noArrayIndexKey: the events never change.
+              key={index}
+              className={[
+                "crash-mark",
+                event.event.kind === "acted"
+                  ? null
+                  : event.event.kind === "alert"
+                    ? "is-alert"
+                    : "is-liquidation",
+                event.minute > minute ? "is-ahead" : null,
+              ]
+                .filter(Boolean)
+                .join(" ")}
+              x1={x(event.minute)}
+              x2={x(event.minute)}
+              y1={event.account === "plain" ? 2 : HEIGHT - 18}
+              y2={event.account === "plain" ? 18 : HEIGHT - 2}
+            />
+          ))}
+          <line className="crash-cursor" x1={x(minute)} x2={x(minute)} y1={0} y2={HEIGHT} />
+        </svg>
+        {/* SOL's highest and lowest price: the line's scale, beside it. */}
+        <span className="crash-price is-high" aria-hidden="true">
+          {i18n.t("crashTest.axis.sol", { price: price(high) })}
+        </span>
+        <span className="crash-price is-low" aria-hidden="true">
+          {i18n.t("crashTest.axis.sol", { price: price(low) })}
+        </span>
+      </div>
+      <p className="crash-lane" aria-hidden="true">
+        {i18n.t("crashTest.account.guarded")}
+      </p>
+      <p className="crash-axis" aria-hidden="true">
+        <span>{test.start === null ? i18n.t("crashTest.axis.start") : when(test, 0, i18n)}</span>
+        <span>{when(test, Math.round(last / 2), i18n)}</span>
+        <span>{when(test, last, i18n)}</span>
       </p>
     </div>
   );
 }
 
-/** What the chart's line and marks are; the marks' colors are the chart's own classes. */
-function Legend() {
+/**
+ * What the chart's line and marks are; the marks' colors are the chart's own classes. The
+ * owner's alert is listed only where the scenario has one.
+ */
+function Legend({ alerts }: { readonly alerts: boolean }) {
   const i18n = useI18n();
+  const keys = ["price", "acted", "liquidation", ...(alerts ? (["alert"] as const) : [])] as const;
   return (
     <div className="crash-legend note">
       <ul>
-        {(["price", "acted", "liquidation"] as const).map((key) => (
+        {keys.map((key) => (
           <li key={key}>
             <span className={`crash-key crash-key-${key}`} aria-hidden="true" />
             {i18n.t(`crashTest.legend.${key}`)}

@@ -5,14 +5,13 @@
  */
 import { type MessageKey, TERM_IDS } from "@ballast/copy";
 import { useI18n } from "@ballast/ui";
-import { REPOSITORY } from "../shell.js";
+import { ISSUES, REPOSITORY } from "../shell.js";
 import { Title } from "./parts.js";
 
 const RISKS = [
   "disclosure.notGuaranteed",
   "disclosure.venueRisk",
   "disclosure.estimates",
-  "disclosure.gap",
   "disclosure.hedgeDrift",
   "disclosure.upgrades",
 ] as const satisfies readonly MessageKey[];
@@ -21,7 +20,7 @@ const RISKS = [
 export function Risks() {
   const i18n = useI18n();
   return (
-    <ul>
+    <ul className="help-lines">
       {RISKS.map((key) => (
         <li key={key}>{i18n.t(key)}</li>
       ))}
@@ -31,6 +30,17 @@ export function Risks() {
 
 /** The sections, in the order of the page: the name in the address, the title, the lines. */
 const SECTIONS = [
+  // What is real comes first: it is what a visitor must know before trusting the rest.
+  [
+    "real",
+    "help.whatIsReal.title",
+    [
+      "help.whatIsReal.program.body",
+      "help.whatIsReal.check.body",
+      "help.whatIsReal.model.body",
+      "help.whatIsReal.audit.body",
+    ],
+  ],
   [
     "autopilot",
     "help.howAutopilotWorks.title",
@@ -56,21 +66,12 @@ const SECTIONS = [
     ],
   ],
   [
-    "real",
-    "help.whatIsReal.title",
-    [
-      "help.whatIsReal.program.body",
-      "help.whatIsReal.check.body",
-      "help.whatIsReal.model.body",
-      "help.whatIsReal.audit.body",
-    ],
-  ],
-  [
     "exit",
     "help.closeWithoutUs.title",
     ["help.closeWithoutUs.tool.body", "help.closeWithoutUs.needs.body"],
   ],
   ["program", "help.program.title", ["help.program.pending.body"]],
+  ["report", "help.report.title", ["help.report.code.body", "help.report.phrase.body"]],
 ] as const satisfies readonly (readonly [string, MessageKey, readonly MessageKey[]])[];
 
 const GLOSSARY = "glossary";
@@ -105,6 +106,12 @@ export function Help() {
             <p>
               <a href={REPOSITORY} rel="noreferrer">
                 {i18n.t("footer.code")}
+              </a>
+            </p>
+          ) : id === "report" ? (
+            <p>
+              <a href={ISSUES} rel="noreferrer">
+                {i18n.t("footer.report")}
               </a>
             </p>
           ) : null}

@@ -108,6 +108,9 @@ export function useHistory(account: Address | typeof EXAMPLE): [HistoryState, ()
   return [state, more];
 }
 
+/** The address the example's bot sends the autopilot's remedies from. */
+export const EXAMPLE_BOT = "CrossfeedBot1111111111111111111111111111111" as Address;
+
 /** The size unit the example's orders are in: a base lot is a ten-thousandth of a token. */
 const EXAMPLE_LOTS = 4;
 
@@ -140,13 +143,18 @@ export function exampleHistory(now: number): HistoryTransaction[] {
     amount,
     queued: false,
   });
-  const shorts = (["sol", "btc", "eth"] as const).map((asset, assetId) => ({
+  // Phoenix's asset ids are SOL 0, BTC 1, ETH 2; the orders go in the order the overview
+  // lists the positions.
+  const lot = 10n ** BigInt(9 - EXAMPLE_LOTS);
+  const nearest = (amount: bigint) =>
+    amount < 0n ? -((-amount + lot / 2n) / lot) : (amount + lot / 2n) / lot;
+  const shorts = (["sol", "eth", "btc"] as const).map((asset) => ({
     name: "OrderSent",
     action: "placed",
-    assetId,
+    assetId: { sol: 0, btc: 1, eth: 2 }[asset],
     side: "sell",
-    // The model counts billionths of a token.
-    baseLots: -model.positions[asset].size / 10n ** BigInt(9 - EXAMPLE_LOTS),
+    // The model counts billionths of a token, rounded to a lot as the overview rounds it.
+    baseLots: nearest(-model.positions[asset].size),
   }));
   /** The margin level `level` (in hundredths of the maintenance margin) with `debt` more owed. */
   const seen = (level: bigint, debt: bigint) => ({
@@ -165,7 +173,7 @@ export function exampleHistory(now: number): HistoryTransaction[] {
     return {
       name: "Protected",
       remedy: tag,
-      caller: "CrossfeedBot1111111111111111111111111111111" as Address,
+      caller: EXAMPLE_BOT,
       amount,
       fractionBps: 0,
       queued: false,
@@ -175,6 +183,9 @@ export function exampleHistory(now: number): HistoryTransaction[] {
   };
   const first = moved(590n, 900n);
   const second = moved(595n, 900n);
+  // The owner's own JLP goes in first; the rest is JLP the loan bought, added once borrowed.
+  const ownJlp = model.jlp / 1_000n / 2n;
+  const boughtJlp = model.jlp / 1_000n - ownJlp;
   // Oldest first here, as the events' numbers go; the screen wants the newest first.
   return [
     at(2_880, [
@@ -182,11 +193,12 @@ export function exampleHistory(now: number): HistoryTransaction[] {
       { name: "VenueOpened", venue: "kamino", reopened: false },
       { name: "VenueOpened", venue: "phoenix", reopened: false },
     ]),
-    at(2_876, [funds("depositCollateral", JLP_MINT, model.jlp / 1_000n)]),
+    at(2_876, [funds("depositCollateral", JLP_MINT, ownJlp)]),
     at(2_874, [
       funds("borrow", USDC_MINT, model.debt),
       funds("depositMargin", USDC_MINT, model.margin),
     ]),
+    at(2_873, [funds("depositCollateral", JLP_MINT, boughtJlp)]),
     at(2_872, shorts),
     at(1_900, [remedy(INSTRUCTION_TAG.topUpTrading, 590n, 900n, 0n)]),
     at(1_500, [remedy(INSTRUCTION_TAG.topUpTrading, 595n, 900n, first)]),

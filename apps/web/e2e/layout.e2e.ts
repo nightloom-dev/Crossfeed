@@ -29,7 +29,7 @@ for (const [device, viewport] of WIDTHS) {
 
     test("the crash test where the plain account is liquidated", async ({ page }) => {
       await open(page, "/crash-test");
-      await page.getByRole("radio", { name: "An invented 25% rise in 12 hours" }).check();
+      await page.getByRole("radio", { name: "Invented: a 25% rise in 12 hours" }).check();
       await page.getByRole("slider").fill("500");
       expect(await page.evaluate(layoutProblems)).toEqual([]);
     });

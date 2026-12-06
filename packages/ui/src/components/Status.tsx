@@ -39,13 +39,22 @@ export function HealthBadge({
   );
 }
 
-/** "Autopilot acting", with the activity indicator. */
-export function AutopilotActing() {
+/**
+ * "Autopilot acting", or `label`, with the activity indicator; as a `badge`, in place of the
+ * health badge while the autopilot is handling what took a venue out of its band.
+ */
+export function AutopilotActing({
+  label,
+  badge,
+}: {
+  readonly label?: string;
+  readonly badge?: "header" | "card";
+} = {}) {
   const i18n = useI18n();
   return (
-    <span className="acting">
+    <span className={badge === undefined ? "acting" : `badge badge-${badge} tone-info`}>
       <Spinner />
-      <span>{i18n.t("health.autopilotActing")}</span>
+      <span>{label ?? i18n.t("health.autopilotActing")}</span>
     </span>
   );
 }

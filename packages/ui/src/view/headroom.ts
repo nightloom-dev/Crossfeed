@@ -3,7 +3,8 @@
  * the hero number, the summary and the comparison, the bars on a shared axis and the
  * same values as a table. Components only draw what these functions return.
  */
-import type { Headroom } from "@ballast/sdk/risk";
+import type { Mode } from "@ballast/math";
+import type { Headroom, RiskMap, Venue, WhatIf } from "@ballast/sdk/risk";
 import type { I18n } from "../i18n.js";
 
 /** How far the model looks: a move of ±90%. Past it, headroom is "beyond". */
@@ -43,6 +44,15 @@ export function signedBound(value: Bound, i18n: I18n): string {
   return value.range === "beyond" ? i18n.t("common.beyond", { value: text }) : text;
 }
 
+/**
+ * A move where a label says its direction (the hero, the header, a preview's cell): its size
+ * without a sign, rounded towards zero; beyond the search, "over 90%".
+ */
+export function shortBound(value: Bound, i18n: I18n): string {
+  const text = i18n.bps(Math.abs(value.move), { rounding: "towardZero" });
+  return value.range === "beyond" ? i18n.t("common.over", { value: text }) : text;
+}
+
 /** A move in a sentence: its size without a sign, the direction said in words. */
 export function unsignedBound(value: Bound, i18n: I18n): string {
   return i18n.bps(Math.abs(value.move), { rounding: "towardZero" });
@@ -67,9 +77,13 @@ export function boundsOf(headroom: Headroom): Bounds {
 
 /** The card's words. */
 export interface HeadroomWords {
-  /** The hero number: the rise, then the fall. */
+  /** The rise, then the fall, signed: "+45%", "beyond −90%". */
   readonly hero: readonly [up: string, down: string];
-  /** The header's line, "Headroom: +45% / −58%". */
+  /** How far crypto can fall, without a sign: "58%", "over 90%". */
+  readonly fall: string;
+  /** How far crypto can rise, without a sign. */
+  readonly rise: string;
+  /** The header's line, "Headroom: fall 58% · rise 45%". */
   readonly header: string;
   /** The caption: the whole chart in one sentence. */
   readonly summary: string;
@@ -80,9 +94,13 @@ export interface HeadroomWords {
 export function headroomWords(headroom: Headroom, i18n: I18n): HeadroomWords {
   const { up, down, kamino, phoenix } = boundsOf(headroom);
   const hero = [signedBound(up, i18n), signedBound(down, i18n)] as const;
+  const fall = shortBound(down, i18n);
+  const rise = shortBound(up, i18n);
   return {
     hero,
-    header: i18n.t("header.headroom", { up: hero[0], down: hero[1] }),
+    fall,
+    rise,
+    header: i18n.t("header.headroom", { down: fall, up: rise }),
     summary: i18n.t("headroom.summary", {
       up: unsignedBound(up, i18n),
       upRange: up.range,
@@ -223,7 +241,14 @@ export interface End {
   readonly placement: "outside" | "inside";
 }
 
-export type BarId = "portfolio" | "kamino" | "phoenix";
+export type BarId = "today" | "portfolio" | "kamino" | "phoenix";
+
+/** The reader's own position today, without Ballast: where it liquidates each way. */
+/** Where the reader's own position liquidates on each side; `null` where it never does. */
+export interface Today {
+  readonly down: Bound | null;
+  readonly up: Bound | null;
+}
 
 export interface Bar {
   readonly id: BarId | "before" | "after";
@@ -264,11 +289,38 @@ function endOf(
   };
 }
 
-/** The bars for `bounds` on `axis`, for a scale `width` pixels wide. */
-export function barsFor(bounds: Bounds, axis: Axis, width: number, i18n: I18n): readonly Bar[] {
+/**
+ * What the venues' own rows are called: each venue "alone" on an account's screens; where the
+ * reader's own position is beside them (the wallet check), the same portfolio's venue "with
+ * no autopilot", so the two are not taken for one.
+ */
+export type AloneLabel = "alone" | "noAutopilot";
+
+const ALONE_KEYS = { alone: "headroom.alone", noAutopilot: "headroom.noAutopilot" } as const;
+
+/** The bars for `bounds` on `axis`, for a scale `width` pixels wide; `today`'s first. */
+export function barsFor(
+  bounds: Bounds,
+  axis: Axis,
+  width: number,
+  i18n: I18n,
+  alone: AloneLabel = "alone",
+  today: Today | null = null,
+): readonly Bar[] {
   const end = (value: Bound | null, side: "left" | "right") =>
     endOf(value, side, axis, width, i18n);
   return [
+    ...(today === null
+      ? []
+      : [
+          {
+            id: "today" as const,
+            label: i18n.t("headroom.today.label"),
+            tone: "context" as const,
+            from: end(today.down, "left"),
+            to: end(today.up, "right"),
+          },
+        ]),
     {
       id: "portfolio",
       label: i18n.t("headroom.withBallast"),
@@ -278,14 +330,14 @@ export function barsFor(bounds: Bounds, axis: Axis, width: number, i18n: I18n): 
     },
     {
       id: "kamino",
-      label: i18n.t("headroom.alone", { venue: i18n.t("venue.kamino") }),
+      label: i18n.t(ALONE_KEYS[alone], { venue: i18n.t("venue.kamino") }),
       tone: "context",
       from: end(bounds.kamino, "left"),
       to: end(null, "right"),
     },
     {
       id: "phoenix",
-      label: i18n.t("headroom.alone", { venue: i18n.t("venue.phoenix") }),
+      label: i18n.t(ALONE_KEYS[alone], { venue: i18n.t("venue.phoenix") }),
       tone: "context",
       from: end(null, "left"),
       to: end(bounds.phoenix, "right"),
@@ -333,9 +385,24 @@ export interface HeadroomRow {
 }
 
 /** The same values as a table: rows for the portfolio and each venue, columns for each direction. */
-export function headroomRows(bounds: Bounds, i18n: I18n): readonly HeadroomRow[] {
+export function headroomRows(
+  bounds: Bounds,
+  i18n: I18n,
+  alone: AloneLabel = "alone",
+  today: Today | null = null,
+): readonly HeadroomRow[] {
   const never = i18n.t("headroom.table.noLiquidation");
   return [
+    ...(today === null
+      ? []
+      : [
+          {
+            id: "today" as const,
+            label: i18n.t("headroom.today.label"),
+            fall: today.down === null ? never : signedBound(today.down, i18n),
+            rise: today.up === null ? never : signedBound(today.up, i18n),
+          },
+        ]),
     {
       id: "portfolio",
       label: i18n.t("headroom.withBallast"),
@@ -344,15 +411,113 @@ export function headroomRows(bounds: Bounds, i18n: I18n): readonly HeadroomRow[]
     },
     {
       id: "kamino",
-      label: i18n.t("headroom.alone", { venue: i18n.t("venue.kamino") }),
+      label: i18n.t(ALONE_KEYS[alone], { venue: i18n.t("venue.kamino") }),
       fall: signedBound(bounds.kamino, i18n),
       rise: never,
     },
     {
       id: "phoenix",
-      label: i18n.t("headroom.alone", { venue: i18n.t("venue.phoenix") }),
+      label: i18n.t(ALONE_KEYS[alone], { venue: i18n.t("venue.phoenix") }),
       fall: never,
       rise: signedBound(bounds.phoenix, i18n),
     },
   ];
+}
+
+/** What happens just past an edge of the headroom. */
+export type PastEdge = "reduceTrading" | "reduceLending" | "noRemedy" | "liquidation";
+
+/** One side of the headroom: what happens past its edge, and where a venue liquidates. */
+export interface EdgeView {
+  readonly side: "fall" | "rise";
+  /** The edge, unsigned, as a sentence says it. */
+  readonly move: string;
+  readonly past: PastEdge;
+  /** The venue that liquidates, for `liquidation`. */
+  readonly venue: Venue | null;
+  /**
+   * With the autopilot acting and the edge not a liquidation: where a venue still liquidates
+   * on this side, or `null` if none does within the model's ±90%.
+   */
+  readonly later: { readonly move: string; readonly venue: Venue } | null;
+}
+
+/**
+ * Past each edge that lies within ±90%: what the autopilot does, or which venue liquidates,
+ * so the hero's two numbers say what they bound.
+ */
+export function edgesOf(risk: RiskMap, mode: Mode, i18n: I18n): readonly EdgeView[] {
+  const edges: EdgeView[] = [];
+  for (const direction of [-1, 1] as const) {
+    const edge = direction < 0 ? risk.headroom.down : risk.headroom.up;
+    if (edge === null) {
+      continue;
+    }
+    const side = direction < 0 ? "fall" : "rise";
+    const ownVenue: Venue = direction < 0 ? "kamino" : "phoenix";
+    const outward = risk.whatIf
+      .filter((point) => point.move * direction > 0)
+      .sort((a, b) => Math.abs(a.move) - Math.abs(b.move));
+    const move = unsignedBound(bound(edge, direction), i18n);
+    if (mode !== "protect") {
+      edges.push({ side, move, past: "liquidation", venue: ownVenue, later: null });
+      continue;
+    }
+    const first = outward.find((point) => point.beyond);
+    const past = first === undefined ? "noRemedy" : pastOf(first);
+    const venue =
+      past === "liquidation" && first !== undefined ? (first.liquidated[0] ?? null) : null;
+    const liquidating = outward.find((point) => point.liquidated.length > 0);
+    const later =
+      past === "liquidation" || liquidating === undefined
+        ? null
+        : {
+            move: unsignedBound(bound(liquidating.move, direction), i18n),
+            venue: liquidating.liquidated[0] ?? ownVenue,
+          };
+    edges.push({ side, move, past, venue, later });
+  }
+  return edges;
+}
+
+function pastOf(point: WhatIf): PastEdge {
+  if (point.liquidated.length > 0) {
+    return "liquidation";
+  }
+  const kinds = point.actions.map((action) => action.kind);
+  return kinds.includes("noRemedy")
+    ? "noRemedy"
+    : kinds.includes("reduceTrading")
+      ? "reduceTrading"
+      : kinds.includes("reduceLending")
+        ? "reduceLending"
+        : "noRemedy";
+}
+
+/** An edge in words: one sentence, and one more for a liquidation further out. */
+export function edgeLine(edge: EdgeView, i18n: I18n): string {
+  const venue = (id: Venue) => i18n.t(id === "kamino" ? "venue.kamino" : "venue.phoenix");
+  const first =
+    edge.past === "liquidation"
+      ? i18n.t("headroom.past.liquidation.note", {
+          side: edge.side,
+          move: edge.move,
+          venue: venue(edge.venue ?? (edge.side === "fall" ? "kamino" : "phoenix")),
+        })
+      : i18n.t(`headroom.past.${edge.past}.note`, { side: edge.side, move: edge.move });
+  if (edge.past === "liquidation") {
+    return first;
+  }
+  const then =
+    edge.later === null
+      ? i18n.t("headroom.past.noLiquidation.note", {
+          side: edge.side,
+          move: i18n.bps(SEARCH_LIMIT),
+        })
+      : i18n.t("headroom.past.later.note", {
+          side: edge.side,
+          move: edge.later.move,
+          venue: venue(edge.later.venue),
+        });
+  return `${first} ${then}`;
 }

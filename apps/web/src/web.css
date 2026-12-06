@@ -87,10 +87,240 @@ main {
   min-width: 0;
 }
 
-.account-note {
-  color: var(--color-ink-secondary);
-  font-size: var(--text-small-size);
+/*
+ * Wider: how fresh stands at the row's end, beside the way out, so that its changing width
+ * moves nothing else; its digits are of one width.
+ */
+@media (min-width: 37.5em) {
+  .account-meta {
+    margin-inline-start: auto;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .account-meta ~ .account-close {
+    margin-inline-start: 0;
+  }
+}
+
+/* Someone else's account: said beside whose it is, in the header that stays on screen. */
+.view-only {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-full);
+  color: var(--color-ink-primary);
+  font-size: var(--text-caption-size);
   line-height: var(--text-small-line);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+/*
+ * On a phone the header is two lines, in the markup's order: whose and how fresh, then the
+ * health and the headroom beside the way out.
+ */
+@media (max-width: 37.49em) {
+  .account-header-inner {
+    grid-template-areas:
+      "id fresh"
+      "state close";
+    gap: var(--space-1) var(--space-3);
+  }
+
+  .account-meta {
+    justify-content: flex-end;
+    text-align: end;
+  }
+
+  .account-close {
+    align-self: center;
+  }
+
+  .account-state {
+    gap: var(--space-0-5) var(--space-2);
+  }
+}
+
+/* The name, and beside it (under it on a phone) that the program isn't live yet. */
+.brand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.preview-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--color-status-info-tint);
+  color: var(--color-ink-primary);
+  font-size: var(--text-caption-size);
+  line-height: 1.125rem;
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+@media (min-width: 37.5em) {
+  .brand {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .preview-badge {
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-full);
+    line-height: var(--text-caption-line);
+  }
+}
+
+/*
+ * In the column of the screen it heads: no wider than its text, and as far from what follows
+ * as the screen's other blocks are from each other.
+ */
+.preview-note {
+  max-width: 44rem;
+}
+
+/* The site's pages beside an account's sections: set apart by a rule. */
+.nav-top-gap {
+  align-self: stretch;
+  width: 1px;
+  margin: var(--space-1) var(--space-2);
+  background: var(--color-border-subtle);
+}
+
+/* The connected wallet: its address opens a menu. */
+.web-wallet {
+  position: relative;
+}
+
+.wallet-toggle {
+  gap: var(--space-2);
+}
+
+.wallet-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-full);
+  background: var(--color-status-good-mark);
+}
+
+.wallet-menu {
+  position: absolute;
+  inset-block-start: calc(100% + var(--space-1));
+  inset-inline-end: 0;
+  z-index: var(--layer-overlay);
+  display: flex;
+  flex-direction: column;
+  min-width: 12rem;
+  padding: var(--space-1);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-raised);
+  box-shadow: var(--shadow-overlay);
+  list-style: none;
+}
+
+.wallet-menu[hidden] {
+  display: none;
+}
+
+.wallet-menu a,
+.wallet-menu button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-ink-primary);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.wallet-menu a:hover,
+.wallet-menu button:hover {
+  background: var(--color-bg-hover);
+}
+
+.wallet-menu .icon {
+  color: var(--color-ink-secondary);
+}
+
+.wallet-toggle[aria-expanded="true"] > .icon {
+  transform: rotate(180deg);
+}
+
+/* A look at an account without a wallet. */
+.look {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: 44rem;
+  margin-top: var(--space-8);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+/* A card's ways on, as quiet links in a row, their text in line with the card's. */
+.card-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+
+/* A quiet link-button first in the row lines its text up with the card's, not its padding. */
+.card-links > .button-quiet:first-child,
+.actions > .button-quiet:first-child {
+  margin-inline-start: calc(-1 * var(--space-2));
+}
+
+/*
+ * A quiet link-button lines its text up with the column, not its padding, on whichever row
+ * it wraps to; beside another button the gap to its text stays the row's.
+ */
+.look .actions > .button-quiet,
+.connect-wallets > .button-quiet {
+  margin-inline-start: calc(-1 * var(--space-2));
+}
+
+/* The wallet check's own screen: a title, what it does, the address, an example. */
+.check-start {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.look-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: 36rem;
+}
+
+.look-field {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.look-field > .field {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+/* An address reads from its start, in the monospace that tells 0 from O. */
+.look-address {
+  text-align: start;
+  font-family: var(--font-mono);
 }
 
 .site-footer {
@@ -120,9 +350,37 @@ main {
   font-weight: var(--weight-semibold);
 }
 
+.site-footer-claim {
+  flex: 1 1 16rem;
+}
+
+/* The site's pages, from any page: two columns on a phone, one line on a wide screen. */
+.site-footer-nav {
+  flex: 1 1 100%;
+}
+
+.site-footer-nav ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--space-4);
+  list-style: none;
+}
+
+.site-footer-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
 @media (min-width: 37.5em) {
-  .site-footer-inner > a {
-    margin-inline-start: auto;
+  .site-footer-nav ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-6);
+  }
+
+  .site-footer-nav a {
+    min-height: 2rem;
   }
 }
 
@@ -583,8 +841,9 @@ main {
   gap: var(--space-3) var(--space-6);
 }
 
-/* A form reads best in a column no wider than a line of text. */
-.screen-form {
+/* A form, or a screen of text, reads best in a column no wider than a line of text. */
+.screen-form,
+.screen-text {
   width: 100%;
   max-width: 44rem;
 }
@@ -602,6 +861,16 @@ main {
 
 .help-lines {
   gap: var(--space-2);
+  padding-inline-start: 1.25em;
+}
+
+/* A section's heading a step below the page's own. */
+.help-section h2,
+.look h2 {
+  font-size: var(--text-title-size);
+  line-height: var(--text-title-line);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-heading);
 }
 
 .help {
@@ -615,17 +884,31 @@ main {
 }
 
 .help-contents {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0 var(--space-4);
+  max-width: 48rem;
   list-style: none;
 }
 
-/* A link of the contents is a target of its own on a phone: 44 px. */
+/* A link of the contents is a target of its own: 44 px on a phone, a line of text wider. */
 .help-contents a {
   display: inline-flex;
   align-items: center;
-  min-height: 2.75rem;
+  min-height: 2rem;
+}
+
+/* On a phone two columns: one link a line would fill the first screen. */
+@media (max-width: 37.49em) {
+  .help-contents {
+    grid-template-columns: 1fr 1fr;
+    font-size: var(--text-small-size);
+    line-height: var(--text-small-line);
+  }
+
+  .help-contents a {
+    min-height: 2.75rem;
+  }
 }
 
 .help-glossary dt {
@@ -640,6 +923,14 @@ main {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+}
+
+/* The form's fields are a fieldset only so that they lock together while the wallet asks. */
+fieldset.owner-form-asks {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .owner-form {
@@ -669,7 +960,8 @@ main {
 }
 
 @media (min-width: 60em) {
-  .screen-form:has(.owner-form) {
+  .screen-form:has(.owner-form),
+  .screen-form:has(> .screen-split) {
     max-width: none;
   }
 
@@ -727,13 +1019,15 @@ main {
 
 /* ---- Close everything */
 
-.close-figure {
-  font-size: var(--text-display-size);
-  line-height: var(--text-display-line);
-  font-weight: var(--weight-semibold);
+/* What comes back, what goes out, and under a line what's left: the sum reads by eye. */
+.close-sum .close-total {
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-line);
+}
+
+.close-sum .close-total dd {
+  font-size: var(--text-title-size);
   letter-spacing: var(--tracking-figure);
-  font-variant-numeric: tabular-nums;
-  text-wrap: balance;
 }
 
 .card-close .label {
@@ -822,8 +1116,20 @@ main {
 }
 
 .settings-changes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
   margin: var(--space-2) 0 var(--space-4);
   padding-inline-start: var(--space-5);
+}
+
+.settings-changes li {
+  max-width: 70ch;
+}
+
+.settings-default {
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-line);
 }
 
 .close-reason {
@@ -857,7 +1163,7 @@ main {
 }
 
 .close-step-number {
-  grid-row: span 2;
+  grid-row: span 4;
   display: grid;
   place-items: center;
   width: 1.5rem;
@@ -872,6 +1178,35 @@ main {
 
 .close-steps .step-label {
   font-weight: var(--weight-medium);
+}
+
+/* During the run: what's done, the step now, and what's next, each said by a tag too. */
+.close-steps li > :not(.close-step-number) {
+  grid-column: 2;
+}
+
+.close-steps .step-label .tag {
+  margin-inline-start: var(--space-2);
+  font-weight: var(--weight-regular);
+}
+
+.close-steps li.is-done .close-step-number {
+  border-color: var(--color-status-good-mark);
+  color: var(--color-status-good-fg);
+}
+
+.close-steps li.is-now .close-step-number {
+  border-width: 2px;
+  border-color: var(--color-accent-fg);
+  color: var(--color-ink-primary);
+}
+
+.close-steps li.is-next {
+  color: var(--color-ink-secondary);
+}
+
+.close-step-ask {
+  margin-top: var(--space-2);
 }
 
 /* Two pages of one section: links, since each has an address. */
@@ -935,6 +1270,10 @@ main {
   margin-top: var(--space-4);
 }
 
+.preview-note + .check-found {
+  margin-top: 0;
+}
+
 .check-verdict {
   margin-top: var(--space-2);
 }
@@ -974,7 +1313,8 @@ main {
 }
 
 .crash-key-acted,
-.crash-key-liquidation {
+.crash-key-liquidation,
+.crash-key-alert {
   width: 0;
   height: 0.875rem;
   border-top: 0;
@@ -985,15 +1325,100 @@ main {
   border-inline-start: 3px solid var(--color-status-critical-mark);
 }
 
+.crash-key-alert {
+  border-inline-start: 3px dashed var(--color-status-warning-mark);
+}
+
 .crash-chart * {
   vector-effect: non-scaling-stroke;
   fill: none;
+}
+
+/* Each account's outcome so far, side by side where there is room. */
+.crash-verdict {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  margin-block: var(--space-4);
+}
+
+/* Two accounts, two columns, whatever spans under them. */
+@media (min-width: 36em) {
+  .crash-verdict {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.crash-verdict-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.crash-verdict-title {
+  font-weight: var(--weight-semibold);
 }
 
 .crash-plot {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+}
+
+/* Which account's marks run along a side of the chart: words, not an axis title. */
+.crash-lane {
+  color: var(--color-ink-secondary);
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-line);
+}
+
+.crash-frame {
+  position: relative;
+}
+
+/* SOL's highest and lowest price, at the chart's left edge. */
+.crash-price {
+  position: absolute;
+  left: 0;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-raised);
+  color: var(--color-ink-secondary);
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.crash-price.is-high {
+  top: 1.25rem;
+}
+
+.crash-price.is-low {
+  bottom: 1.5rem;
+}
+
+/* The time: start, middle and end of the scenario. */
+.crash-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--color-ink-secondary);
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-line);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 37.49em) {
+  .crash-axis > :nth-child(2) {
+    display: none;
+  }
+}
+
+.crash-verdict-note {
+  grid-column: 1 / -1;
 }
 
 /* The whole history, dim; over it, bright, what has played so far. */
@@ -1032,6 +1457,12 @@ main {
   stroke-width: 3;
 }
 
+.crash-mark.is-alert {
+  stroke: var(--color-status-warning-mark);
+  stroke-width: 3;
+  stroke-dasharray: 3 2;
+}
+
 .crash-cursor {
   stroke: var(--color-ink-primary);
   stroke-width: 1;
@@ -1047,6 +1478,7 @@ main {
 .crash-slider {
   flex: 1;
   min-width: 0;
+  min-height: 2.75rem;
   accent-color: var(--color-accent-fill);
 }
 
@@ -1057,6 +1489,11 @@ main {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* The moment and the account on a line of their own, above what happened. */
+.crash-event-when {
+  display: block;
 }
 
 .history {
@@ -1076,4 +1513,449 @@ main {
 
 .history-item p {
   margin: 0;
+}
+
+/* ---- The overview's first word when something is happening (principle 5) */
+
+.attention {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border-subtle);
+  border-inline-start-width: 4px;
+}
+
+.attention.tone-warning {
+  background: var(--color-status-warning-tint);
+  border-inline-start-color: var(--color-status-warning-mark);
+}
+
+.attention.tone-critical {
+  background: var(--color-status-critical-tint);
+  border-inline-start-color: var(--color-status-critical-mark);
+}
+
+.attention-title {
+  font-size: var(--text-title-size);
+  line-height: var(--text-title-line);
+  font-weight: var(--weight-semibold);
+  color: var(--color-ink-primary);
+}
+
+.attention-title .status-line {
+  color: inherit;
+}
+
+.attention-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.attention-action {
+  font-weight: var(--weight-semibold);
+}
+
+.attention-next {
+  font-weight: var(--weight-medium);
+}
+
+/* A link out of the app: its icon after the words. */
+.external-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 2.75rem;
+}
+
+/* ---- History: the notes that hold for every day, under the title */
+
+.history-notes {
+  max-width: 44rem;
+}
+
+/* The example's lead: what it is, then what opens today. */
+.demo-lead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: 48rem;
+}
+
+/* A transaction's signature on the test network, with its copy button and why there's no link. */
+.tx-ref {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.tx-ref p:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/*
+ * On a phone the sticky account header is two lines: whose, how fresh only when the reading
+ * is old, and the way out; then health and a short headroom across the whole width.
+ */
+.account-fresh-inline,
+.headroom-short,
+.account-close-phone {
+  display: none;
+}
+
+@media (max-width: 37.49em) {
+  .account-header-inner {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "id close"
+      "state state";
+  }
+
+  .account-header .account-meta,
+  .account-name.is-generic,
+  .headroom-long,
+  .account-close-wide {
+    display: none;
+  }
+
+  .account-fresh-inline,
+  .headroom-short {
+    display: inline;
+  }
+
+  .account-close-phone {
+    display: inline-flex;
+  }
+
+  .account-header .account-close {
+    align-self: center;
+    padding-inline: var(--space-3);
+  }
+
+  .account-headroom {
+    white-space: nowrap;
+  }
+}
+
+/*
+ * The overview in three groups: the headroom; the figures, the autopilot and the hedge; the
+ * venues' health and where the money is. Up to a wide screen they are one flow in the markup's
+ * order, each card a full row, as a phone reads it; on a wide screen the first two are columns
+ * side by side and the details run under both.
+ */
+.overview-split > .overview-main,
+.overview-split > .overview-side,
+.overview-split > .overview-more {
+  display: contents;
+}
+
+.overview-split > * > * {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 60em) {
+  .overview-split {
+    grid-template-rows: none;
+  }
+
+  .overview-split > .overview-main,
+  .overview-split > .overview-side,
+  .overview-split > .overview-more {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    min-width: 0;
+  }
+
+  .overview-split > .overview-main {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .overview-split > .overview-side {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .overview-split > .overview-more {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  /* In a column every card takes its width. */
+  .overview-split .card-money,
+  .overview-split .card-venues {
+    align-self: stretch;
+  }
+}
+
+/*
+ * A field to type in reads as open: the card's own surface inside its border. The sunken
+ * fill that buttons use when unavailable stays for a field that is locked. (The wallet
+ * check's address field keeps its look until the landing is redone.)
+ */
+.field:not(.check-field) {
+  background: var(--color-bg-surface);
+}
+
+.field:disabled {
+  background: var(--color-bg-sunken);
+  color: var(--color-ink-secondary);
+  cursor: not-allowed;
+}
+
+/* On a phone the two scenarios don't fit a line: one above the other, each a full row. */
+@media (max-width: 37.49em) {
+  .crash-scenarios .choice-options {
+    flex-direction: column;
+    width: 100%;
+  }
+}
+
+/* A problem the page can't explain: the code to send, what the network said, where to report. */
+.problem-inline,
+.problem-report {
+  display: grid;
+  gap: var(--space-2);
+}
+.problem-raw {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-sunken);
+  color: var(--color-ink-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-line);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A transaction's status and the wallet's note, together under the button. */
+.sending {
+  display: grid;
+  gap: var(--space-1);
+}
+
+/* Reading an account: the cards' places in grey, pulsing slowly; still with less motion. */
+.reading-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.skeleton-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+}
+
+@media (min-width: 60em) {
+  .skeleton-grid:not(.is-column) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.skeleton-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 9rem;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-surface);
+}
+
+.skeleton-line {
+  display: block;
+  width: 80%;
+  height: 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-sunken);
+  animation: skeleton 1.6s ease-in-out infinite alternate;
+}
+
+.skeleton-line.is-title {
+  width: 40%;
+  height: 1rem;
+}
+
+.skeleton-line.is-short {
+  width: 55%;
+}
+
+@keyframes skeleton {
+  to {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-line {
+    animation: none;
+  }
+}
+
+/* The way back to the overview, above a screen's title: small, so the title still leads. */
+.back-link {
+  margin: 0 0 calc(-1 * var(--space-2));
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-line);
+}
+
+/*
+ * The only way back from the screens it heads: a target as tall as a finger needs (44 px),
+ * its extra height above and below the text, so the line keeps its place.
+ */
+.back-link > a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: 2.75rem;
+  margin-block: calc((1.5rem - 2.75rem) / 2);
+  padding-inline-end: var(--space-2);
+  font-weight: var(--weight-semibold);
+}
+
+/* A heading that takes focus rings its words, not the whole width of the column. */
+.screen-title {
+  inline-size: fit-content;
+}
+
+/* Beside the top bar's own Help a wide screen doesn't need it again in the wallet's menu. */
+@media (min-width: 60em) {
+  .wallet-menu-help {
+    display: none;
+  }
+}
+
+/*
+ * An account's screen beside the overview's grid: the main column on the left and what goes
+ * with it on the right, so the tabs keep one width and one left edge on a wide screen. Below
+ * it one column in the markup's order.
+ */
+.screen-split {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.split-main,
+.split-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+@media (min-width: 60em) {
+  .screen-split {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--space-6);
+  }
+
+  .screen-split > .split-main {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .screen-split > .split-side {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  /* The autopilot's settings, read or edited, get more of the width: the columns don't jump. */
+  .screen-split.is-editing {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+
+  /*
+   * The history's filter and notes come first, as on a phone: a narrow column on the left
+   * that stays in reach down a long list, the days beside it.
+   */
+  .history-split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+
+  .history-split > .split-side {
+    position: sticky;
+    top: calc(var(--header-height) + var(--space-4));
+    grid-column: 1;
+  }
+
+  /* What a settings change does, and its button, stay in sight beside the form being typed. */
+  .settings-outcome {
+    position: sticky;
+    top: calc(var(--header-height) + var(--space-4));
+  }
+
+  .history-split > .split-main {
+    grid-column: 2;
+  }
+}
+
+/* The hedge beside the health in the account's header: a way to rebalance it. */
+a.hedge-tag {
+  text-decoration: none;
+}
+
+a.hedge-tag:hover {
+  text-decoration: underline;
+}
+
+/* Why the headroom moves, under the chart: apart from the axis's label above it. */
+/* The cap on the debt load's scale: its own line between the field and the hint. */
+.settings-cap-load {
+  margin-block: var(--space-1) var(--space-2);
+}
+
+.owner-form-why {
+  margin-top: var(--space-3);
+}
+
+/*
+ * On a phone a form's main button is as wide as its column, under the thumb, as the wallet
+ * check's next steps are; the quiet ones beside it keep their size.
+ */
+@media (max-width: 40em) {
+  .headroom-actions > .button,
+  .owner-form-send .actions > :is(.button-primary, .button-danger),
+  .card-mode .actions > :is(.button-primary, .button-danger),
+  .card-settings-edit .actions > .button-primary,
+  .card-strategy-step .actions > .button-primary,
+  .close-all > .actions > .button-primary {
+    flex: 1 1 100%;
+  }
+}
+
+/* The bot, then the owner's word that it answered: a box and its label on one line. */
+.bot-check {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.check-line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.check-line input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-block-start: 0.125rem;
+  accent-color: var(--color-accent-fill);
 }

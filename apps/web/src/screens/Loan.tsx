@@ -4,7 +4,8 @@
  * from the wallet or from that free USDC. Each is one transaction: a borrow and a deposit of
  * margin together name more accounts than a transaction holds by address.
  */
-import { Button, Card, Choice, stateChange, useI18n } from "@ballast/ui";
+import { KAMINO, type State } from "@ballast/sdk/risk";
+import { Button, Card, Choice, dangerous, stateChange, useI18n } from "@ballast/ui";
 import type { Address } from "@solana/kit";
 import { useState } from "react";
 import { useStaleReason } from "../account.js";
@@ -19,7 +20,7 @@ import {
   stateFor,
 } from "../funds.js";
 import { useTransaction } from "../tx.js";
-import { AmountField, Owned, OwnerForm, Sending } from "./fundsParts.js";
+import { AmountField, Done, Owned, OwnerForm, Sending } from "./fundsParts.js";
 import type { Go } from "./parts.js";
 
 const MOVES = ["borrow", "repayFromWallet", "repayFromFree"] as const satisfies readonly LoanMove[];
@@ -73,6 +74,10 @@ function Form({
   const { state, send, reset } = useTransaction();
   const [move, setMove] = useState<LoanMove>(first);
   const [text, setText] = useState("");
+  // The amount sent for signature: what the success screen names, whatever the field holds.
+  const [signed, setSigned] = useState<bigint | null>(null);
+  // The account as the preview showed it after signing: the success screen's result.
+  const [signedAfter, setSignedAfter] = useState<State | null>(null);
   const max = limits[move];
   const usdc = (amount: bigint) => i18n.token(amount, DECIMALS, { symbol: "USDC" });
   const parsed = parseAmount(text, max);
@@ -81,70 +86,79 @@ function Form({
   const borrowing = move === "borrow";
   const stale = useStaleReason(account, i18n);
 
-  if (state.phase === "confirmed" && amount !== null) {
+  const sent = signed ?? amount;
+  if (state.phase === "confirmed" && sent !== null) {
     return (
-      <Card title={i18n.t(borrowing ? "loan.borrow.done.title" : "loan.repay.done.title")}>
-        <p>
-          {i18n.t(borrowing ? "loan.borrow.done.body" : "loan.repay.done.body", {
-            amount: usdc(amount),
-          })}
-        </p>
-        <div className="actions">
-          {borrowing ? (
-            <>
-              <Button
-                variant="primary"
-                onClick={() => go({ screen: "account", account, page: "deposit" })}
-              >
-                {i18n.t("funds.deposit.button")}
-              </Button>
-              <Button onClick={() => go({ screen: "account", account, page: "withdraw" })}>
-                {i18n.t("funds.withdraw.button")}
-              </Button>
-            </>
-          ) : (
-            <Button variant="primary" onClick={() => go({ screen: "account", account })}>
-              {i18n.t("nav.overview")}
-            </Button>
-          )}
-          <Button onClick={again}>{i18n.t("loan.button")}</Button>
-        </div>
-      </Card>
+      <Done
+        title={i18n.t(borrowing ? "loan.borrow.done.title" : "loan.repay.done.title")}
+        body={i18n.t(borrowing ? "loan.borrow.done.body" : "loan.repay.done.body", {
+          amount: usdc(sent),
+        })}
+        signature={state.signature}
+        account={account}
+        go={go}
+        again={{ label: i18n.t("loan.more.button"), run: again }}
+        after={signedAfter}
+      />
     );
   }
   const before = stateFor(funds, funds.reading.model);
   const after = amount === null ? null : stateFor(funds, loaned(funds.reading.model, move, amount));
+  const change =
+    before === null || after === null
+      ? null
+      : stateChange(before, after, funds.settings.mode, i18n);
+  // The loan is the autopilot's room to borrow for Phoenix: why a loan moves the headroom.
+  const why =
+    change === null || change.headroom === null
+      ? null
+      : i18n.t(borrowing ? "loan.borrow.why.note" : "loan.repay.why.note");
   return (
     <OwnerForm
-      change={
-        before === null || after === null
-          ? null
-          : stateChange(before, after, funds.settings.mode, i18n)
-      }
+      change={change}
+      why={why}
+      invalid={text !== "" && amount === null}
+      locked={state.busy}
       send={
         <>
           <div className="actions">
             <Button
-              variant="primary"
+              variant={dangerous(change) ? "danger" : "primary"}
               busy={state.busy}
               // Repaying lowers risk, so it stays available on data that is out of date.
-              unavailable={borrowing ? stale : null}
+              unavailable={
+                (borrowing ? stale : null) ??
+                (amount === null
+                  ? i18n.t(text === "" ? "funds.amount.empty.note" : "funds.amount.fix.note")
+                  : null)
+              }
               onClick={() => {
                 if (amount !== null) {
+                  setSigned(amount);
+                  setSignedAfter(after);
                   void loanInstructions(funds, wallet, move, amount).then((instructions) =>
                     send(wallet, instructions),
                   );
                 }
               }}
             >
-              {i18n.t(borrowing ? "loan.borrow.button" : "loan.repay.button")}
+              {amount === null
+                ? i18n.t(borrowing ? "loan.borrow.button" : "loan.repay.button")
+                : i18n.t(borrowing ? "loan.borrow.amount.button" : "loan.repay.amount.button", {
+                    amount: usdc(amount),
+                  })}
             </Button>
           </div>
           <Sending state={state} />
         </>
       }
     >
-      <p>{i18n.t("loan.debt.note", { debt: i18n.usd(funds.reading.model.debt) })}</p>
+      <dl className="rows">
+        <div className="row">
+          <dt>{i18n.t("loan.debt.label")}</dt>
+          <dd className="number">{i18n.usd(funds.reading.model.debt)}</dd>
+        </div>
+      </dl>
       <Choice
         legend={i18n.t("loan.move.label")}
         layout="stack"
@@ -156,6 +170,7 @@ function Form({
           reset();
         }}
       />
+      {borrowing ? <p className="note">{i18n.t("loan.borrow.where.note")}</p> : null}
       <AmountField
         text={text}
         onChange={(next) => {
@@ -164,8 +179,36 @@ function Form({
         }}
         max={max}
         symbol="USDC"
-        {...(borrowing ? { tooMuch: i18n.t("loan.borrow.limited", { max: usdc(max) }) } : {})}
+        {...(borrowing
+          ? {
+              maxButton: false,
+              tooMuch: i18n.t("loan.borrow.limited", { max: usdc(max) }),
+              available: i18n.t("loan.borrow.available", { amount: usdc(max) }),
+            }
+          : {})}
       />
+      {borrowing ? (
+        <p className="note">
+          {i18n.t("loan.borrow.cap.note", {
+            capLoad: i18n.bps(
+              Math.round(
+                (funds.settings.lending.borrowCapLtv * 10_000) / Number(KAMINO.liquidationLtv),
+              ),
+            ),
+            trigger: i18n.bps(funds.settings.lending.trigger),
+          })}
+        </p>
+      ) : null}
+      {borrowing && before !== null && after !== null && after.account.kamino.debt > 0n ? (
+        <p className="note">
+          {i18n.t("loan.borrow.cost.note", {
+            rate: i18n.bps(
+              Number((-after.yield.borrowInterest * 10_000n) / after.account.kamino.debt),
+            ),
+            yearly: i18n.usd(before.yield.borrowInterest - after.yield.borrowInterest),
+          })}
+        </p>
+      ) : null}
     </OwnerForm>
   );
 }

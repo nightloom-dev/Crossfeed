@@ -39,6 +39,7 @@ describe("a notification", () => {
     expect(eventMessage(topUp, null)).toBe(
       [
         "<b>Borrowed $3,100 on Kamino and added it to Phoenix</b>",
+        "Why: Phoenix margin level had fallen to 590%, below the autopilot’s minimum.",
         "Phoenix margin level: 590% → 900%",
         "Kamino debt load: 71% → 83%",
         "",

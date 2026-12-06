@@ -139,10 +139,12 @@ describe("collateralUnits", () => {
 
 describe("wouldQueue", () => {
   it("is only SPL Token's refusal for want of funds", () => {
-    expect(wouldQueue({ kind: "chain", code: '{"InstructionError":[3,{"Custom":1}]}' })).toBe(true);
-    expect(wouldQueue({ kind: "chain", code: '{"InstructionError":[3,{"Custom":17}]}' })).toBe(
-      false,
-    );
+    expect(
+      wouldQueue({ kind: "chain", code: '{"InstructionError":[3,{"Custom":1}]}', short: "1" }),
+    ).toBe(true);
+    expect(
+      wouldQueue({ kind: "chain", code: '{"InstructionError":[3,{"Custom":17}]}', short: "17" }),
+    ).toBe(false);
     expect(wouldQueue({ kind: "rpc" })).toBe(false);
     expect(wouldQueue(undefined)).toBe(false);
   });

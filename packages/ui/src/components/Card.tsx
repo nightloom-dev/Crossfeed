@@ -47,6 +47,8 @@ interface CollapsibleCardProps {
   readonly className?: string | undefined;
   /** The title button's id, so that an address can bring focus to it. */
   readonly headingId?: string | undefined;
+  /** What the card says in a few words, shown beside the title while it is closed. */
+  readonly summary?: string | undefined;
 }
 
 /** A card whose title opens and closes it: a heading with a button inside. */
@@ -57,6 +59,7 @@ export function CollapsibleCard({
   children,
   className,
   headingId,
+  summary,
 }: CollapsibleCardProps) {
   const [open, setOpen] = useState(defaultOpen);
   const bodyId = useId();
@@ -72,7 +75,12 @@ export function CollapsibleCard({
           aria-controls={bodyId}
           onClick={() => setOpen((value) => !value)}
         >
-          <span>{title}</span>
+          <span className="card-toggle-text">
+            <span>{title}</span>
+            {open || summary === undefined ? null : (
+              <span className="card-toggle-summary">{summary}</span>
+            )}
+          </span>
           <Icon name="chevron" />
         </button>
       </Heading>

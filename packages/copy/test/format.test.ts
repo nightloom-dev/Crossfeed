@@ -24,8 +24,9 @@ const NB = " ";
 
 describe("formatUsd", () => {
   it.each([
-    [0n, "$0.00", `0,00${NB}$`],
+    [0n, "$0", `0${NB}$`],
     [12_340_000n, "$12.34", `12,34${NB}$`],
+    [560_000_000n, "$560", `560${NB}$`],
     [-12_340_000n, "−$12.34", `−12,34${NB}$`],
     [1_000_000_000n, "$1,000", `1${NB}000${NB}$`],
     [-10_000_505_000n, "−$10,001", `−10${NB}001${NB}$`],
@@ -47,11 +48,13 @@ describe("formatUsd", () => {
     expect(formatUsd(-400n, "ru")).toBe(`−0,0004${NB}$`);
   });
 
-  it("drops cents from $1,000 up, deciding on the amount as shown", () => {
-    expect(formatUsd(999_994_999n, "en")).toBe("$999.99");
-    expect(formatUsd(999_995_000n, "en")).toBe("$1,000");
-    expect(formatUsd(999_999_999n, "en", { rounding: "towardZero" })).toBe("$999.99");
+  it("drops cents from $100 up, deciding on the amount as shown, and from zero", () => {
+    expect(formatUsd(99_994_999n, "en")).toBe("$99.99");
+    expect(formatUsd(99_995_000n, "en")).toBe("$100");
+    expect(formatUsd(99_999_999n, "en", { rounding: "towardZero" })).toBe("$99.99");
     expect(formatUsd(1_234_560_000n, "en", { precision: "cents" })).toBe("$1,234.56");
+    expect(formatUsd(0n, "en")).toBe("$0");
+    expect(formatUsd(0n, "en", { precision: "cents" })).toBe("$0.00");
   });
 
   it("rounds as asked: limits down, costs up", () => {
@@ -64,7 +67,7 @@ describe("formatUsd", () => {
   it("signs a change when asked, but not zero", () => {
     expect(formatUsd(12_345_000n, "en", { sign: "always" })).toBe("+$12.35");
     expect(formatUsd(-12_345_000n, "en", { sign: "always" })).toBe("−$12.35");
-    expect(formatUsd(0n, "en", { sign: "always" })).toBe("$0.00");
+    expect(formatUsd(0n, "en", { sign: "always" })).toBe("$0");
   });
 
   it("keeps every digit of amounts beyond a double’s precision", () => {
@@ -224,10 +227,10 @@ describe("dates and times", () => {
       new Date(Date.UTC(year, 11, day, hour));
     expect(formatDay(at(4, 1), date, "en", "UTC")).toBe("Today");
     expect(formatDay(at(3, 23), date, "en", "UTC")).toBe("Yesterday");
-    expect(formatDay(at(2, 12), date, "en", "UTC")).toBe("December 2");
+    expect(formatDay(at(2, 12), date, "en", "UTC")).toBe("December 2, 2026");
     expect(formatDay(at(4, 1), date, "ru", "UTC")).toBe("Сегодня");
     expect(formatDay(at(3, 23), date, "ru", "UTC")).toBe("Вчера");
-    expect(formatDay(at(2, 12), date, "ru", "UTC")).toBe("2 декабря");
+    expect(formatDay(at(2, 12), date, "ru", "UTC")).toBe("2 декабря 2026 г.");
     expect(formatDay(at(31, 12, 2025), date, "en", "UTC")).toBe("December 31, 2025");
   });
 

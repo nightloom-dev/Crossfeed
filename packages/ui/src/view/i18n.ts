@@ -58,3 +58,22 @@ export function createI18n(locale: Locale): I18n {
     dateTime: (date) => formatDateTime(date, locale),
   };
 }
+
+/**
+ * Amounts read together, a column or a "before → after", at one precision: without cents
+ * when any of them is $100 or more, as that one is shown anyway.
+ */
+export function usdTogether(
+  values: readonly bigint[],
+  i18n: I18n,
+  options: UsdOptions = {},
+): string[] {
+  const hundred = 100_000_000n;
+  // Whole dollars from $100, and where every value is whole: "$40 → $0", not "$40.00 → $0".
+  const whole =
+    values.some((value) => (value < 0n ? -value : value) >= hundred) ||
+    values.every((value) => value % 1_000_000n === 0n);
+  return values.map((value) =>
+    i18n.usd(value, whole ? { ...options, precision: "whole" } : options),
+  );
+}

@@ -1,13 +1,27 @@
 /** What adding and withdrawing funds share: the owner's account read, the amount, the transaction. */
-import { NETWORK_FEE } from "@ballast/sdk/risk";
-import { Button, Card, type Change, Preview, TxStatus, useI18n } from "@ballast/ui";
+
+import type { State } from "@ballast/sdk/risk";
+import {
+  Address as AddressText,
+  Button,
+  Card,
+  type Change,
+  Disclosure,
+  Icon,
+  Preview,
+  StatusLine,
+  TxStatus,
+  useI18n,
+} from "@ballast/ui";
 import type { Address } from "@solana/kit";
-import { type ReactNode, useId, useState } from "react";
-import { amountText, DECIMALS, type Funds, parseAmount, useFunds } from "../funds.js";
-import { RouteLink } from "../shell.js";
-import { problemText, type useTransaction } from "../tx.js";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { useAccount } from "../account.js";
+import { DECIMALS, type Funds, maxText, parseAmount, useFunds } from "../funds.js";
+import { LIVE } from "../rpc.js";
+import { ISSUES, RouteLink } from "../shell.js";
+import { problemText, reportOf, type Problem as TxProblem, type useTransaction } from "../tx.js";
 import { useWallet } from "../wallet.js";
-import { type Go, ReadError, Reading, Title } from "./parts.js";
+import { BackToOverview, type Go, ReadError, Reading, Title, useFocusedHeading } from "./parts.js";
 
 /**
  * A screen only the account's owner acts on: its title, what `lead` puts under it, and
@@ -18,11 +32,14 @@ export function Owned({
   go,
   title,
   lead,
+  back = false,
   children,
 }: {
   readonly account: Address;
   readonly go: Go;
   readonly title: string;
+  /** A way back to the overview above the title: for a screen it leads to, not a tab. */
+  readonly back?: boolean;
   readonly lead?: ReactNode;
   readonly children: (funds: Funds, wallet: Address, again: () => void) => ReactNode;
 }) {
@@ -31,10 +48,14 @@ export function Owned({
   const wallet = connected?.address ?? null;
   const [attempt, setAttempt] = useState(0);
   const again = () => setAttempt((n) => n + 1);
+  // Someone else's account has nothing to switch between: its tabs would lead to the same "view only".
+  const read = useAccount(account);
+  const theirs = wallet !== null && read.status === "done" && read.account.owner !== wallet;
   return (
     <>
+      {back ? <BackToOverview account={account} go={go} /> : null}
       <Title>{title}</Title>
-      {lead}
+      {theirs ? null : lead}
       {wallet === null ? (
         <Card title={i18n.t("wallet.connect.title")}>
           <p>{i18n.t("funds.connect.body")}</p>
@@ -45,7 +66,7 @@ export function Owned({
           </div>
         </Card>
       ) : (
-        <Read key={`${wallet}-${attempt}`} account={account} wallet={wallet} again={again}>
+        <Read key={`${wallet}-${attempt}`} account={account} wallet={wallet} go={go} again={again}>
           {(funds) => children(funds, wallet, again)}
         </Read>
       )}
@@ -83,11 +104,13 @@ export function FundsTabs({
 function Read({
   account,
   wallet,
+  go,
   again,
   children,
 }: {
   readonly account: Address;
   readonly wallet: Address;
+  readonly go: Go;
   readonly again: () => void;
   readonly children: (funds: Funds) => ReactNode;
 }) {
@@ -109,7 +132,15 @@ function Read({
         children(state.funds)
       ) : (
         <Card title={i18n.t("banner.readOnly.title")}>
-          <p>{i18n.t("banner.readOnly.body")}</p>
+          <p>{i18n.t("banner.readOnly.owner.body")}</p>
+          <div className="actions">
+            <Button variant="primary" onClick={() => go({ screen: "account", account })}>
+              {i18n.t("common.backToOverview.button")}
+            </Button>
+            <Button onClick={() => go({ screen: "connect" })}>
+              {i18n.t("wallet.switch.button")}
+            </Button>
+          </div>
         </Card>
       );
   }
@@ -125,12 +156,24 @@ export function AmountField({
   max,
   symbol,
   tooMuch,
+  worth,
+  limit,
+  available,
+  maxButton = true,
 }: {
   readonly text: string;
   readonly onChange: (text: string) => void;
   readonly max: bigint;
   readonly symbol: string;
   readonly tooMuch?: string;
+  /** What an amount is worth in dollars, for a token that isn't one. */
+  readonly worth?: ((amount: bigint) => bigint) | undefined;
+  /** Why less than all of it can go, said before the owner runs into it. */
+  readonly limit?: string | undefined;
+  /** How the most there is reads, if not "Available: …". */
+  readonly available?: string | undefined;
+  /** Whether "Max" fills in the most there is: not for a loan, where the most is the most risk. */
+  readonly maxButton?: boolean;
 }) {
   const i18n = useI18n();
   const fieldId = useId();
@@ -157,10 +200,19 @@ export function AmountField({
           aria-describedby={problem === null ? hintId : `${errorId} ${hintId}`}
           onChange={(event) => onChange(event.target.value)}
         />
-        <Button onClick={() => onChange(amountText(max))}>{i18n.t("funds.max.button")}</Button>
+        {maxButton ? (
+          <Button onClick={() => onChange(maxText(max))}>{i18n.t("funds.max.button")}</Button>
+        ) : null}
       </div>
+      {/* What the amount is worth, next to it; what may be taken, after. */}
+      {worth === undefined || !("amount" in parsed) ? null : (
+        <p className="amount-worth">
+          {i18n.t("funds.amount.worth", { amount: i18n.usd(worth(parsed.amount)) })}
+        </p>
+      )}
       <p id={hintId} className="note">
-        {i18n.t("funds.available", { amount: tokens(max) })}
+        {available ?? i18n.t("funds.available", { amount: tokens(max) })}
+        {limit === undefined ? null : ` ${limit}`}
       </p>
       {problem === null ? null : (
         <p id={errorId} className="field-error tone-critical" role="alert">
@@ -184,28 +236,56 @@ export function AmountField({
  * screen what changes stands beside the rest; the order to read and to tab through is the
  * same on any.
  */
+/**
+ * What a transaction's network fee stays under, in micro-dollars: a cent. The exact fee, in
+ * SOL, shows while the wallet asks; the site reads no SOL price to say it in dollars.
+ */
+export const FEE_BOUND = 10_000n;
+
 export function OwnerForm({
   change,
+  invalid = false,
+  locked = false,
+  why = null,
   send,
   children,
 }: {
   /** `null` until an amount is entered. */
   readonly change: Change | null;
+  /** The amount typed is wrong: what changes waits for a right one. */
+  readonly invalid?: boolean;
+  /**
+   * A transaction is on its way: what it was made of can't change under it, so the amount and
+   * its choices are disabled until the wallet answers.
+   */
+  readonly locked?: boolean;
+  /** Why the risk moves, under what changes, when that isn't plain from the rows. */
+  readonly why?: string | null;
   readonly send: ReactNode;
   readonly children: ReactNode;
 }) {
   const i18n = useI18n();
   return (
     <div className="owner-form">
-      <div className="owner-form-asks">{children}</div>
+      <fieldset className="owner-form-asks" disabled={locked}>
+        {children}
+      </fieldset>
       <div className="owner-form-outcome">
         {change === null ? (
           <section className="preview">
-            <h3 className="preview-title">{i18n.t("preview.title")}</h3>
-            <p className="note">{i18n.t("preview.empty.body")}</p>
+            <h2 className="preview-title">{i18n.t("preview.title")}</h2>
+            <p className="note">
+              {i18n.t(invalid ? "preview.invalid.body" : "preview.empty.body")}
+            </p>
           </section>
         ) : (
-          <Preview change={change} fees={i18n.usd(NETWORK_FEE, { rounding: "awayFromZero" })} />
+          <>
+            <Preview
+              change={change}
+              fees={i18n.t("preview.fee.under", { amount: i18n.usd(FEE_BOUND) })}
+            />
+            {why === null ? null : <p className="note owner-form-why">{why}</p>}
+          </>
         )}
       </div>
       <div className="owner-form-send">{send}</div>
@@ -213,7 +293,7 @@ export function OwnerForm({
   );
 }
 
-/** While the wallet asks: what the transaction costs, and where to cancel it. */
+/** While the wallet asks, in one line: how to change or cancel it, and what it costs. */
 export function SigningNote({
   state,
 }: {
@@ -222,33 +302,61 @@ export function SigningNote({
   const i18n = useI18n();
   return state.phase === "awaitingSignature" ? (
     <p className="note">
+      {i18n.t("tx.locked.note")}
       {state.fee === undefined
         ? null
-        : `${i18n.t("tx.fee.note", {
-            fee: i18n.token(state.fee, 9, { symbol: "SOL", maxFractionDigits: 9 }),
-          })} `}
-      {i18n.t("tx.awaitingSignature.note")}
+        : ` ${i18n.t("tx.fee.note", {
+            fee: i18n.token(state.fee, 9, { symbol: "SOL", maxFractionDigits: 7 }),
+            bound: i18n.usd(FEE_BOUND),
+          })}`}
     </p>
   ) : null;
 }
 
-/** How the owner's transaction is going, and what went wrong with it. */
+/**
+ * How the owner's transaction is going, and what went wrong with it. When the wallet starts
+ * asking, the status is brought into view: on a short screen the button can sit at its foot.
+ */
 export function Sending({ state }: { readonly state: ReturnType<typeof useTransaction>["state"] }) {
-  const i18n = useI18n();
+  const status = useRef<HTMLDivElement>(null);
+  const asking = state.phase === "awaitingSignature";
+  useEffect(() => {
+    if (asking) {
+      status.current?.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [asking]);
   return (
     <>
-      <TxStatus phase={state.phase} />
-      <SigningNote state={state} />
+      <div ref={status} className="sending">
+        {/* A failure has its card, titled: no "Failed" line over it as well. */}
+        <TxStatus
+          phase={state.phase === "failed" && state.problem !== undefined ? "idle" : state.phase}
+        />
+        <SigningNote state={state} />
+      </div>
       {state.problem === undefined ? null : (
-        <Card title={i18n.t("error.title")}>
-          <p>
-            {state.landed
-              ? i18n.t("tx.failed.body", { reason: problemText(i18n, state.problem) })
-              : problemText(i18n, state.problem)}
-          </p>
-        </Card>
+        <div role="alert">
+          <ProblemCard problem={state.problem} landed={state.landed === true} />
+        </div>
       )}
     </>
+  );
+}
+
+/** A transaction's problem in a card of its own: what happened, and what to do. */
+export function ProblemCard({
+  problem,
+  landed,
+}: {
+  readonly problem: TxProblem;
+  readonly landed: boolean;
+}) {
+  const i18n = useI18n();
+  return (
+    <Card title={i18n.t("error.title")}>
+      <p>{problemText(i18n, problem, landed)}</p>
+      <Report problem={problem} />
+    </Card>
   );
 }
 
@@ -256,10 +364,142 @@ export function Sending({ state }: { readonly state: ReturnType<typeof useTransa
 export function Problem({ state }: { readonly state: ReturnType<typeof useTransaction>["state"] }) {
   const i18n = useI18n();
   return state.problem === undefined ? null : (
-    <p className="field-error tone-critical" role="alert">
-      {state.landed
-        ? i18n.t("tx.failed.body", { reason: problemText(i18n, state.problem) })
-        : problemText(i18n, state.problem)}
+    <div className="problem-inline" role="alert">
+      <p className="field-error tone-critical">
+        {problemText(i18n, state.problem, state.landed === true)}
+      </p>
+      <Report problem={state.problem} />
+    </div>
+  );
+}
+
+/**
+ * For a problem the page can't explain: a short code to send, copied whole by its button,
+ * what the network said under a disclosure, and where to report it.
+ */
+export function Report({ problem }: { readonly problem: TxProblem }) {
+  const i18n = useI18n();
+  const report = reportOf(problem);
+  if (report === null) {
+    return null;
+  }
+  const issue = new URLSearchParams({
+    title: `Transaction failed: ${report.short}`,
+    body: `What I was doing:\n\n\nWhat the network said:\n\n\`\`\`\n${report.full}\n\`\`\`\n`,
+  });
+  return (
+    <div className="problem-report">
+      <p>
+        {i18n.t("tx.code.label")}{" "}
+        <AddressText address={report.full} shown={report.short} label={i18n.t("tx.code.label")} />
+      </p>
+      <Disclosure label={i18n.t("tx.details.label")}>
+        <pre className="problem-raw">{report.full}</pre>
+      </Disclosure>
+      <p>
+        <a
+          className="external-link"
+          href={`${ISSUES}?${issue.toString()}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          <span>{i18n.t("tx.report.button")}</span>
+          <Icon name="external" />
+        </a>
+      </p>
+    </div>
+  );
+}
+
+/**
+ * A transaction that went through: what it did, a way to see it on an explorer, and where to
+ * go next — the overview first, then the same again.
+ */
+export function Done({
+  title,
+  body,
+  signature,
+  account,
+  go,
+  again,
+  after = null,
+  next,
+}: {
+  readonly title: string;
+  readonly body: ReactNode;
+  readonly signature?: string | undefined;
+  readonly account: Address;
+  readonly go: Go;
+  /** The same operation again: its button's text and what it does. */
+  readonly again?: { readonly label: string; readonly run: () => void };
+  /** The account as the preview showed it after signing: its venues' levels are the result. */
+  readonly after?: State | null;
+  /** The step this operation leaves to do, first among the buttons. */
+  readonly next?: { readonly label: string; readonly run: () => void } | undefined;
+}) {
+  const i18n = useI18n();
+  const margin = after?.account.phoenix.marginLevel ?? null;
+  const headingId = useFocusedHeading();
+  return (
+    <Card title={title} className="card-done" headingId={headingId}>
+      <StatusLine tone="good">{body}</StatusLine>
+      <p className="note">
+        {after === null
+          ? i18n.t("common.updated.note")
+          : margin === null
+            ? i18n.t("common.done.kamino.note", { load: i18n.bps(after.account.kamino.debtLoad) })
+            : i18n.t("common.done.levels.note", {
+                load: i18n.bps(after.account.kamino.debtLoad),
+                margin: i18n.bps(margin),
+              })}
+      </p>
+      <TxLink signature={signature} />
+      <div className="actions">
+        {next === undefined ? null : (
+          <Button variant="primary" onClick={next.run}>
+            {next.label}
+          </Button>
+        )}
+        <Button
+          variant={next === undefined ? "primary" : "regular"}
+          onClick={() => go({ screen: "account", account })}
+        >
+          {i18n.t("common.backToOverview.button")}
+        </Button>
+        {again === undefined ? null : <Button onClick={again.run}>{again.label}</Button>}
+      </div>
+    </Card>
+  );
+}
+
+/**
+ * The transaction, once it has a signature: on an explorer when the program is live; until
+ * then the signature to copy, since a public explorer can't see the test network.
+ */
+export function TxLink({ signature }: { readonly signature?: string | undefined }) {
+  const i18n = useI18n();
+  if (signature === undefined) {
+    return null;
+  }
+  return LIVE ? (
+    <p>
+      <a
+        className="external-link"
+        href={`https://solscan.io/tx/${signature}`}
+        target="_blank"
+        rel="noreferrer"
+      >
+        <span>{i18n.t("common.solscan.button")}</span>
+        <Icon name="external" />
+      </a>
     </p>
+  ) : (
+    <div className="tx-ref">
+      <p>
+        {i18n.t("common.signature.label")}{" "}
+        <AddressText address={signature} label={i18n.t("common.signature.label")} />
+      </p>
+      <p className="note">{i18n.t("common.testNetwork.note")}</p>
+    </div>
   );
 }

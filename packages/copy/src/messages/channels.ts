@@ -47,6 +47,10 @@ export const channels = {
     en: "The bot sends the messages an owner would have got on February 5–6, 2026: each action of the autopilot in the crash test.",
   },
   "notify.telegram.button": { ru: "Открыть в Telegram", en: "Open in Telegram" },
+  "notify.telegram.status.note": {
+    ru: "Подключён ли бот, страница не видит: это знает только ваш чат. Нажмите «Открыть в Telegram» — бот ответит, следит ли он уже за счётом, а если нет, начнёт.",
+    en: "This page can’t see your chat, so it can’t tell whether the bot is connected. Tap Open in Telegram: the bot answers whether it already follows this account, and starts if it doesn’t.",
+  },
 
   // The Telegram bot. A message is put together from these lines: none has a line break.
   "notify.bot.start.body": {
@@ -233,6 +237,15 @@ export const channels = {
     ru: "Как закрыть всё без нашего сайта",
     en: "How to close everything without our website",
   },
+  "help.report.title": { ru: "Если что-то не так", en: "If something goes wrong" },
+  "help.report.code.body": {
+    ru: "Если транзакция не прошла и страница показала код, откройте сообщение о проблеме на GitHub: приложите код и напишите, что вы делали. Ссылка «Сообщить о проблеме» под ошибкой заполнит код сама.",
+    en: "If a transaction fails and the page shows a code, open an issue on GitHub with the code and what you were doing. The “Report a problem” link under the error fills in the code for you.",
+  },
+  "help.report.phrase.body": {
+    ru: "Никому не сообщайте секретную фразу кошелька: Crossfeed никогда её не попросит, а issue на GitHub видят все.",
+    en: "Never share your wallet’s secret phrase: Crossfeed will never ask for it, and issues on GitHub are public.",
+  },
   "help.program.title": {
     ru: "Программа и проверяемая сборка",
     en: "Program and verifiable build",
@@ -288,8 +301,8 @@ export const channels = {
     en: "Creating the account locks some SOL as Solana rent. The creation screen shows the amount before you sign.",
   },
   "help.whatIsReal.program.body": {
-    ru: "Программа Crossfeed ещё не развёрнута в основной сети Solana, поэтому настоящих счетов пока нет.",
-    en: "The Crossfeed program isn’t on Solana’s mainnet yet, so there are no real accounts so far.",
+    ru: "Программа Crossfeed ещё не развёрнута в основной сети Solana: все счета, включая ваш, пока живут в тестовой сети.",
+    en: "The Crossfeed program isn’t on Solana’s mainnet yet: every account so far, yours included, lives on a test network.",
   },
   "help.whatIsReal.check.body": {
     ru: "Проверка кошелька читает из сети ваши настоящие позиции на Kamino и Phoenix. Подпись для неё не нужна.",
@@ -308,8 +321,8 @@ export const channels = {
     en: "The repository’s folder scripts/close-all holds a command-line tool. It closes everything from your computer: positions, margin, debt and collateral, and returns the money to your wallet.",
   },
   "help.closeWithoutUs.needs.body": {
-    ru: "Ей нужны RPC Solana и файл ключа вашего кошелька. Наши серверы не участвуют.",
-    en: "It needs a Solana RPC and your wallet’s key file. No server of ours is involved.",
+    ru: "Ей нужны RPC Solana и файл ключа вашего кошелька; наши серверы не участвуют. Ledger она пока не умеет, а у браузерного кошелька файла ключа нет: экспорт приватного ключа в файл рискован. Делайте это только на компьютере, которому доверяете, и удалите файл после закрытия.",
+    en: "It needs a Solana RPC and your wallet’s keypair file; no server of ours is involved. It can’t use a Ledger yet, and a browser wallet has no keypair file: exporting your private key to a file is risky. Do it only on a computer you trust, and delete the file once closing is done.",
   },
   "help.program.pending.body": {
     ru: "Адрес программы и шаги, которыми сборку можно сверить с исходным кодом, появятся здесь, когда программа будет развёрнута. До этого ни один адрес не официальный.",
@@ -328,13 +341,9 @@ export const channels = {
     ru: "Запас хода и доход — оценки по текущим данным. Решения автопилота принимает программа по фактическому состоянию площадок.",
     en: "Headroom and yield are estimates from current data. The program makes the autopilot’s decisions from the venues’ actual state.",
   },
-  "disclosure.gap": {
-    ru: "Резкое движение между двумя проверками может опередить автопилот.",
-    en: "A sharp move between two checks can outrun the autopilot.",
-  },
   "disclosure.hedgeDrift": {
-    ru: "Состав JLP меняется, и хедж со временем расходится с ним. Crossfeed предложит пересобрать хедж, но сам его не увеличит.",
-    en: "JLP’s mix changes, so the hedge drifts over time. Crossfeed will offer to rebalance it but never grows it on its own.",
+    ru: "Состав JLP меняется, и хедж со временем расходится с ним. Обзор показывает, какую долю крипты JLP он покрывает, а «Пересобрать хедж» добавляет недостающие шорты. Сам Crossfeed хедж не увеличивает.",
+    en: "JLP’s mix changes, so the hedge drifts over time. The overview shows how much of JLP’s crypto it covers, and Rebalance hedge adds the shorts it lacks. Crossfeed never grows the hedge on its own.",
   },
   "disclosure.upgrades": {
     ru: "Сегодня программу может обновить один ключ команды, сразу и без задержки. Обновление может изменить то, что программа делает с вашими позициями, поэтому пока вы доверяете владельцу этого ключа.",

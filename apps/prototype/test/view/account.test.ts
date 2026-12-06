@@ -64,7 +64,7 @@ describe("venue health scales", () => {
     expect(kamino).toMatchObject({
       health: "ok",
       value: "71%",
-      threshold: "The autopilot repays above 85%",
+      threshold: "Above 85% the autopilot repays down to 70%",
     });
     expect(kamino?.fill).toBeCloseTo(71.34, 2);
     expect(kamino?.ticks).toEqual([
@@ -75,7 +75,7 @@ describe("venue health scales", () => {
     expect(phoenix?.fill).toBeCloseTo(45.08, 1);
     expect(phoenix?.ticks.map((tick) => tick.label)).toEqual(["1,500%", "900%", "600%"]);
     expect(phoenix?.valueText).toBe(
-      "Margin level 869%. The autopilot tops up below 600%. Liquidation at 100%",
+      "Margin level 869%. Below 600% the autopilot tops up to 900%; above 1,500% it returns the excess to Kamino. Liquidation at 100%",
     );
   });
 
@@ -102,8 +102,10 @@ describe("where the money is", () => {
     expect(shares).toBeGreaterThan(99.9);
     expect(shares).toBeLessThanOrEqual(100);
     expect(money.debt.amount).toMatch(/^−\$24,4/u);
-    expect(money.debt.rate).toBe("8.5% a year");
-    expect(money.earningShare).toBe("Earning: 201% of net value");
+    expect(money.debt.rate).toBe("≈ 8.5% a year");
+    expect(money.earningShare).toMatch(
+      /^\$[\d,]+ is earning yield, 201% of net value: the loan is invested too\.$/u,
+    );
     expect(money.positions.map((position) => position.side)).toEqual(["Short", "Short", "Short"]);
   });
 

@@ -1,8 +1,8 @@
 /**
  * "What if" (docs/ux/risk-visualization.md, "Что если"): a slider for the hand and a field
  * for the exact move, and the answer in words. Arrows move 1%, Page Up and Page Down 10%;
- * dragging is never required (WCAG 2.5.7). A screen reader hears the slider's value in
- * words, and the answer once the value has stopped changing.
+ * dragging is never required (WCAG 2.5.7). The field answers as it is typed. A screen reader
+ * hears the slider's value in words, and the answer once the value has stopped changing.
  */
 
 import type { Mode } from "@ballast/math";
@@ -12,6 +12,7 @@ import { useAnnounce } from "../components/Announcer.js";
 import { Icon } from "../components/Icon.js";
 import { StatusLine } from "../components/Status.js";
 import { type I18n, useI18n } from "../i18n.js";
+import type { Today } from "../view/headroom.js";
 import {
   moveValueText,
   parseMove,
@@ -26,6 +27,8 @@ import {
 
 /** How long the value must stay still before the answer is read. */
 const SETTLE = 700;
+/** How long the field must stay still before what is typed is answered. */
+const TYPED = 300;
 
 /** The move in the field: whole percent, signed, without "%" (the field shows it after). */
 function fieldText(move: number): string {
@@ -35,11 +38,12 @@ function fieldText(move: number): string {
 
 function answerText(answer: WhatIfAnswer): string {
   return [
+    answer.held ?? "",
     answer.netValue,
     answer.actions.lead,
     ...answer.actions.items,
     ...answer.venues,
-    answer.beyond ?? "",
+    answer.beyond?.text ?? "",
   ]
     .filter((part) => part !== "")
     .join(" ");
@@ -50,11 +54,17 @@ export function WhatIf({
   mode,
   move,
   onMove,
+  today = null,
 }: {
   readonly points: readonly WhatIfPoint[];
   readonly mode: Mode;
   readonly move: number;
   readonly onMove: (move: number) => void;
+  /**
+   * The reader's own position today, where it liquidates (the wallet check): the answer sets
+   * the portfolio against it, not against the venues of a portfolio the reader doesn't hold.
+   */
+  readonly today?: Today | null;
 }) {
   const i18n = useI18n();
   const announce = useAnnounce();
@@ -64,7 +74,13 @@ export function WhatIf({
   const [text, setText] = useState(() => fieldText(move));
   const [invalid, setInvalid] = useState(false);
 
-  const answer = whatIfAnswer(whatIfAt(points, move), mode, i18n);
+  const answer = whatIfAnswer(
+    whatIfAt(points, move),
+    mode,
+    i18n,
+    whatIfAt(points, 0).netValue,
+    today,
+  );
   const spoken = answerText(answer);
 
   // The answer is read once the value stops changing, and not when the block opens.
@@ -97,6 +113,24 @@ export function WhatIf({
     }
   };
 
+  // What is typed is answered as it is typed, once the typing pauses; leaving the field or
+  // Enter tidies the text.
+  useEffect(() => {
+    if (text === fieldText(move)) {
+      return undefined;
+    }
+    const timer = window.setTimeout(() => {
+      const parsed = parseMove(text);
+      if (parsed === "invalid") {
+        setInvalid(true);
+      } else if (parsed !== null) {
+        setInvalid(false);
+        onMove(parsed);
+      }
+    }, TYPED);
+    return () => window.clearTimeout(timer);
+  }, [text, move, onMove]);
+
   const onSliderKey = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "PageUp" || event.key === "PageDown") {
       event.preventDefault();
@@ -126,7 +160,8 @@ export function WhatIf({
           <input
             id={fieldId}
             type="text"
-            inputMode="numeric"
+            inputMode="text"
+            pattern="[+\-\u2212]?[0-9]*"
             autoComplete="off"
             className={`field${invalid ? " is-invalid" : ""}`}
             value={text}
@@ -161,7 +196,8 @@ export function WhatIf({
           </>
         ) : null}
       </p>
-      <Answer answer={answer} i18n={i18n} />
+      {/* An answer for the value before is no answer for what was typed. */}
+      {invalid ? null : <Answer answer={answer} i18n={i18n} />}
     </div>
   );
 }
@@ -169,6 +205,7 @@ export function WhatIf({
 function Answer({ answer, i18n }: { readonly answer: WhatIfAnswer; readonly i18n: I18n }) {
   return (
     <div className="whatif-answer">
+      {answer.held === null ? null : <p className="whatif-held">{answer.held}</p>}
       <p className="whatif-net">{answer.netValue}</p>
       <p>{answer.actions.lead}</p>
       {answer.actions.items.length === 0 ? null : (
@@ -181,11 +218,13 @@ function Answer({ answer, i18n }: { readonly answer: WhatIfAnswer; readonly i18n
       {answer.venues.map((line) => (
         <p key={line}>{line}</p>
       ))}
-      {answer.beyond === null ? null : (
+      {answer.beyond === null ? null : answer.beyond.serious ? (
         <StatusLine tone="serious">
           <span className="visually-hidden">{`${i18n.t("health.danger")}. `}</span>
-          {answer.beyond}
+          {answer.beyond.text}
         </StatusLine>
+      ) : (
+        <StatusLine tone="info">{answer.beyond.text}</StatusLine>
       )}
     </div>
   );

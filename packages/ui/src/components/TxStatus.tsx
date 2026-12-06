@@ -39,9 +39,9 @@ function TxLine({ phase }: { readonly phase: Exclude<TxPhase, "idle"> }) {
   const i18n = useI18n();
   switch (phase) {
     case "awaitingSignature":
+      // The button that asked shows the spinner: one sign of waiting, the words here.
       return (
         <p className="tx-line">
-          <Icon name="pending" />
           <span>{i18n.t("tx.status.awaitingSignature")}</span>
         </p>
       );

@@ -14,6 +14,8 @@ export interface Option<T extends string> {
   readonly label: string;
   /** Read after the name, as the option's description. */
   readonly description?: string | undefined;
+  /** A short mark after the name, such as "in force": part of the option's name. */
+  readonly tag?: string | undefined;
 }
 
 interface ChoiceProps<T extends string> {
@@ -62,6 +64,13 @@ export function Choice<T extends string>({
               <span className="choice-text">
                 <span id={`${id}-label`} className="choice-label">
                   {option.label}
+                  {/* A comma in the name read aloud, "Protect, in force": none on the screen. */}
+                  {option.tag === undefined ? null : (
+                    <>
+                      <span className="visually-hidden">, </span>
+                      <span className="tag choice-tag">{option.tag}</span>
+                    </>
+                  )}
                 </span>
                 {option.description === undefined ? null : (
                   <span id={`${id}-description`} className="choice-description">
