@@ -412,7 +412,7 @@ export const entry = {
   },
   "check.owns.button": { ru: "Открыть счёт Crossfeed", en: "Open its Crossfeed account" },
   "check.table.title": { ru: "Сейчас и с Crossfeed", en: "Today and with Crossfeed" },
-  "check.table.loan.label": { ru: "Долг в Kamino", en: "Debt on Kamino" },
+  "check.table.loan.label": { ru: "Долг в Kamino", en: "Kamino debt" },
   "check.table.margin.label": {
     ru: "Маржа на Phoenix",
     en: "Phoenix margin",

@@ -55,6 +55,7 @@ export interface MessageArgs {
   readonly "autopilot.settings.borrowCap.aboveTrigger": { readonly load: string; readonly trigger: string };
   readonly "autopilot.settings.borrowCap.belowTarget": { readonly load: string; readonly target: string };
   readonly "autopilot.settings.borrowCap.load": { readonly load: string };
+  readonly "autopilot.settings.borrowCap.value": { readonly load: string; readonly ltv: string };
   readonly "autopilot.settings.default": { readonly value: string };
   readonly "autopilot.settings.delayed.body": { readonly delay: string };
   readonly "autopilot.settings.invalid.debtPair": { readonly target: string; readonly trigger: string };

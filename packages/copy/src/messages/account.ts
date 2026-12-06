@@ -393,10 +393,10 @@ export const account = {
   },
 
   "money.title": { ru: "Где деньги", en: "Where your money is" },
-  "money.collateral": { ru: "Залог в Kamino", en: "Collateral on Kamino" },
-  "money.debt": { ru: "Долг в Kamino", en: "Debt on Kamino" },
-  "money.margin": { ru: "Маржа на Phoenix", en: "Margin on Phoenix" },
-  "money.positions": { ru: "Позиции на Phoenix", en: "Positions on Phoenix" },
+  "money.collateral": { ru: "Залог в Kamino", en: "Kamino collateral" },
+  "money.debt": { ru: "Долг в Kamino", en: "Kamino debt" },
+  "money.margin": { ru: "Маржа на Phoenix", en: "Phoenix margin" },
+  "money.positions": { ru: "Позиции на Phoenix", en: "Phoenix positions" },
   "money.free": {
     ru: "Свободные USDC",
     en: "Free USDC",

@@ -25,6 +25,8 @@ export function SettingsCard({
   const i18n = useI18n();
   const { trading, lending, maxSlippage, deleverageOrder, returnThreshold } = settings;
   const level = (label: string, value: number) => `${label} ${i18n.bps(value)}`;
+  // The cap is set as LTV, Kamino's own measure; the rest of the page speaks of debt load.
+  const capLoad = Math.round((lending.borrowCapLtv * 10_000) / Number(KAMINO.liquidationLtv));
   const items = [
     {
       id: "marginBand",
@@ -48,7 +50,10 @@ export function SettingsCard({
     {
       id: "borrowCap",
       label: i18n.t("autopilot.settings.borrowCap.label"),
-      value: i18n.bps(lending.borrowCapLtv),
+      value: i18n.t("autopilot.settings.borrowCap.value", {
+        ltv: i18n.bps(lending.borrowCapLtv),
+        load: i18n.bps(capLoad),
+      }),
       hint: i18n.t("autopilot.settings.borrowCap.hint"),
     },
     {
@@ -77,7 +82,6 @@ export function SettingsCard({
   ];
   const min = i18n.bps(trading.min);
   const trigger = i18n.bps(lending.trigger);
-  const capLoad = Math.round((lending.borrowCapLtv * 10_000) / Number(KAMINO.liquidationLtv));
   // A cap below the debt target: past it the hedge gives way, not the loan. The strategy's own
   // cap is such a cap, and a rule of it: said in the list. Lowered further by the owner, it
   // is a warning under the list, as the editor says it.

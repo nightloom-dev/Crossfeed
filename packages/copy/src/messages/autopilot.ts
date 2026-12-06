@@ -155,6 +155,10 @@ export const autopilot = {
     en: "As a share of the debt at which Kamino liquidates (100% is liquidation). When debt load goes above the trigger, the autopilot repays debt down to the target.",
   },
   "autopilot.settings.borrowCap.label": { ru: "Потолок займа", en: "Borrow cap" },
+  "autopilot.settings.borrowCap.value": {
+    ru: "{ltv} LTV (загрузка займа {load})",
+    en: "{ltv} LTV (debt load {load})",
+  },
   "autopilot.settings.borrowCap.hint": {
     ru: "В процентах от стоимости залога (LTV), а не от предела Kamino. Выше этой доли автопилот не займёт даже ради защиты: вместо этого сократит позиции.",
     en: "As a share of the collateral’s value (LTV), not of Kamino’s limit. The autopilot never borrows above it, even to protect you; it reduces positions instead.",
