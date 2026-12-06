@@ -478,6 +478,14 @@ export const entry = {
     en: "Creating an account doesn’t touch your current Kamino position: the new account is funded with JLP from your wallet.",
   },
 
+  "create.phoenixDown.title": {
+    ru: "Phoenix не отвечает",
+    en: "Phoenix isn’t answering",
+  },
+  "create.phoenixDown.body": {
+    ru: "Второй шаг создания идёт через API Phoenix, а он сейчас не отвечает. Пока ничего не создано и не оплачено. Попробуйте через минуту.",
+    en: "The second step of creating an account goes through Phoenix’s API, and it isn’t answering now. Nothing has been created or paid for. Try again in a minute.",
+  },
   "create.title": { ru: "Создание счёта", en: "Create your account" },
   "create.what.title": { ru: "Что появится", en: "What will be created" },
   "create.item.account": {

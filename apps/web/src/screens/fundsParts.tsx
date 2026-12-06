@@ -333,6 +333,8 @@ export function Sending({ state }: { readonly state: ReturnType<typeof useTransa
           phase={state.phase === "failed" && state.problem !== undefined ? "idle" : state.phase}
         />
         <SigningNote state={state} />
+        {/* Sent, failed or expired: where to see it, whatever the page could learn of it. */}
+        {state.phase === "confirmed" ? null : <TxLink signature={state.signature} />}
       </div>
       {state.problem === undefined ? null : (
         <div role="alert">

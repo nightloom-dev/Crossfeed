@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import { type Creation, STEPS, useCreation } from "../create.js";
 import { problemOf, useTransaction } from "../tx.js";
 import { useWallet } from "../wallet.js";
-import { FEE_BOUND, ProblemCard, Report, SigningNote } from "./fundsParts.js";
+import { FEE_BOUND, ProblemCard, Report, SigningNote, TxLink } from "./fundsParts.js";
 import { Risks } from "./Help.js";
 import { type Go, PreviewNote, ReadError, Reading, Title } from "./parts.js";
 
@@ -37,7 +37,18 @@ export function Create({ go }: { readonly go: Go }) {
       {owner === null || state.status === "loading" ? (
         <Reading>{i18n.t("create.loading")}</Reading>
       ) : state.status === "error" ? (
-        state.refused ? (
+        state.phoenix === "blocked" ? (
+          <Card title={i18n.t("region.blocked.title")}>
+            <p>{i18n.t("region.blocked.body")}</p>
+          </Card>
+        ) : state.phoenix === "down" ? (
+          <Card title={i18n.t("create.phoenixDown.title")}>
+            <p>{i18n.t("create.phoenixDown.body")}</p>
+            <div className="actions">
+              <Button onClick={again}>{i18n.t("common.retry.button")}</Button>
+            </div>
+          </Card>
+        ) : state.refused ? (
           <NotActivated code="phoenix-answer" retry={again} />
         ) : (
           <ReadError retry={again} />
@@ -178,6 +189,7 @@ function Plan({
       <p className="note">{i18n.t("create.signatures.note", { count: STEPS.length - at })}</p>
       <TxStatus phase={state.phase} />
       <SigningNote state={state} />
+      {state.phase === "confirmed" ? null : <TxLink signature={state.signature} />}
       {step === "register" && state.phase === "sent" ? (
         <Card title={i18n.t("create.activating.title")}>
           <p>{i18n.t("create.activating.body")}</p>

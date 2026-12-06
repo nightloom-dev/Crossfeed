@@ -199,6 +199,59 @@ describe("run", () => {
   });
 });
 
+describe("run, when the RPC stops answering once the wallet has signed", () => {
+  /** A wallet that signs: filler where the payer's signature goes, so the transaction names it. */
+  const signing = async (unsigned: Uint8Array) => {
+    const signed = unsigned.slice();
+    signed.fill(7, 1, 65);
+    return signed;
+  };
+
+  it("asks again, and the transaction lands", async () => {
+    const { rpc } = rpcSaying(OK);
+    let refused = 0;
+    const flaky = {
+      ...rpc,
+      sendTransaction: (wire: string) => ({
+        send: async () => {
+          if (refused++ < 1) {
+            throw new Error("429 Too Many Requests");
+          }
+          return rpc.sendTransaction(wire as never).send();
+        },
+      }),
+    } as unknown as On["rpc"];
+    expect((await run({ rpc: flaky, sign: signing }, PAYER, INSTRUCTIONS, () => {})).phase).toBe(
+      "confirmed",
+    );
+  });
+
+  it('keeps the signature and says the outcome isn\'t known: never "try again"', async () => {
+    const { rpc } = rpcSaying(OK);
+    const silent = {
+      ...rpc,
+      sendTransaction: () => ({
+        send: async () => {
+          throw new Error("504");
+        },
+      }),
+      getSignatureStatuses: () => ({
+        send: async () => {
+          throw new Error("504");
+        },
+      }),
+    } as unknown as On["rpc"];
+    vi.useFakeTimers();
+    const ending = run({ rpc: silent, sign: signing }, PAYER, INSTRUCTIONS, () => {});
+    await vi.runAllTimersAsync();
+    const end = await ending;
+    vi.useRealTimers();
+    expect(end).toMatchObject({ phase: "failed", busy: false, problem: { kind: "unknown" } });
+    expect(end.signature).toMatch(/^[1-9A-HJ-NP-Za-km-z]{43,88}$/u);
+    expect(problemText(createI18n("en"), { kind: "unknown" })).toMatch(/Check it on Solscan/u);
+  });
+});
+
 describe("problemText", () => {
   const i18n = createI18n("en");
   const said = (name: string) => {

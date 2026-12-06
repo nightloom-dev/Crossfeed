@@ -21,7 +21,15 @@ import {
   unitLimit,
 } from "@ballast/sdk";
 import type { I18n, TxPhase } from "@ballast/ui";
-import type { Address, Instruction, Signature } from "@solana/kit";
+import {
+  type Address,
+  getSignatureFromTransaction,
+  getTransactionDecoder,
+  type Instruction,
+  isSolanaError,
+  SOLANA_ERROR__JSON_RPC__SERVER_ERROR_SEND_TRANSACTION_PREFLIGHT_FAILURE as PREFLIGHT_FAILURE,
+  type Signature,
+} from "@solana/kit";
 import { useCallback, useState } from "react";
 import { forgetAccounts } from "./account.js";
 import { rpc } from "./rpc.js";
@@ -48,7 +56,12 @@ export type Problem =
    */
   | { readonly kind: "compute" }
   /** The RPC did not answer. */
-  | { readonly kind: "rpc" };
+  | { readonly kind: "rpc" }
+  /**
+   * The RPC stopped answering once the transaction was sent: whether it landed isn't known.
+   * Its signature is in the state, to look it up before signing again.
+   */
+  | { readonly kind: "unknown" };
 
 export interface TxState {
   readonly phase: TxPhase;
@@ -130,7 +143,24 @@ export async function run(
   }
   let signature: Signature;
   if (submit === undefined) {
-    signature = await sendTransaction(on.rpc, signed);
+    // Known before the RPC answers: once signed, the transaction may land whatever it says.
+    const known = feePayerSignature(signed);
+    try {
+      signature = await again(() => sendTransaction(on.rpc, signed), SEND_TRIES);
+    } catch (error) {
+      if (isSolanaError(error, PREFLIGHT_FAILURE)) {
+        // The RPC's own check refused it, so it was not sent: the chain moved while the wallet
+        // waited, or the wallet took longer than the blockhash lives.
+        return /blockhash not found/iu.test(error.message)
+          ? { phase: "expired", busy: false }
+          : { ...failed(undefined, error.message, error.context.logs ?? []), landed: false };
+      }
+      if (known === null) {
+        throw error;
+      }
+      // No answer: it may have gone out all the same. Its landing, or its expiry, tells.
+      signature = known;
+    }
   } else {
     try {
       signature = await submit(signed);
@@ -142,7 +172,15 @@ export async function run(
     }
   }
   seen({ phase: "sent", busy: true, signature });
-  const landing = await confirmTransaction(on.rpc, signature, lifetime.lastValidBlockHeight);
+  let landing: Awaited<ReturnType<typeof confirmTransaction>>;
+  try {
+    landing = await again(
+      () => confirmTransaction(on.rpc, signature, lifetime.lastValidBlockHeight),
+      WAIT_TRIES,
+    );
+  } catch {
+    return { phase: "failed", busy: false, signature, problem: { kind: "unknown" } };
+  }
   switch (landing.status) {
     case "confirmed":
       return { phase: "confirmed", busy: false, signature };
@@ -150,6 +188,34 @@ export async function run(
       return { phase: "expired", busy: false, signature };
     case "failed":
       return { ...failed(landing.programError, landing.error), landed: true, signature };
+  }
+}
+
+/** How many times the RPC is asked to send a signed transaction before the page waits on it. */
+const SEND_TRIES = 3;
+/** How many times the wait for a landing starts over when the RPC fails to answer, ~a minute. */
+const WAIT_TRIES = 12;
+
+/** The signature a signed transaction goes by: its fee payer's; `null` if the wallet left it out. */
+function feePayerSignature(signed: Uint8Array): Signature | null {
+  try {
+    return getSignatureFromTransaction(getTransactionDecoder().decode(signed));
+  } catch {
+    return null;
+  }
+}
+
+/** What `ask` answers, asked up to `tries` times, a little longer apart each time. */
+async function again<T>(ask: () => Promise<T>, tries: number): Promise<T> {
+  for (let tried = 1; ; tried += 1) {
+    try {
+      return await ask();
+    } catch (error) {
+      if (tried >= tries || isSolanaError(error, PREFLIGHT_FAILURE)) {
+        throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, Math.min(1_000 * tried, 5_000)));
+    }
   }
 }
 
@@ -257,6 +323,7 @@ function failed(error: ProgramError | undefined, raw: unknown, logs?: readonly s
 export function reportOf(problem: Problem): { short: string; full: string } | null {
   switch (problem.kind) {
     case "rpc":
+    case "unknown":
       return null;
     case "program":
       return explained(problem)
@@ -357,6 +424,8 @@ export function problemText(i18n: I18n, problem: Problem, landed = false): strin
   switch (problem.kind) {
     case "rpc":
       return i18n.t("error.rpcUnavailable");
+    case "unknown":
+      return i18n.t("error.outcomeUnknown");
     case "program": {
       const said = programText(i18n, problem.error);
       return said === null

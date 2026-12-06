@@ -681,6 +681,28 @@ test("a registration Phoenix's API built wrong is not signed", async ({ page }) 
   expect(served.registered).toEqual([]);
 });
 
+test.describe("Phoenix's API, asked before the first signature", () => {
+  test.use({ expectedErrors: /status of (403|503)/u });
+
+  for (const [status, heading] of [
+    [403, "Phoenix isn’t available in your region"],
+    [503, "Phoenix isn’t answering"],
+  ] as const) {
+    test(`answering ${status} stops the creation before anything is paid`, async ({ page }) => {
+      const { fresh } = await beforeCreation();
+      await serve(page, fresh);
+      await page.route("https://perp-api.phoenix.trade/v1/exchange/build-register-ixs", (route) =>
+        route.fulfill({ status, body: "", headers: { "access-control-allow-origin": "*" } }),
+      );
+      await connectWallet(page, OWNER);
+      await page.goto("/new");
+      await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Create account" })).toHaveCount(0);
+      expect(await signaturesAsked(page)).toBe(0);
+    });
+  }
+});
+
 test("an account without Phoenix is sent from the strategy to finish its creation", async ({
   page,
 }) => {

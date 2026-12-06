@@ -59,9 +59,41 @@ export interface Creation {
 
 export type CreationState =
   | { readonly status: "loading" }
-  /** `refused`: Phoenix's API answered a registration the owner must not be asked to sign. */
-  | { readonly status: "error"; readonly refused: boolean }
+  /**
+   * `refused`: Phoenix's API answered a registration the owner must not be asked to sign.
+   * `phoenix`: before anything is signed, Phoenix's API didn't answer (`down`) or turned the
+   * owner away (`blocked`, its region rules).
+   */
+  | {
+      readonly status: "error";
+      readonly refused: boolean;
+      readonly phoenix?: "down" | "blocked";
+    }
   | { readonly status: "done"; readonly creation: Creation };
+
+/** Phoenix's API failed before the first step: nothing was created, nothing is paid. */
+export class PhoenixUnavailableError extends Error {
+  override readonly name = "PhoenixUnavailableError";
+  constructor(readonly blocked: boolean) {
+    super(blocked ? "Phoenix's API refused this visitor" : "Phoenix's API did not answer");
+  }
+}
+
+/**
+ * Asks Phoenix's API to build the registration the second step will need, and signs nothing:
+ * an owner it turns away learns so before paying the first step's rent.
+ */
+async function phoenixWillRegister(who: { authority: Address; payer: Address }): Promise<void> {
+  try {
+    await buildPhoenixRegistration(who);
+  } catch (error) {
+    if (error instanceof PhoenixRegistrationError) {
+      throw error;
+    }
+    // 403 and 451 are how an API turns a region away; anything else is an API that is down.
+    throw new PhoenixUnavailableError(/HTTP (403|451)\b/u.test(String(error)));
+  }
+}
 
 const bytes = (data: readonly [string, string]) => getBase64Encoder().encode(data[0]) as Uint8Array;
 
@@ -94,6 +126,9 @@ export async function planCreation(owner: Address): Promise<Creation> {
       collateralReserve: decodeKaminoReserve(bytes(collateral.data)),
       debtReserve: decodeKaminoReserve(bytes(debt.data)),
     });
+    if (!CHAIN_ONLY) {
+      await phoenixWillRegister({ authority: account, payer: owner });
+    }
     step = "account";
     instructions = [
       // The strategy's settings from the start: some of them (a lower return threshold) would
@@ -169,7 +204,14 @@ export function useCreation(owner: Address | null, attempt: number): CreationSta
     planCreation(owner).then(
       (creation) => live && setState({ status: "done", creation }),
       (error: unknown) =>
-        live && setState({ status: "error", refused: error instanceof PhoenixRegistrationError }),
+        live &&
+        setState({
+          status: "error",
+          refused: error instanceof PhoenixRegistrationError,
+          ...(error instanceof PhoenixUnavailableError
+            ? { phoenix: error.blocked ? "blocked" : "down" }
+            : {}),
+        }),
     );
     return () => {
       live = false;

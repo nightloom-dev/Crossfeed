@@ -297,6 +297,10 @@ export const common = {
     ru: "Цена ушла дальше допустимого проскальзывания, и транзакция не прошла. Деньги на месте. Обновите превью и попробуйте снова.",
     en: "The price moved past your slippage limit, so the transaction didn’t go through. Your funds haven’t moved. Refresh the preview and try again.",
   },
+  "error.outcomeUnknown": {
+    ru: "Solana перестала отвечать уже после отправки, поэтому неизвестно, прошла ли транзакция. Проверьте её на Solscan, прежде чем подписывать снова.",
+    en: "Solana stopped answering after the transaction was sent, so it isn’t known whether it went through. Check it on Solscan before you sign again.",
+  },
   "error.rpcUnavailable": {
     ru: "Solana не отвечает. Деньги на счёте это не затрагивает. Попробуйте через минуту.",
     en: "Solana isn’t answering. This doesn’t affect your funds. Try again in a minute.",

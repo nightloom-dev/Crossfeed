@@ -53,7 +53,7 @@ import {
   unpinned,
 } from "../strategy.js";
 import { problemText, useTransaction } from "../tx.js";
-import { AmountField, FEE_BOUND, Owned, Problem, SigningNote } from "./fundsParts.js";
+import { AmountField, FEE_BOUND, Owned, Problem, SigningNote, TxLink } from "./fundsParts.js";
 import { type Go, useFocusedHeading } from "./parts.js";
 
 /** One transaction of the opening. */
@@ -827,6 +827,7 @@ function StepCard({
       </div>
       <TxStatus phase={state.phase} />
       <SigningNote state={state} />
+      {state.phase === "confirmed" ? null : <TxLink signature={state.signature} />}
       {crossed ? (
         <>
           <StatusLine tone="warning">{i18n.t("strategy.short.crossed.body")}</StatusLine>
