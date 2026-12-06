@@ -108,6 +108,9 @@ export interface MessageArgs {
   readonly "closeAll.estimate": { readonly amount: string };
   readonly "closeAll.gap.far.note": { readonly move: string };
   readonly "closeAll.gap.note": { readonly move: string };
+  readonly "closeAll.part.free": { readonly amount: string };
+  readonly "closeAll.part.margin": { readonly amount: string };
+  readonly "closeAll.part.wallet": { readonly amount: string };
   readonly "closeAll.result.label": { readonly costs: string };
   readonly "closeAll.result.value": { readonly amount: string };
   readonly "closeAll.run.failedAt.body": { readonly number: string; readonly step: string };
@@ -120,7 +123,8 @@ export interface MessageArgs {
   readonly "closeAll.send.value": { readonly amount: string };
   readonly "closeAll.start.short": { readonly missing: string };
   readonly "closeAll.step.closePositions.detail": { readonly count: number; readonly notional: string };
-  readonly "closeAll.step.repayDebt.detail": { readonly amount: string; readonly fromWallet: string };
+  readonly "closeAll.step.repayDebt.detail": { readonly amount: string; readonly parts: string };
+  readonly "closeAll.step.withdrawMargin.detail": { readonly amount: string };
   readonly "closeAll.steps.title": { readonly count: number };
   readonly "closeAll.wallet.enough.body": { readonly amount: string };
   readonly "closeAll.wallet.short.body": { readonly amount: string; readonly missing: string };

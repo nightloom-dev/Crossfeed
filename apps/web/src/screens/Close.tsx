@@ -468,18 +468,47 @@ function stepsShown(view: CloseAllView, state: State, plan: ClosePlan, i18n: I18
             }),
           };
         }
+        case "withdrawMargin": {
+          const shown = view.steps.find((one) => one.step === "withdrawMargin");
+          return {
+            ...step,
+            detail: i18n.t("closeAll.step.withdrawMargin.detail", {
+              amount: i18n.usd(shown?.step === "withdrawMargin" ? shown.amount : 0n),
+            }),
+          };
+        }
         case "repayDebt": {
+          // Where the repayment comes from, so the sums add up: the margin just withdrawn,
+          // the account's free USDC, and the wallet for the rest.
           const shown = view.steps.find((one) => one.step === "repayDebt");
-          const amount = i18n.usd(shown?.step === "repayDebt" ? shown.amount : 0n);
-          return plan.send > 0n
-            ? {
+          const debt = shown?.step === "repayDebt" ? shown.amount : 0n;
+          const margin = view.steps.find((one) => one.step === "withdrawMargin");
+          const fromMargin = margin?.step === "withdrawMargin" ? margin.amount : 0n;
+          const free = state.account.idle;
+          const parts = [
+            fromMargin > 0n
+              ? i18n.t("closeAll.part.margin", {
+                  amount: i18n.usd(fromMargin < debt ? fromMargin : debt),
+                })
+              : null,
+            free > 0n && fromMargin < debt
+              ? i18n.t("closeAll.part.free", {
+                  amount: i18n.usd(free < debt - fromMargin ? free : debt - fromMargin),
+                })
+              : null,
+            plan.send > 0n
+              ? i18n.t("closeAll.part.wallet", { amount: usdcUp(plan.send, i18n) })
+              : null,
+          ].filter((part): part is string => part !== null);
+          return parts.length < 2
+            ? step
+            : {
                 ...step,
                 detail: i18n.t("closeAll.step.repayDebt.detail", {
-                  amount,
-                  fromWallet: usdcUp(plan.send, i18n),
+                  amount: i18n.usd(debt),
+                  parts: new Intl.ListFormat(i18n.locale, { type: "conjunction" }).format(parts),
                 }),
-              }
-            : step;
+              };
         }
         case "withdrawCollateral":
           return {

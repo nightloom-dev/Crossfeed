@@ -916,9 +916,13 @@ export const operations = {
     ru: "{count, plural, one {# шорт размером {notional}: закрытие вернёт только его прибыль или убыток} few {# шорта общим размером {notional}: закрытие вернёт только их прибыль или убыток} many {# шортов общим размером {notional}: закрытие вернёт только их прибыль или убыток} other {# шорта общим размером {notional}: закрытие вернёт только их прибыль или убыток}}",
     en: "{count, plural, one {# short, {notional} in size: closing it returns only its profit or loss} other {# shorts, {notional} in size: closing them returns only their profit or loss}}",
   },
-  "closeAll.step.repayDebt.detail": {
-    ru: "{amount}, из них {fromWallet} с вашего кошелька",
-    en: "{amount}, {fromWallet} of it from your wallet",
+  "closeAll.step.repayDebt.detail": { ru: "{amount}: {parts}", en: "{amount}: {parts}" },
+  "closeAll.part.margin": { ru: "{amount} из маржи Phoenix", en: "{amount} from Phoenix margin" },
+  "closeAll.part.free": { ru: "{amount} свободных USDC", en: "{amount} of free USDC" },
+  "closeAll.part.wallet": { ru: "{amount} с вашего кошелька", en: "{amount} from your wallet" },
+  "closeAll.step.withdrawMargin.detail": {
+    ru: "{amount}: маржа после закрытия шортов, с их прибылью или убытком и затратами",
+    en: "{amount}: the margin once the shorts close, with their profit or loss and costs",
   },
   "closeAll.done.title": { ru: "Всё закрыто", en: "Everything is closed" },
   "closeAll.done.body": {
