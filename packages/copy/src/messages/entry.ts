@@ -146,6 +146,8 @@ export const entry = {
   "crashTest.account.plain": { ru: "С хеджем, без Crossfeed", en: "Hedged, without Crossfeed" },
   "crashTest.account.guarded": { ru: "С хеджем и Crossfeed", en: "Hedged, with Crossfeed" },
   "crashTest.table.caption": { ru: "Оба счёта в этот момент", en: "Both accounts at this moment" },
+  "crashTest.pair.plain": { ru: "Без Crossfeed", en: "Without Crossfeed" },
+  "crashTest.pair.guarded": { ru: "С Crossfeed", en: "With Crossfeed" },
   "crashTest.plain.title": { ru: "С хеджем, без Crossfeed", en: "Hedged, without Crossfeed" },
   "crashTest.guarded.title": { ru: "С хеджем и Crossfeed", en: "Hedged, with Crossfeed" },
   "crashTest.row.hedge": { ru: "Хедж", en: "Hedge" },
@@ -338,8 +340,8 @@ export const entry = {
   "walletCheck.example.link": { ru: "Проверить пример кошелька", en: "Check an example wallet" },
   "check.demo.button": { ru: "Проверить пример кошелька", en: "Check an example wallet" },
   "check.demo.note": {
-    ru: "Это пример, а не чей-то кошелёк: JLP на {jlp} в Kamino под заём {debt}. Цены условные.",
-    en: "This is an example, not anyone’s wallet: {jlp} of JLP on Kamino against a loan of {debt}. The prices are illustrative.",
+    ru: "Это пример, а не чей-то кошелёк: JLP на {jlp} в Kamino под заём {debt}, то есть {own} своих денег. Цены условные.",
+    en: "This is an example, not anyone’s wallet: {jlp} of JLP on Kamino against a loan of {debt}, so {own} of the owner’s own money. The prices are illustrative.",
   },
   "check.loading": {
     ru: "Читаем позиции в Kamino и Phoenix…",
@@ -357,8 +359,8 @@ export const entry = {
   },
   "check.kamino.ltv.label": { ru: "Заём к залогу (LTV)", en: "Loan-to-value" },
   "check.kamino.load.note": {
-    ru: "Долговая нагрузка — ваш долг как доля долга, при котором Kamino ликвидирует: на 100 % начинается ликвидация. Автопилот Crossfeed начинает действовать выше {trigger}.",
-    en: "Debt load is your debt as a share of the debt at which Kamino liquidates: at 100% liquidation starts. Crossfeed’s autopilot starts acting above {trigger}.",
+    ru: "Загрузка займа: насколько заём близок к ликвидации, которая начинается на 100\u00a0%. Автопилот Crossfeed действует выше {trigger}.",
+    en: "Debt load: how close the loan is to liquidation, which starts at 100%. Crossfeed’s autopilot acts above {trigger}.",
   },
   "check.yours.button": { ru: "Проверить свой кошелёк", en: "Check your wallet" },
   "check.another.button": { ru: "Проверить другой кошелёк", en: "Check another wallet" },
@@ -400,6 +402,7 @@ export const entry = {
   "check.table.today": { ru: "Сейчас", en: "Today" },
   "check.table.with": { ru: "С Crossfeed", en: "With Crossfeed" },
   "check.table.jlp.label": { ru: "JLP в залоге", en: "JLP as collateral" },
+  "check.table.title": { ru: "Сейчас и с Crossfeed", en: "Today and with Crossfeed" },
   "check.table.loan.label": { ru: "Долг в Kamino", en: "Debt on Kamino" },
   "check.table.margin.label": {
     ru: "Маржа на Phoenix",

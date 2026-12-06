@@ -84,7 +84,7 @@ export interface MessageArgs {
   readonly "banner.unfinished.title": { readonly operation: string };
   readonly "banner.venueDegraded.body": { readonly venue: string };
   readonly "banner.venueDegraded.title": { readonly venue: string };
-  readonly "check.demo.note": { readonly debt: string; readonly jlp: string };
+  readonly "check.demo.note": { readonly debt: string; readonly jlp: string; readonly own: string };
   readonly "check.kamino.load.note": { readonly trigger: string };
   readonly "check.kamino.today.fall": { readonly move: string };
   readonly "check.phoenix.entry": { readonly price: string };

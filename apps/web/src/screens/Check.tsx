@@ -350,6 +350,7 @@ export function CheckResult({
           {i18n.t("check.demo.note", {
             jlp: i18n.usd(EXAMPLE_JLP),
             debt: i18n.usd(EXAMPLE_DEBT),
+            own: i18n.usd(EXAMPLE_JLP - EXAMPLE_DEBT),
           })}
         </p>
       ) : (
@@ -465,12 +466,15 @@ function KaminoCard({
         )}
       </dl>
       {load === null || ltv === null ? null : (
-        <Disclosure>
+        <>
+          {/* The scale of the figure above, where it is read; the other measure behind it. */}
           <p className="note">{i18n.t("check.kamino.load.note", { trigger: i18n.bps(trigger) })}</p>
-          <dl className="rows">
-            <Row label={i18n.t("check.kamino.ltv.label")} value={i18n.bps(ltv)} />
-          </dl>
-        </Disclosure>
+          <Disclosure>
+            <dl className="rows">
+              <Row label={i18n.t("check.kamino.ltv.label")} value={i18n.bps(ltv)} />
+            </dl>
+          </Disclosure>
+        </>
       )}
       {holding.jlp === null ? null : (
         <p className="check-verdict">
@@ -634,6 +638,7 @@ function BallastCard({
       compare={
         <>
           {/* Like for like: where each venue liquidates, today and with Crossfeed. */}
+          <h3 className="subheading">{i18n.t("check.table.title")}</h3>
           <ChangeTable
             before={i18n.t("check.table.today")}
             after={i18n.t("check.table.with")}
@@ -775,8 +780,11 @@ function liquidatesWith(risk: RiskMap, direction: 1 | -1): number | null {
 }
 
 /** A liquidation move for a table's cell: "−18%", or "beyond −90%" as on the scale. */
+/** Where a venue liquidates; past the scale, that it doesn't up to its edge, not "beyond". */
 function liquidationMove(move: number | null, direction: 1 | -1, i18n: I18n): string {
-  return signedBound(bound(move, direction), i18n);
+  return move === null
+    ? i18n.t("headroom.table.cut.none", { limit: signedBound(bound(null, direction), i18n) })
+    : signedBound(bound(move, direction), i18n);
 }
 
 function Row({ label, value }: { readonly label: string; readonly value: string }) {

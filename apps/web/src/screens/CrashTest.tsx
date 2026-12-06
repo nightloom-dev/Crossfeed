@@ -117,6 +117,7 @@ function Playback({ test }: { readonly test: CrashTest }) {
 
   const frame = test.frames[minute] ?? (test.frames[0] as CrashFrame);
   const events = test.events.filter((event) => event.minute <= minute);
+  const table = rows(test, frame, events, i18n);
   const moment = when(test, minute, i18n);
   const move = (asset: "sol" | "eth" | "btc") =>
     i18n.move(
@@ -176,7 +177,7 @@ function Playback({ test }: { readonly test: CrashTest }) {
         <p>
           {i18n.t("crashTest.prices", { sol: move("sol"), eth: move("eth"), btc: move("btc") })}
         </p>
-        <table className="data-table">
+        <table className="data-table wide-only">
           <caption className="visually-hidden">{i18n.t("crashTest.table.caption")}</caption>
           <thead>
             <tr>
@@ -186,7 +187,7 @@ function Playback({ test }: { readonly test: CrashTest }) {
             </tr>
           </thead>
           <tbody>
-            {rows(test, frame, events, i18n).map(([label, plain, guarded]) => (
+            {table.map(([label, plain, guarded]) => (
               <tr key={label}>
                 <th scope="row">{label}</th>
                 <td>{plain}</td>
@@ -195,6 +196,22 @@ function Playback({ test }: { readonly test: CrashTest }) {
             ))}
           </tbody>
         </table>
+        {/* On a phone, three columns crush: a row a pair of lines, each account named. */}
+        <dl className="change-list narrow-only crash-pairs">
+          {table.map(([label, plain, guarded]) => (
+            <div key={label} className="change">
+              <dt>{label}</dt>
+              <dd>
+                <span className="secondary">{i18n.t("crashTest.pair.plain")}: </span>
+                {plain}
+              </dd>
+              <dd>
+                <span className="secondary">{i18n.t("crashTest.pair.guarded")}: </span>
+                {guarded}
+              </dd>
+            </div>
+          ))}
+        </dl>
       </Card>
       <Card title={i18n.t("crashTest.events.title")}>
         {events.length === 0 ? (

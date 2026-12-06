@@ -1991,3 +1991,8 @@ a.hedge-tag:hover {
     min-height: var(--target-touch);
   }
 }
+
+/* The crash test's two accounts on a phone: each value on a line of its own. */
+.crash-pairs > .change > dd {
+  flex-basis: 100%;
+}
