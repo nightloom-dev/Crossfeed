@@ -9,12 +9,12 @@ import { type Address, address, getAddressDecoder, getAddressEncoder } from "@so
 
 /** The Ballast program. */
 export const BALLAST_PROGRAM_ADDRESS: Address = address(
-  "Ba11ast1111111111111111111111111111111111111",
+  "HAxZYrQ5WtbvsoooEEYGDKY7q9oYLgmHpNnNcEkExXJp",
 );
 
 /** The program address that signs every event (ADR 0005). Nothing creates it. */
 export const EVENT_AUTHORITY_ADDRESS: Address = address(
-  "B4cBfcrD6f1MdU4PVRrHXZewnuUZEQrhzKqBhXSJMUpi",
+  "9XKqnyUEVwH6nXGFKPutzo7HcEuY98PMzhCApirKwoKh",
 );
 
 /** The System program, which `create_account` calls. */

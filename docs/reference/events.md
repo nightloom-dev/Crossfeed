@@ -25,7 +25,7 @@ enumerations in events are only ever appended.
 | Name | Value | What it is |
 | --- | --- | --- |
 | `TAG` | `e4 45 a5 2e 51 cb 9a 1d` | The first bytes of an event's CPI data: sha256("anchor:event")[..8] sent little-endian, as Anchor sends its `EVENT_IX_TAG`. No instruction tag is `0xE4`. |
-| `AUTHORITY` | `B4cBfcrD6f1MdU4PVRrHXZewnuUZEQrhzKqBhXSJMUpi` | The event authority: the program address that signs every event. Nothing creates it. |
+| `AUTHORITY` | `9XKqnyUEVwH6nXGFKPutzo7HcEuY98PMzhCApirKwoKh` | The event authority: the program address that signs every event. Nothing creates it. |
 | `AUTHORITY_SEED` | `"__event_authority"` | The seed of [`AUTHORITY`](#constants). |
 | `AUTHORITY_BUMP` | 255 | The bump of [`AUTHORITY`](#constants), the canonical one under `ID`. It changes with the program's address; a test checks it. |
 

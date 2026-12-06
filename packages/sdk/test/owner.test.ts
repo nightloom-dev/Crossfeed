@@ -552,10 +552,10 @@ describe("venue addresses", () => {
   // for the account of OWNER, index 0, with both venues open.
   it("derives the trader account and the obligation the program pins", async () => {
     expect(await phoenixTraderAddress(ACCOUNT)).toBe(
-      "AowKq24e2wrB9gghzXrroawvdoreTWkxcyP9k3hgGM1R",
+      "AkXeHk3mo2icYB3u7mYRVnC2k2QmGMwyayTmc1C1PiMC",
     );
     expect(await kaminoObligationAddress(ACCOUNT, JLP_MARKET_ADDRESS)).toBe(
-      "GpuMjnvYqebyuYwE13JvEnYgKA1QXXtJN69F7B6f1vvH",
+      "9KNN5hCzW1qWwKKP9BbwNwYaNReAMUFF4xgx1JnEoewJ",
     );
   });
 });

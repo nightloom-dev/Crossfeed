@@ -47,4 +47,4 @@ pub mod venues;
 // The program's address. A placeholder until the deploy key exists: nobody holds the key of
 // this address, so nothing can be deployed there by mistake. Creating the deploy key is the
 // human's step (`ballast-plan.md` section 7); the address changes here with it.
-pinocchio_pubkey::declare_id!("Ba11ast1111111111111111111111111111111111111");
+pinocchio_pubkey::declare_id!("HAxZYrQ5WtbvsoooEEYGDKY7q9oYLgmHpNnNcEkExXJp");
