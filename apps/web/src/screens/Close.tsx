@@ -42,9 +42,10 @@ export function CloseAll({
   const read = useAccount(account);
   const { connected } = useWallet();
   const run = useClosing(connected?.address, account === EXAMPLE ? null : account);
-  // The steps as they were when closing started: the chain read after a stop no longer has
-  // the steps already done, and the list keeps them, marked done.
-  const frozen = useRef<ReturnType<typeof stepsShown> | null>(null);
+  // The run as it started: its steps, and the account they close. The chain read after a stop
+  // no longer has the steps already done, and the list keeps them, marked done; read after
+  // the run is done, the account holds nothing, and what it held stays on screen.
+  const frozen = useRef<Snapshot | null>(null);
   const held = useWalletUsdc(account === EXAMPLE ? null : (connected?.address ?? null));
   const title = (
     <>
@@ -52,41 +53,42 @@ export function CloseAll({
       <Title>{i18n.t("closeAll.title")}</Title>
     </>
   );
-  // Every state in the same frame: the heading that navigation focused stays the same element.
-  if (read.status === "loading") {
-    return (
-      <div className="screen close-all">
-        {title}
-        <Reading>{i18n.t("account.loading")}</Reading>
-      </div>
-    );
-  }
-  if (read.status === "error") {
-    return (
-      <div className="screen close-all">
-        {title}
-        <ReadError retry={forgetAccounts} />
-      </div>
-    );
-  }
-  const shown = read.status === "done" ? read.account : null;
-  const view = shown?.state?.closeAll ?? null;
-  if (shown === null || view === null) {
-    return (
-      <div className="screen close-all">
-        {title}
-        <p>{i18n.t(shown === null ? "account.notFound.body" : "closeAll.empty")}</p>
-      </div>
-    );
-  }
-  const plan = closePlan(shown.state as State);
+  const loaded = read.status === "done" ? read.account : null;
+  const live =
+    loaded === null || loaded.state === null || loaded.state.closeAll === null
+      ? null
+      : { state: loaded.state, owner: loaded.owner, view: loaded.state.closeAll };
   if (run.closing.status === "idle") {
     frozen.current = null;
-  } else if (frozen.current === null) {
-    frozen.current = stepsShown(view, shown.state as State, plan, i18n);
+  } else if (frozen.current === null && live !== null) {
+    const plan = closePlan(live.state);
+    frozen.current = { ...live, plan, steps: stepsShown(live.view, live.state, plan, i18n) };
   }
-  const steps = frozen.current ?? stepsShown(view, shown.state as State, plan, i18n);
-  const isOwner = account !== EXAMPLE && connected !== null && shown.owner === connected.address;
+  const kept = frozen.current;
+  const now =
+    run.closing.status === "done" && kept !== null
+      ? kept
+      : live === null
+        ? null
+        : { ...live, plan: closePlan(live.state) };
+  // Every state in the same frame: the heading that navigation focused stays the same element.
+  if (now === null) {
+    return (
+      <div className="screen close-all">
+        {title}
+        {read.status === "loading" ? (
+          <Reading>{i18n.t("account.loading")}</Reading>
+        ) : read.status === "error" ? (
+          <ReadError retry={forgetAccounts} />
+        ) : (
+          <p>{i18n.t(loaded === null ? "account.notFound.body" : "closeAll.empty")}</p>
+        )}
+      </div>
+    );
+  }
+  const { plan } = now;
+  const steps = kept?.steps ?? stepsShown(now.view, now.state, plan, i18n);
+  const isOwner = account !== EXAMPLE && connected !== null && now.owner === connected.address;
   const usdc = (amount: bigint) => i18n.token(amount, 6, { symbol: "USDC", maxFractionDigits: 2 });
   // What has to be sent reads in whole USDC, rounded up, as the overview says it.
   const toSend = (amount: bigint) => usdcUp(amount, i18n);
@@ -105,6 +107,10 @@ export function CloseAll({
             : null;
   const { status } = run.closing;
   const jlp = i18n.token(plan.jlp, 9, { symbol: "JLP", maxFractionDigits: 2 });
+  const backText =
+    plan.leftover > 0n
+      ? i18n.t("closeAll.back.both", { jlp, usdc: usdc(plan.leftover), value: i18n.usd(plan.back) })
+      : i18n.t("closeAll.back.jlp", { jlp, value: i18n.usd(plan.back) });
   return (
     <div className="screen close-all">
       {title}
@@ -113,15 +119,7 @@ export function CloseAll({
         <dl className="rows close-sum">
           <div className="row">
             <dt>{i18n.t("closeAll.back.label")}</dt>
-            <dd className="number">
-              {plan.leftover > 0n
-                ? i18n.t("closeAll.back.both", {
-                    jlp,
-                    usdc: usdc(plan.leftover),
-                    value: i18n.usd(plan.back),
-                  })
-                : i18n.t("closeAll.back.jlp", { jlp, value: i18n.usd(plan.back) })}
-            </dd>
+            <dd className="number">+{backText}</dd>
           </div>
           {plan.send > 0n ? (
             <div className="row">
@@ -197,7 +195,7 @@ export function CloseAll({
         {/* The one risk of closing, where it is read: above the steps, not under them. */}
         {steps.some((step) => step.step === "closePositions") &&
         steps.some((step) => step.step === "repayDebt") ? (
-          <StatusLine tone="warning">{gapNote(shown.state as State, i18n)}</StatusLine>
+          <StatusLine tone="warning">{gapNote(now.state, i18n)}</StatusLine>
         ) : null}
         <ol className="close-steps">
           {steps.map((step, index) => {
@@ -267,6 +265,17 @@ export function CloseAll({
         <p className="note">{i18n.t("closeAll.jlp.note")}</p>
       </Card>
       {status === "idle" ? null : <Run closing={run.closing} answer={run.answer} steps={steps} />}
+      {status === "done" ? (
+        // What came back, and the way on: the account is empty now.
+        <Card title={i18n.t("closeAll.done.title")}>
+          <p>{i18n.t("closeAll.done.body", { amount: backText })}</p>
+          <div className="actions">
+            <Button variant="primary" onClick={() => go({ screen: "account", account })}>
+              {i18n.t("common.backToOverview.button")}
+            </Button>
+          </div>
+        </Card>
+      ) : null}
       {status === "running" || status === "done" ? null : (
         <div className="actions">
           <Button variant="primary" unavailable={reason} onClick={run.start}>
@@ -289,6 +298,15 @@ function gapNote(state: State, i18n: I18n): string {
     : i18n.t("closeAll.gap.note", {
         move: i18n.bps(-kamino, { rounding: "towardZero" }),
       });
+}
+
+/** The account and its steps as closing started. */
+interface Snapshot {
+  readonly state: State;
+  readonly owner: SolanaAddress | null;
+  readonly view: NonNullable<State["closeAll"]>;
+  readonly plan: ClosePlan;
+  readonly steps: ReturnType<typeof stepsShown>;
 }
 
 /** The site's steps, by the tool's phase of each. */

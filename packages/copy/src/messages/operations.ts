@@ -730,8 +730,8 @@ export const operations = {
   },
   "closeAll.result.value": { ru: "≈ {amount}", en: "≈ {amount}" },
   "closeAll.back.label": { ru: "Вернётся на кошелёк", en: "Comes back to your wallet" },
-  "closeAll.back.jlp": { ru: "+{jlp} · {value}", en: "+{jlp} · {value}" },
-  "closeAll.back.both": { ru: "+{jlp} и {usdc} · {value}", en: "+{jlp} and {usdc} · {value}" },
+  "closeAll.back.jlp": { ru: "{jlp} · {value}", en: "{jlp} · {value}" },
+  "closeAll.back.both": { ru: "{jlp} и {usdc} · {value}", en: "{jlp} and {usdc} · {value}" },
   "closeAll.send.label": { ru: "Отправите с кошелька", en: "You send from your wallet" },
   "closeAll.send.value": { ru: "−{amount}", en: "−{amount}" },
   "closeAll.start.short": {
