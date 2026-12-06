@@ -22,6 +22,8 @@ import {
   Card,
   ChangeTable,
   Disclosure,
+  edgeLine,
+  edgesOf,
   HeadroomCard,
   HeadroomChart,
   HealthBadge,
@@ -281,6 +283,10 @@ function ExampleFigure() {
   }
   const { headroom } = state.protect.risk;
   const words = headroomWords(headroom, i18n);
+  // As the example account says it: past an edge the autopilot cuts the hedge, which a dot
+  // (liquidation) must not suggest.
+  const edges = edgesOf(state.protect.risk, "protect", i18n);
+  const cut = edges.some((edge) => edge.past === "reduceTrading");
   return (
     <section className="landing-example" aria-labelledby={titleId}>
       <div className="landing-example-figure">
@@ -297,7 +303,11 @@ function ExampleFigure() {
             <span className="nowrap">{words.rise}</span>
           </span>
         </p>
-        <p className="headroom-summary">{words.summary}</p>
+        {edges.map((edge) => (
+          <p key={edge.side} className="headroom-summary">
+            {edgeLine(edge, i18n)}
+          </p>
+        ))}
         <p className="note">
           {i18n.t("home.example.caption", {
             strategy: i18n.t("strategy.hedgedJlp.name"),
@@ -306,7 +316,17 @@ function ExampleFigure() {
         </p>
       </div>
       <div className="landing-example-chart">
-        <HeadroomChart headroom={headroom} marker={null} stale={false} />
+        <HeadroomChart
+          headroom={headroom}
+          marker={null}
+          stale={false}
+          cut={edges
+            .filter((edge) => edge.past === "reduceTrading")
+            .map((edge) => (edge.side === "fall" ? "left" : "right"))}
+        />
+        <p className="note headroom-legend">
+          {i18n.t(cut ? "headroom.legend.cut" : "headroom.legend")}
+        </p>
         <p>{words.compare}</p>
       </div>
     </section>

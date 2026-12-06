@@ -44,8 +44,8 @@ export const autopilot = {
     en: "Never borrows past debt load {load}, your borrow cap; it reduces positions instead.",
   },
   "autopilot.thresholds.cap.trigger.note": {
-    ru: "Никогда не занимает больше загрузки займа {trigger}: это порог погашения. Ваш потолок займа выше (загрузка {load}).",
-    en: "Never borrows past debt load {trigger}: that is its repay trigger. Your borrow cap is higher (debt load {load}).",
+    ru: "Никогда не занимает выше загрузки займа {trigger}: там он, наоборот, начинает гасить заём, так что ваш потолок займа (загрузка {load}) не достигается.",
+    en: "Never borrows past debt load {trigger}: there it starts repaying instead, so your borrow cap (debt load {load}) is never reached.",
   },
   "autopilot.thresholds.cap.hedge.note": {
     ru: "На маржу Phoenix занимает не дальше загрузки займа {load} — это ваш потолок займа. Дальше закрывает часть хеджа.",

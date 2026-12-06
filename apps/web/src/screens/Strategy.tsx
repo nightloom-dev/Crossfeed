@@ -166,6 +166,12 @@ function Wizard({
           >
             {i18n.t("strategy.rebalance.button")}
           </RouteLink>
+          <RouteLink to={{ screen: "account", account, page: "deposit" }} go={go}>
+            {i18n.t("funds.title")}
+          </RouteLink>
+          <RouteLink to={{ screen: "account", account, page: "loan" }} go={go}>
+            {i18n.t("loan.title")}
+          </RouteLink>
         </p>
       </Card>
     );

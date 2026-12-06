@@ -114,8 +114,8 @@ export const account = {
   },
   "headroom.short": { ru: "падение {down} · рост {up}", en: "fall {down} · rise {up}" },
   "headroom.caption.note": {
-    ru: "Насколько может сдвинуться крипта, пока переносов USDC между Kamino и Phoenix хватает, чтобы обе площадки были в безопасности.",
-    en: "How far crypto can move while moving USDC between Kamino and Phoenix keeps both venues safe.",
+    ru: "Насколько могут сдвинуться цены крипты, прежде чем переносов USDC между Kamino и Phoenix перестанет хватать, чтобы обе площадки были в безопасности.",
+    en: "How far crypto prices can move before moving USDC between Kamino and Phoenix is no longer enough to keep both venues safe.",
   },
   "headroom.legend.cut": {
     ru: "● — ликвидация; ○ в строке Crossfeed — место, где автопилот начинает закрывать часть хеджа: ликвидации там нет. Стрелка до края шкалы — в эту сторону ликвидации нет на всём пути до ±90\u00a0%.",
@@ -311,8 +311,8 @@ export const account = {
     en: "(after ≈ {costs} of fees and slippage)",
   },
   "account.netValue.close.note": {
-    ru: "На кошелёк вернётся {jlp} (≈ {value}); сначала вы отправите с него {amount}, чтобы погасить заём.",
-    en: "{jlp} (≈ {value}) comes back to your wallet; first you send {amount} from it to repay the loan.",
+    ru: "Чтобы закрыть, сначала отправьте с кошелька {amount} на остаток займа; затем весь {jlp} (≈ {value}) вернётся на кошелёк.",
+    en: "To close, you first send {amount} from your wallet to repay the rest of the loan; then all {jlp} (≈ {value}) comes back to your wallet.",
   },
   "account.netValue.close.link": { ru: "Шаги закрытия", en: "See the steps" },
   "account.yield.title": { ru: "Доход по условным ставкам", en: "Yield at example rates" },

@@ -95,7 +95,7 @@ test("the wallet check has a screen of its own, which the menu leads to", async 
   await field.fill("not an address");
   await field.press("Enter");
   await expect(page.getByRole("alert")).toHaveText(/doesn’t look like a Solana address/u);
-  await page.getByRole("link", { name: "Try an example" }).click();
+  await page.getByRole("link", { name: "Check an example wallet" }).click();
   await expect(page).toHaveURL(/\/check\/example$/u);
 });
 
@@ -263,9 +263,10 @@ test("the first screen stays within its budget of code", async ({ page }) => {
   // Compressed, in kB: what a visitor's browser fetches before the home page works. The UI
   // text of both languages is part of it, and so is the home page's field of lines
   // (`flowField.ts`, `flowPaint.ts`), the last 4 kB: the graphics card draws it, and the
-  // price moves it by itself until a visitor takes it; and 2 kB read today's rates
-  // (`rates.ts`) and say what an owner must do: a drifted hedge, an unfinished account.
-  expect(Math.round(sizes.script / 1_000)).toBeLessThanOrEqual(251);
+  // price moves it by itself until a visitor takes it; and 3 kB read today's rates
+  // (`rates.ts`) and say what an owner must do or meets: a drifted hedge, an unfinished
+  // account, an opening to resume, a trade's cost.
+  expect(Math.round(sizes.script / 1_000)).toBeLessThanOrEqual(252);
   expect(Math.round(sizes.style / 1_000)).toBeLessThanOrEqual(20);
   expect(sizes.script).toBeGreaterThan(0);
 });

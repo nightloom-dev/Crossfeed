@@ -116,12 +116,12 @@ export const operations = {
     en: "On past prices this strategy at 1× earned a median of 6.6% a year over the 30-day windows that started in 2026 (16.8% in 2025, 42.3% in 2024). 2 of those 30 windows lost money; the worst lost 3.4% in its 30 days. The past promises nothing.",
   },
   "strategy.open.notEmpty.body": {
-    ru: "На этом счёте уже есть средства, а стратегия открывается на пустом счёте. Чтобы вернуть хедж к составу JLP, пересоберите его; пополнить счёт можно в разделах «Средства» и «Заём».",
-    en: "This account already holds funds, and the strategy opens on an empty account. To bring the hedge back to JLP’s mix, rebalance it; to add funds, use Funds and Loan.",
+    ru: "Стратегия открывается один раз, на пустом счёте. Чтобы вернуть хедж к составу JLP, пересоберите его; деньги добавляются в разделах «Средства» и «Заём».",
+    en: "The strategy opens once, on an empty account. To bring the hedge back to JLP’s mix, rebalance it; to add money, use Funds and Loan.",
   },
   "strategy.open.notEmpty.title": {
-    ru: "Счёт уже открыт",
-    en: "The account is already open",
+    ru: "Стратегия уже работает на этом счёте",
+    en: "Hedged JLP is already running on this account",
   },
   "strategy.open.resume.title": {
     ru: "Закончить открытие стратегии",

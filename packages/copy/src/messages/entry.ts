@@ -8,8 +8,8 @@ export const entry = {
   },
   "home.claim.yield.title": { ru: "Доход JLP с хеджем", en: "JLP’s yield, hedged" },
   "home.claim.yield.body": {
-    ru: "JLP зарабатывает на комиссиях Jupiter. Шорты на Phoenix уравновешивают SOL, ETH и BTC внутри него, и цены почти не двигают счёт. На ценах 2026 года стратегия дала по медиане 6,6\u00a0% годовых; прошлое ничего не обещает.",
-    en: "JLP earns from Jupiter’s fees. Shorts on Phoenix offset the SOL, ETH and BTC inside it, so prices move the account little. On 2026’s prices the strategy earned a median of 6.6% a year; the past promises nothing.",
+    ru: "JLP зарабатывает на комиссиях Jupiter. Шорты на Phoenix уравновешивают SOL, ETH и BTC внутри него, и цены почти не двигают счёт. На ценах 2026 года стратегия с плечом 1× дала по медиане 6,6\u00a0% годовых; прошлое ничего не обещает.",
+    en: "JLP earns from Jupiter’s fees. Shorts on Phoenix offset the SOL, ETH and BTC inside it, so prices move the account little. On 2026’s prices the strategy at 1× earned a median of 6.6% a year; the past promises nothing.",
   },
   "home.claim.protect.title": { ru: "Защищает каждую площадку", en: "Protects each venue" },
   "home.claim.protect.body": {
@@ -116,8 +116,8 @@ export const entry = {
     en: "Simulated: a 25% rise in 12 hours",
   },
   "crashTest.choice.feb2026": {
-    ru: "История: 5–6 февраля 2026",
-    en: "History: February 5–6, 2026",
+    ru: "Реальные цены: 5–6 февраля 2026",
+    en: "Real prices: February 5–6, 2026",
   },
   "crashTest.time.label": { ru: "Момент сценария", en: "Moment of the scenario" },
   "crashTest.moment.title": { ru: "Момент: {moment}", en: "At {moment}" },
@@ -143,10 +143,10 @@ export const entry = {
     en: "Marks along the top: the account with no autopilot. Along the bottom: the account with Crossfeed.",
   },
   "crashTest.axis.start": { ru: "Начало", en: "Start" },
-  "crashTest.account.plain": { ru: "С хеджем, без автопилота", en: "Hedged, no autopilot" },
+  "crashTest.account.plain": { ru: "С хеджем, без Crossfeed", en: "Hedged, without Crossfeed" },
   "crashTest.account.guarded": { ru: "С хеджем и Crossfeed", en: "Hedged, with Crossfeed" },
   "crashTest.table.caption": { ru: "Оба счёта в этот момент", en: "Both accounts at this moment" },
-  "crashTest.plain.title": { ru: "С хеджем, без автопилота", en: "Hedged, no autopilot" },
+  "crashTest.plain.title": { ru: "С хеджем, без Crossfeed", en: "Hedged, without Crossfeed" },
   "crashTest.guarded.title": { ru: "С хеджем и Crossfeed", en: "Hedged, with Crossfeed" },
   "crashTest.row.hedge": { ru: "Хедж", en: "Hedge" },
   "crashTest.hedge.share": { ru: "{share} крипты в JLP", en: "{share} of JLP’s crypto" },
@@ -260,19 +260,19 @@ export const entry = {
   },
   "wallet.openIn.button": { ru: "Открыть в {wallet}", en: "Open in {wallet}" },
   "wallet.view.title": {
-    ru: "Есть адрес?",
-    en: "Have an address?",
+    ru: "Посмотреть без подключения",
+    en: "Look without connecting",
   },
   "wallet.view.body": {
-    ru: "Счёт Crossfeed откроется только для просмотра, любой другой кошелёк — в проверке кошелька.",
-    en: "A Crossfeed account opens as view only; any other wallet goes to the wallet check.",
+    ru: "Вставьте адрес счёта Crossfeed, чтобы посмотреть его, или адрес любого кошелька — для проверки кошелька.",
+    en: "Paste a Crossfeed account address to see it read-only, or any wallet address to run the wallet check.",
   },
   "wallet.view.check.link": {
     ru: "Проверка кошелька",
     en: "Wallet check",
   },
   "wallet.view.label": { ru: "Адрес счёта или кошелька", en: "Account or wallet address" },
-  "wallet.view.button": { ru: "Посмотреть", en: "View" },
+  "wallet.view.button": { ru: "Открыть", en: "Open" },
   "wallet.view.invalid": {
     ru: "Это не похоже на адрес Solana. Проверьте, что скопировали его целиком.",
     en: "This doesn’t look like a Solana address. Check that you copied all of it.",
@@ -335,8 +335,8 @@ export const entry = {
     en: "Paste a wallet address first.",
   },
   "walletCheck.submit.button": { ru: "Проверить", en: "Check" },
-  "walletCheck.example.link": { ru: "Проверить пример", en: "Try an example" },
-  "check.demo.button": { ru: "Проверить пример", en: "Try an example" },
+  "walletCheck.example.link": { ru: "Проверить пример кошелька", en: "Check an example wallet" },
+  "check.demo.button": { ru: "Проверить пример кошелька", en: "Check an example wallet" },
   "check.demo.note": {
     ru: "Это пример, а не чей-то кошелёк: JLP на {jlp} в Kamino под заём {debt}. Цены условные.",
     en: "This is an example, not anyone’s wallet: {jlp} of JLP on Kamino against a loan of {debt}. The prices are illustrative.",
@@ -444,8 +444,8 @@ export const entry = {
     en: "{amount} a year",
   },
   "check.table.income.note": {
-    ru: "Примерные ставки: JLP приносит {jlpRate} годовых, заём стоит {borrowRate}, шорты хеджа получают фандинг {fundingRate} — те же, что на примере счёта и на экране стратегии.",
-    en: "Example rates: JLP earns {jlpRate} a year, the loan costs {borrowRate}, and the hedge’s shorts receive {fundingRate} in funding — the same as on the example account and the strategy screen.",
+    ru: "Примерные ставки: JLP приносит {jlpRate} годовых, заём стоит {borrowRate}, шорты хеджа получают фандинг {fundingRate} — те же, что на примере счёта.",
+    en: "Example rates: JLP earns {jlpRate} a year, the loan costs {borrowRate}, and the hedge’s shorts receive {fundingRate} in funding — the same as on the example account.",
   },
   "check.kamino.today.label": { ru: "Ваша позиция сейчас", en: "Your position today" },
   "check.kamino.today.fall": {

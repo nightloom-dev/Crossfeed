@@ -24,8 +24,8 @@ export const common = {
     en: "The header above now shows the account after this transaction.",
   },
   "common.done.levels.note": {
-    ru: "Теперь загрузка займа на Kamino — {load}, уровень маржи на Phoenix — {margin}. Шапка выше уже показывает счёт после этой транзакции.",
-    en: "Kamino debt load is now {load}, and Phoenix margin level is {margin}. The header above shows the account after this transaction.",
+    ru: "Ожидается после транзакции: загрузка займа на Kamino {load}, уровень маржи на Phoenix {margin}. «Здоровье площадок» на обзоре показывает их по данным сети.",
+    en: "Expected after this transaction: Kamino debt load {load}, Phoenix margin level {margin}. Venue health on the overview shows them as read from the chain.",
   },
   "common.done.kamino.note": {
     ru: "Теперь загрузка займа на Kamino — {load}. Шапка выше уже показывает счёт после этой транзакции.",

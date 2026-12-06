@@ -29,8 +29,8 @@ export const glossary = {
   },
   "glossary.headroom.term": { ru: "Запас хода", en: "Headroom" },
   "glossary.headroom.definition": {
-    ru: "Насколько может сдвинуться крипта, пока переносов USDC между Kamino и Phoenix хватает, чтобы обе площадки были в безопасности. Дальше автопилот сокращает позиции, но это не ликвидация. Для каждой площадки отдельно запас хода кончается там, где она ликвидирует позицию.",
-    en: "How far crypto can move while moving USDC between Kamino and Phoenix keeps both venues safe. Past it the autopilot reduces positions, which isn’t liquidation. For each venue alone, headroom ends where that venue liquidates the position.",
+    ru: "Насколько могут сдвинуться цены крипты, прежде чем переносов USDC между Kamino и Phoenix перестанет хватать, чтобы обе площадки были в безопасности. Дальше автопилот сокращает позиции, но это не ликвидация. Для каждой площадки отдельно запас хода кончается там, где она ликвидирует позицию.",
+    en: "How far crypto prices can move before moving USDC between Kamino and Phoenix is no longer enough to keep both venues safe. Past it the autopilot reduces positions, which isn’t liquidation. For each venue alone, headroom ends where that venue liquidates the position.",
   },
   "glossary.health.term": { ru: "Здоровье", en: "Health" },
   "glossary.health.definition": {
