@@ -103,9 +103,11 @@ export function Home({ go }: { readonly go: Go }) {
           <p id={hintId} className="note">
             {i18n.t("check.body")}
           </p>
+          {/* Without a wallet of one's own: the proof first, then what an account looks like.
+              The example wallet's check is on the check's own screen. */}
           <div className="actions">
-            <Button onClick={() => go({ screen: "check", wallet: EXAMPLE })}>
-              {i18n.t("check.demo.button")}
+            <Button onClick={() => go({ screen: "crash-test" })}>
+              {i18n.t("home.crashTest.button")}
             </Button>
             <Button variant="quiet" onClick={() => go({ screen: "account", account: EXAMPLE })}>
               {i18n.t("account.demo.button")}
@@ -114,12 +116,13 @@ export function Home({ go }: { readonly go: Go }) {
         </form>
       </section>
       <Flow />
+      <Proof go={go} />
       <ExampleFigure />
       <section className="home-section" aria-labelledby={howId}>
         <h2 id={howId} className="section-title">
           {i18n.t("home.how.title")}
         </h2>
-        {/* Four statements, in no order: a list, unnumbered. */}
+        {/* Three statements, in no order: a list, unnumbered. */}
         <ul className="claims">
           {CLAIMS.map((claim) => (
             <li key={claim} className="claim">
@@ -129,12 +132,12 @@ export function Home({ go }: { readonly go: Go }) {
           ))}
         </ul>
       </section>
-      <Proof go={go} />
     </div>
   );
 }
 
-const CLAIMS = ["yield", "protect", "noPool", "exit"] as const;
+// What the hero doesn't say already: the yield, whose money it is, the way out.
+const CLAIMS = ["yield", "noPool", "exit"] as const;
 
 /** `/check`: the wallet check on a screen of its own, apart from the landing. */
 export function CheckStart({ go }: { readonly go: Go }) {
@@ -294,6 +297,8 @@ function ExampleFigure() {
         <h2 id={titleId} className="label">
           {i18n.t("headroom.title")}
         </h2>
+        {/* The problem first: where each venue alone liquidates; then the same with Crossfeed. */}
+        <p className="landing-example-compare">{words.compare}</p>
         <p className="hero" aria-hidden="true">
           <span className="hero-part">
             <span className="hero-label">{i18n.t("headroom.fall.label")}</span>
@@ -328,7 +333,6 @@ function ExampleFigure() {
         <p className="note headroom-legend">
           {i18n.t(cut ? "headroom.legend.cut" : "headroom.legend")}
         </p>
-        <p>{words.compare}</p>
       </div>
     </section>
   );

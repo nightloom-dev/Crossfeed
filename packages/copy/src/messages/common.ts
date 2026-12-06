@@ -4,8 +4,8 @@ import type { Messages } from "./message.js";
 export const common = {
   "app.name": { ru: "Crossfeed", en: "Crossfeed" },
   "app.tagline": {
-    ru: "Crossfeed переносит деньги между Kamino и Phoenix, чтобы площадка не ликвидировала вас, пока здоров весь портфель.",
-    en: "Crossfeed moves money between Kamino and Phoenix so that neither liquidates you while your portfolio as a whole is healthy.",
+    ru: "Kamino держит ваш JLP и заём, Phoenix — хедж, и площадки не видят друг друга: рост цен ликвидирует хедж, когда у займа ещё полно запаса. Автопилот Crossfeed вовремя переносит USDC между ними.",
+    en: "Kamino holds your JLP and its loan, Phoenix holds your hedge, and neither sees the other: a rally can liquidate the hedge while the loan has room to spare. Crossfeed’s autopilot moves USDC between them in time.",
   },
 
   "common.back.button": { ru: "Назад", en: "Back" },

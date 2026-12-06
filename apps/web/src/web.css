@@ -804,15 +804,10 @@ main {
   letter-spacing: var(--tracking-heading);
 }
 
-@media (min-width: 40em) {
+/* Three in a row once each has room for a paragraph; none left alone on a second row. */
+@media (min-width: 52em) {
   .claims {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 75em) {
-  .claims {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-10);
   }
 }

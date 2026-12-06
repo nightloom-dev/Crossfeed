@@ -81,8 +81,8 @@ export const entry = {
     en: "A sketch, not a calculation. An account’s overview shows its real numbers.",
   },
   "home.crashTest.body": {
-    ru: "Два одинаковых счёта на одной истории цен, с автопилотом и без него. Расчёт по модели, минута за минутой.",
-    en: "Two identical accounts on one price history, with the autopilot and without it. A model’s calculation, minute by minute.",
+    ru: "Два одинаковых счёта на одной истории цен, с автопилотом и без него. Каждую минуту решает правило самой программы — тот же код на Rust, собранный в WebAssembly.",
+    en: "Two identical accounts on one price path, with the autopilot and without it. Each minute the program’s own decision rule, the same Rust code compiled to WebAssembly, decides what to move.",
   },
   "home.proof.liquidated": {
     ru: "Хедж ликвидирован через {period}",
@@ -102,8 +102,8 @@ export const entry = {
 
   "crashTest.title": { ru: "Crash test", en: "Crash test" },
   "crashTest.lead": {
-    ru: "Два одинаковых счёта на одной истории цен, оба с хеджем на Phoenix: один без автопилота, другой с Crossfeed. Оба — это пример счёта: 20 000 $ своих денег с плечом 2× и настройками примера. Сегодня стратегия открывается только с плечом 1×. Это расчёт по модели, а не запись сделок.",
-    en: "Two identical accounts on one price history, both hedged on Phoenix: one with no autopilot, one with Crossfeed. Both are the example account: $20,000 of the owner’s money at 2×, with the example’s settings. Today the strategy opens only at 1×. This is a model’s calculation, not a record of trades.",
+    ru: "Два одинаковых счёта на одной истории цен, оба с хеджем на Phoenix: один без автопилота, другой с Crossfeed. Оба — это пример счёта: 20 000 $ своих денег с плечом 2× и настройками примера. Сегодня стратегия открывается только с плечом 1×. Цены роста смоделированы, цены февраля реальные; решения принимает код самой программы.",
+    en: "Two identical accounts on one price history, both hedged on Phoenix: one with no autopilot, one with Crossfeed. Both are the example account: $20,000 of the owner’s money at 2×, with the example’s settings. Today the strategy opens only at 1×. The rally’s prices are simulated and February’s are real; the decisions are the program’s own code.",
   },
   "crashTest.loading": { ru: "Считаем сценарий…", en: "Running the scenario…" },
   "crashTest.scenario.label": { ru: "Сценарий", en: "Scenario" },
@@ -179,8 +179,8 @@ export const entry = {
     en: "Liquidated {moment}",
   },
   "crashTest.verdict.same.note": {
-    ru: "В этот день хватило одного хеджа, и оба счёта уцелели. Разница с автопилотом видна на движении сильнее: посмотрите выдуманный рост.",
-    en: "On this day the hedge alone was enough, and both accounts came through. The autopilot’s difference shows on a bigger move: see the invented rise.",
+    ru: "В этот день хватило одного хеджа, и оба счёта уцелели. Разница с автопилотом видна на движении сильнее: посмотрите смоделированный рост.",
+    en: "On this day the hedge alone was enough, and both accounts came through. The autopilot’s difference shows on a bigger move: see the simulated rise.",
   },
   "crashTest.verdict.safe.body": {
     ru: "Без ликвидаций. Ближе всего: {closest}; ликвидация на обеих площадках — при 100 %.",
