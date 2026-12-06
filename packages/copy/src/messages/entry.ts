@@ -6,25 +6,30 @@ export const entry = {
     ru: "Ни одна площадка не должна ликвидировать здоровый портфель",
     en: "No venue should liquidate a healthy portfolio",
   },
+  "home.claim.yield.title": { ru: "Доход JLP с хеджем", en: "JLP’s yield, hedged" },
+  "home.claim.yield.body": {
+    ru: "JLP зарабатывает на комиссиях Jupiter. Шорты на Phoenix уравновешивают SOL, ETH и BTC внутри него, и цены почти не двигают счёт. На ценах 2026 года стратегия дала по медиане 6,6\u00a0% годовых; прошлое ничего не обещает.",
+    en: "JLP earns from Jupiter’s fees. Shorts on Phoenix offset the SOL, ETH and BTC inside it, so prices move the account little. On 2026’s prices the strategy earned a median of 6.6% a year; the past promises nothing.",
+  },
   "home.claim.protect.title": { ru: "Защищает каждую площадку", en: "Protects each venue" },
   "home.claim.protect.body": {
     ru: "Когда одной площадке не хватает денег, а портфель в целом здоров, Crossfeed переносит их туда, где они нужны.",
     en: "When one venue runs short while the portfolio as a whole is healthy, Crossfeed moves money to where it’s needed.",
   },
-  "home.claim.noPool.title": { ru: "Без общего пула", en: "No shared pool" },
+  "home.claim.noPool.title": { ru: "Свой счёт у каждого", en: "Your own account" },
   "home.claim.noPool.body": {
     ru: "У каждого свой счёт. Вывести деньги можно только на кошелёк владельца.",
     en: "Everyone has their own account. Money can only be withdrawn to the owner’s wallet.",
   },
-  "home.claim.exit.title": { ru: "Выход одной кнопкой", en: "One button to exit" },
+  "home.claim.exit.title": { ru: "Выйти можно самому", en: "Exit on your own" },
   "home.claim.exit.body": {
-    ru: "«Закрыть всё» работает и без нашего сайта.",
-    en: "“Close everything” works even without our website.",
+    ru: "«Закрыть всё» закрывает шорты, гасит заём и возвращает JLP на кошелёк, по подписи на шаг. Программа для командной строки в коде делает то же без нашего сайта.",
+    en: "“Close everything” closes the shorts, repays the loan and returns your JLP to your wallet, a signature a step. A command-line tool in the code does the same without our website.",
   },
   "home.crashTest.button": { ru: "Посмотреть crash test", en: "Watch the crash test" },
   "home.eyebrow": {
-    ru: "Kamino и Phoenix на одном счёте",
-    en: "Kamino and Phoenix in one account",
+    ru: "Для держателей JLP · Kamino и Phoenix на одном счёте",
+    en: "For JLP holders · Kamino and Phoenix in one account",
   },
   "home.example.caption": {
     ru: "Пример: стратегия «{strategy}» на {capital}. Тот же портфель с Crossfeed и без него.",

@@ -116,7 +116,7 @@ export function Home({ go }: { readonly go: Go }) {
         <h2 id={howId} className="section-title">
           {i18n.t("home.how.title")}
         </h2>
-        {/* Three statements, in no order: a list, unnumbered. */}
+        {/* Four statements, in no order: a list, unnumbered. */}
         <ul className="claims">
           {CLAIMS.map((claim) => (
             <li key={claim} className="claim">
@@ -131,7 +131,7 @@ export function Home({ go }: { readonly go: Go }) {
   );
 }
 
-const CLAIMS = ["protect", "noPool", "exit"] as const;
+const CLAIMS = ["yield", "protect", "noPool", "exit"] as const;
 
 /** `/check`: the wallet check on a screen of its own, apart from the landing. */
 export function CheckStart({ go }: { readonly go: Go }) {
