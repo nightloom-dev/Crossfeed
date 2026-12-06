@@ -66,7 +66,9 @@ export function WalletCorner({
   if (connected === null) {
     return (
       <div className="web-wallet">
-        <Button onClick={() => go({ screen: "connect" })}>{i18n.t("wallet.connect.button")}</Button>
+        <Button id={`${menu}-connect`} onClick={() => go({ screen: "connect" })}>
+          {i18n.t("wallet.connect.button")}
+        </Button>
       </div>
     );
   }
@@ -138,6 +140,9 @@ export function WalletCorner({
             onClick={() => {
               setOpen(false);
               void disconnect();
+              // The menu is gone with the wallet: focus goes to the button that takes its place.
+              requestAnimationFrame(() => document.getElementById(`${menu}-connect`)?.focus());
+              announce(i18n.t("wallet.disconnected"));
             }}
           >
             <Icon name="close" />

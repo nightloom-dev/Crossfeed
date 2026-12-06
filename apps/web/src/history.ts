@@ -29,6 +29,8 @@ export type HistoryState =
       readonly more: boolean;
       /** Reading older ones now. */
       readonly reading: boolean;
+      /** The last read of older ones failed: the button asks again. */
+      readonly olderFailed?: boolean;
     };
 
 /**
@@ -87,7 +89,7 @@ export function useHistory(account: Address | typeof EXAMPLE): [HistoryState, ()
     if (account === EXAMPLE || older === null || state.status !== "done" || state.reading) {
       return;
     }
-    setState({ ...state, reading: true });
+    setState({ ...state, reading: true, olderFailed: false });
     readHistory(rpc, account, { before: older }).then(
       (read) => {
         setOlder(read.older);
@@ -101,7 +103,7 @@ export function useHistory(account: Address | typeof EXAMPLE): [HistoryState, ()
       (error: unknown) => {
         console.error("reading older history failed", error);
         // What is read stays on the screen; the button asks again.
-        setState({ ...state, reading: false });
+        setState({ ...state, reading: false, olderFailed: true });
       },
     );
   }, [account, older, state]);

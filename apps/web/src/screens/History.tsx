@@ -155,6 +155,11 @@ function Days({
             </Button>
           </div>
         ) : null}
+        {state.olderFailed === true ? (
+          <p className="field-error tone-critical" role="alert">
+            {i18n.t("error.rpcUnavailable")}
+          </p>
+        ) : null}
         {state.transactions.length > 0 && !example ? (
           <p className="note">{i18n.t("history.fromChain.note")}</p>
         ) : null}

@@ -258,6 +258,7 @@ export const entry = {
   "wallet.menu.label": { ru: "Кошелёк {address}", en: "Wallet {address}" },
   "wallet.copy.button": { ru: "Скопировать адрес", en: "Copy address" },
   "wallet.disconnect.short.button": { ru: "Отключить", en: "Disconnect" },
+  "wallet.disconnected": { ru: "Кошелёк отключён.", en: "Wallet disconnected." },
   "wallet.switch.button": { ru: "Сменить кошелёк", en: "Switch wallet" },
   "wallet.finding": { ru: "Ищем ваш счёт…", en: "Looking for your account…" },
   "wallet.phone.body": {
