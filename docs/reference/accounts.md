@@ -15,7 +15,7 @@ The state of one Ballast account, read in place from the account's data.
 The account's address is a PDA of this program from [`SEED`](#constants), `owner` and `index`. The
 same PDA owns the venue positions and the token accounts, and signs every CPI.
 
-Owned by this program, `Ba11ast1111111111111111111111111111111111111`, and 1024 bytes long.
+Owned by this program, `HAxZYrQ5WtbvsoooEEYGDKY7q9oYLgmHpNnNcEkExXJp`, and 1024 bytes long.
 
 ### Constants
 
