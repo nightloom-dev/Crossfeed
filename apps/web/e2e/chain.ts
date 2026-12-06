@@ -142,7 +142,12 @@ const BY_ASSET_ID = new Map<number, readonly [string, number]>([
   [2, ["ETH", 3_000]],
 ]);
 
-export async function ownerChain(margin = 1_260n * MICRO, holds = true): Promise<Chain> {
+export async function ownerChain(
+  margin = 1_260n * MICRO,
+  holds = true,
+  /** The account's free USDC, in millionths. */
+  free = holds ? 40n * MICRO : 0n,
+): Promise<Chain> {
   const opened = vectors.accounts.find((vector) => vector.case.startsWith("both venues open"));
   if (opened === undefined) {
     throw new Error("the program's account vectors have no account with both venues open");
@@ -195,7 +200,7 @@ export async function ownerChain(margin = 1_260n * MICRO, holds = true): Promise
       [account, { owner: BALLAST_PROGRAM_ADDRESS, data: Buffer.from(opened.data, "hex") }],
       [OWNER, { owner: address("11111111111111111111111111111111"), data: new Uint8Array() }],
       [lending.config.obligation, obligation],
-      [idle, tokens(holds ? 40n * MICRO : 0n, USDC_MINT, account)],
+      [idle, tokens(free, USDC_MINT, account)],
       [walletJlp, tokens(500n * MICRO, JLP_MINT, OWNER)],
       [walletUsdc, tokens(3_000n * MICRO, USDC_MINT, OWNER)],
       [JLP_RESERVE_ADDRESS, reserve(JLP_MINT, jlpPrice)],

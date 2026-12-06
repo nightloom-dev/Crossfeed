@@ -409,6 +409,16 @@ test.describe("the autopilot's thresholds", () => {
   });
 });
 
+test("USDC added before opening doesn't read as the strategy running", async ({ page }) => {
+  // Both venues open, nothing in them but 40 USDC of free USDC.
+  const funded = await ownerChain(0n, false, 40_000_000n);
+  await serve(page, funded);
+  await connectWallet(page, OWNER);
+  await open(page, `/account/${funded.account}/strategy`);
+  await expect(amount(page)).toBeVisible();
+  await expect(page.getByText("Hedged JLP is already running on this account")).toHaveCount(0);
+});
+
 test("the owner opens the hedged JLP strategy: what it will be, then a step a signature", async ({
   page,
 }) => {
