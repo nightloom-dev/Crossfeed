@@ -1,0 +1,243 @@
+/*
+ * The site's look on top of the design system: dark glass, a blue-to-violet glow and light
+ * that follows what matters. Colors of status and data stay the tokens' own; this layer
+ * only adds depth and light. Every text color here clears 4.5:1 on the page.
+ */
+
+:root {
+  --glow-blue: 51 140 237;
+  --glow-cyan: 56 189 248;
+  --glow-violet: 139 92 246;
+  --glow-green: 10 172 35;
+  --glow-red: 200 56 65;
+  --glass: rgb(255 255 255 / 0.035);
+  --glass-strong: rgb(255 255 255 / 0.06);
+  --glass-line: rgb(255 255 255 / 0.08);
+  --glass-line-strong: rgb(255 255 255 / 0.14);
+  --gradient-brand: linear-gradient(100deg, #9ad4ff 0%, #6aabf1 38%, #b49cff 82%);
+  --shadow-glass: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 24px 48px -28px rgb(0 0 0 / 0.7);
+}
+
+/* ---------------------------------------------------------------- Page */
+
+body {
+  background:
+    radial-gradient(64rem 34rem at 12% 0, rgb(var(--glow-blue) / 0.2), transparent 70%),
+    radial-gradient(52rem 30rem at 92% 6rem, rgb(var(--glow-violet) / 0.15), transparent 70%),
+    radial-gradient(70rem 40rem at 50% 100%, rgb(var(--glow-blue) / 0.08), transparent 70%),
+    var(--color-bg-page);
+  background-repeat: no-repeat;
+}
+
+::selection {
+  background: rgb(var(--glow-blue) / 0.45);
+  color: #fff;
+}
+
+html {
+  scrollbar-color: #2a3442 transparent;
+}
+
+/* ---------------------------------------------------------------- Header and footer */
+
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .site-header {
+    background: rgb(8 11 17 / 0.72);
+  }
+}
+
+.site-header {
+  border-bottom-color: var(--glass-line);
+  box-shadow: 0 1px 0 rgb(0 0 0 / 0.4);
+}
+
+/* A thread of light under the bar, brightest in the middle. */
+.site-header::after {
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(var(--glow-blue) / 0.5) 35%,
+    rgb(var(--glow-violet) / 0.45) 65%,
+    transparent
+  );
+  content: "";
+  pointer-events: none;
+}
+
+.logo-mark-front {
+  stroke: #7cc0ff;
+  filter: drop-shadow(0 0 4px rgb(var(--glow-blue) / 0.8));
+}
+
+.preview-badge {
+  border: 1px solid rgb(var(--glow-blue) / 0.4);
+  background: rgb(var(--glow-blue) / 0.14);
+  box-shadow: 0 0 12px -2px rgb(var(--glow-blue) / 0.45);
+}
+
+.nav-top a[aria-current="page"] {
+  background: var(--glass-strong);
+  box-shadow:
+    inset 0 0 0 1px var(--glass-line),
+    0 0 18px -6px rgb(var(--glow-blue) / 0.6);
+}
+
+.nav-top a:hover {
+  background: var(--glass);
+}
+
+.site-footer {
+  position: relative;
+  border-top-color: var(--glass-line);
+  background: linear-gradient(180deg, transparent, rgb(var(--glow-blue) / 0.04));
+}
+
+/* ---------------------------------------------------------------- Surfaces */
+
+.card {
+  border-color: var(--glass-line);
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.03), rgb(255 255 255 / 0.008)),
+    color-mix(in srgb, var(--color-bg-surface) 88%, transparent);
+  box-shadow: var(--shadow-glass);
+}
+
+/* A lit top edge: light falls on every surface from above. */
+.card {
+  position: relative;
+}
+
+.card::after {
+  position: absolute;
+  inset: -1px 12% auto;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(var(--glow-blue) / 0.6),
+    rgb(var(--glow-violet) / 0.5),
+    transparent
+  );
+  content: "";
+  pointer-events: none;
+}
+
+.account-header {
+  background: linear-gradient(90deg, rgb(var(--glow-blue) / 0.07), transparent 60%);
+}
+
+.card {
+  transition:
+    border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard);
+}
+
+.card:hover {
+  border-color: var(--glass-line-strong);
+}
+
+/* ---------------------------------------------------------------- Controls */
+
+.button-primary {
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.12),
+    0 8px 28px -10px rgb(var(--glow-blue) / 0.85),
+    0 0 22px -8px rgb(var(--glow-violet) / 0.6);
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard);
+}
+
+.button-primary:hover {
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.2),
+    0 10px 34px -10px rgb(var(--glow-blue) / 1),
+    0 0 30px -6px rgb(var(--glow-violet) / 0.75);
+  transform: translateY(-1px);
+}
+
+.button-primary:active {
+  transform: none;
+}
+
+.button-regular {
+  border-color: var(--glass-line-strong);
+  background: var(--glass-strong);
+}
+
+.button-regular:hover {
+  border-color: rgb(255 255 255 / 0.22);
+  background: rgb(255 255 255 / 0.09);
+}
+
+.field {
+  border-color: rgb(255 255 255 / 0.16);
+  background: rgb(0 0 0 / 0.28);
+  transition:
+    border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard);
+}
+
+.field:focus-visible {
+  border-color: #6aabf1;
+  box-shadow: 0 0 0 4px rgb(var(--glow-blue) / 0.22);
+}
+
+.choice-row .choice-options {
+  border-color: var(--glass-line);
+  background: rgb(0 0 0 / 0.25);
+}
+
+.choice-row .choice-option.is-checked {
+  border-color: var(--glass-line-strong);
+  background: var(--glass-strong);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.06),
+    0 0 18px -6px rgb(var(--glow-blue) / 0.65);
+}
+
+/* ---------------------------------------------------------------- Figures */
+
+/* The figures a screen leads with: white warming into the brand's light. */
+.hero .nowrap,
+.display {
+  color: #eef6ff;
+  background: linear-gradient(180deg, #ffffff 20%, #a9d3ff 120%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 22px rgb(var(--glow-blue) / 0.35));
+}
+
+/* The portfolio with Crossfeed: the one bar that glows. */
+.hc-subject .hc-bar,
+.hc-subject .hc-point {
+  box-shadow: 0 0 14px rgb(var(--glow-blue) / 0.75);
+}
+
+.meter-fill {
+  box-shadow: 0 0 12px -1px currentColor;
+}
+
+.meter-end {
+  box-shadow: 0 0 10px rgb(var(--glow-red) / 0.7);
+}
+
+@media (forced-colors: active) {
+  .hero .nowrap,
+  .display {
+    -webkit-text-fill-color: currentColor;
+    background: none;
+  }
+}
+
+/* The program's official address on the help page, in full. */
+.help-address {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+  color: var(--color-ink-primary);
+}

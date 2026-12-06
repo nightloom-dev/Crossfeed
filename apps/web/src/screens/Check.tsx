@@ -284,8 +284,14 @@ function ExampleFigure() {
       <Card title={i18n.t("headroom.title")} className="card-headroom">
         <div className="headroom">
           <p className="hero" aria-hidden="true">
-            <span className="nowrap">{words.hero[0]}</span> /{" "}
-            <span className="nowrap">{words.hero[1]}</span>
+            <span className="hero-part">
+              <span className="hero-label">{i18n.t("headroom.fall.label")}</span>
+              <span className="nowrap">{words.fall}</span>
+            </span>
+            <span className="hero-part">
+              <span className="hero-label">{i18n.t("headroom.rise.label")}</span>
+              <span className="nowrap">{words.rise}</span>
+            </span>
           </p>
           <p className="headroom-summary">{words.summary}</p>
           <HeadroomChart headroom={headroom} marker={null} stale={false} />
