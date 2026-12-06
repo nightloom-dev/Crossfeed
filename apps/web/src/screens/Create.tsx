@@ -3,6 +3,7 @@
  * (`create.ts`): the account with Kamino, Phoenix's registration, then pinning Phoenix. An
  * account left half-way opens at the step it stopped on.
  */
+import { shortAddress } from "@ballast/copy";
 import { Button, Card, Stepper, TxStatus, useI18n } from "@ballast/ui";
 import { useEffect, useState } from "react";
 import { type Creation, STEPS, useCreation } from "../create.js";
@@ -146,6 +147,8 @@ function Plan({
           <li>{i18n.t("create.item.kamino")}</li>
           <li>{i18n.t("create.item.phoenix")}</li>
         </ul>
+        {/* Which wallet owns it: the one connected, and only it, for good. */}
+        <p className="note">{i18n.t("create.owner.note", { wallet: shortAddress(owner) })}</p>
       </Card>
       {step === "account" ? (
         <Card title={i18n.t("help.risks.title")}>

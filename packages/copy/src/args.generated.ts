@@ -157,6 +157,7 @@ export interface MessageArgs {
   readonly "create.cost.fees": { readonly amount: string; readonly bound: string };
   readonly "create.cost.rent": { readonly amount: string };
   readonly "create.insufficientSol.body": { readonly amount: string };
+  readonly "create.owner.note": { readonly wallet: string };
   readonly "create.signatures.note": { readonly count: number };
   readonly "error.venue.limit": { readonly venue: string };
   readonly "error.venue.liquidity": { readonly venue: string };

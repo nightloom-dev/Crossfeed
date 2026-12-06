@@ -497,6 +497,10 @@ export const entry = {
   },
   "create.title": { ru: "Создание счёта", en: "Create your account" },
   "create.what.title": { ru: "Что появится", en: "What will be created" },
+  "create.owner.note": {
+    ru: "Владелец — подключённый кошелёк {wallet}: только он подписывает и получает выводы. Другой кошелёк — другой счёт.",
+    en: "The owner is the connected wallet, {wallet}: only it signs and receives withdrawals. Another wallet means another account.",
+  },
   "create.item.account": {
     ru: "Счёт Crossfeed. Им управляет программа, а выводить деньги можно только на ваш кошелёк.",
     en: "A Crossfeed account. The program runs it, and money can only be withdrawn to your wallet.",

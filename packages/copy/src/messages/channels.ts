@@ -328,6 +328,10 @@ export const channels = {
     ru: "Ей нужны RPC Solana и файл ключа вашего кошелька; наши серверы не участвуют. Ledger она пока не умеет, а у браузерного кошелька файла ключа нет: экспорт приватного ключа в файл рискован. Делайте это только на компьютере, которому доверяете, и удалите файл после закрытия.",
     en: "It needs a Solana RPC and your wallet’s keypair file; no server of ours is involved. It can’t use a Ledger yet, and a browser wallet has no keypair file: exporting your private key to a file is risky. Do it only on a computer you trust, and delete the file once closing is done.",
   },
+  "help.program.solscan.link": {
+    ru: "Программа на Solscan",
+    en: "The program on Solscan",
+  },
   "help.program.live.body": {
     ru: "The program’s official address is the one below. Check that your wallet names it before you sign. The steps to check its build against the source will appear here once the build is verified.",
     en: "The program’s official address is the one below. Check that your wallet names it before you sign. The steps to check its build against the source will appear here once the build is verified.",

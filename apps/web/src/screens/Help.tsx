@@ -111,8 +111,20 @@ export function Help() {
             ))}
           </ul>
           {LIVE && id === "program" ? (
-            // The official address in full: a visitor compares it with what their wallet shows.
-            <p className="help-address">{BALLAST_PROGRAM_ADDRESS}</p>
+            // The official address in full: a visitor compares it with what their wallet shows,
+            // and sees on Solscan that it is deployed and who may upgrade it.
+            <>
+              <p className="help-address">{BALLAST_PROGRAM_ADDRESS}</p>
+              <p>
+                <a
+                  href={`https://solscan.io/account/${BALLAST_PROGRAM_ADDRESS}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {i18n.t("help.program.solscan.link")}
+                </a>
+              </p>
+            </>
           ) : null}
           {id === "exit" ? (
             <p>
