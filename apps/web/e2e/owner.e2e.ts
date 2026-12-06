@@ -488,6 +488,11 @@ test("the owner opens the hedged JLP strategy: what it will be, then a step a si
   await signIt();
 
   await expect(page.getByRole("heading", { name: "Strategy opened" })).toBeVisible();
+  // Each transaction that landed, named by its step: the first is the collateral's.
+  await expect(page.locator(".tx-list li").first()).toContainText(
+    /^Add 400\sJLP to Kamino as collateral · /u,
+  );
+  expect(await page.locator(".tx-list li").count()).toBeGreaterThanOrEqual(5);
   // Six steps and the crank.
   expect(served.sent).toHaveLength(7);
   // Both shorts are whole: the second SOL order asked only for what the first left.
@@ -544,6 +549,7 @@ test("the overview shows how much of JLP's crypto the hedge covers, and the owne
   await page.getByRole("button", { name: /^Short [\d,.]+\sETH on Phoenix$/u }).click();
   await sign(page);
   await expect(page.getByRole("heading", { name: "The hedge is rebalanced" })).toBeVisible();
+  await expect(page.locator(".tx-list li")).toHaveCount(1);
   // One order, on ETH's market only: the SOL short is left as it is.
   expect(served.sent).toHaveLength(1);
   expect([...drifted.lots.entries()].filter(([, lots]) => lots !== 0n)).toHaveLength(2);

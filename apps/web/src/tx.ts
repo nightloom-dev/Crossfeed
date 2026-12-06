@@ -30,7 +30,7 @@ import {
   SOLANA_ERROR__JSON_RPC__SERVER_ERROR_SEND_TRANSACTION_PREFLIGHT_FAILURE as PREFLIGHT_FAILURE,
   type Signature,
 } from "@solana/kit";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { forgetAccounts } from "./account.js";
 import { rpc } from "./rpc.js";
 import { signTransaction } from "./wallet.js";
@@ -402,8 +402,11 @@ export function useTransaction(): {
   /** Resolves to whether the transaction was confirmed. `submit`: see {@link run}. */
   send(payer: Address, instructions: readonly Instruction[], submit?: Submit): Promise<boolean>;
   reset(): void;
+  /** The signature of the last transaction confirmed, as soon as `send` resolves. */
+  readonly confirmed: { readonly current: string | undefined };
 } {
   const [state, setState] = useState(IDLE);
+  const confirmed = useRef<string | undefined>(undefined);
   const send = useCallback(
     async (payer: Address, instructions: readonly Instruction[], submit?: Submit) => {
       setState({ phase: "idle", busy: true });
@@ -416,6 +419,7 @@ export function useTransaction(): {
         (): TxState => ({ phase: "failed", busy: false, problem: { kind: "rpc" }, landed: false }),
       );
       if (end.phase === "confirmed") {
+        confirmed.current = end.signature;
         // What the page read of the account is now out of date.
         forgetAccounts();
       }
@@ -425,7 +429,7 @@ export function useTransaction(): {
     [],
   );
   const reset = useCallback(() => setState(IDLE), []);
-  return { state, send, reset };
+  return { state, send, reset, confirmed };
 }
 
 /** What to tell the owner about a problem. `landed`: it reached the chain and paid its fee. */

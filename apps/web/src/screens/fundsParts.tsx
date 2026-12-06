@@ -1,5 +1,6 @@
 /** What adding and withdrawing funds share: the owner's account read, the amount, the transaction. */
 
+import { shortAddress } from "@ballast/copy";
 import type { State } from "@ballast/sdk/risk";
 import {
   Address as AddressText,
@@ -503,6 +504,33 @@ export function TxLink({ signature }: { readonly signature?: string | undefined 
       </p>
       <p className="note">{i18n.t("common.testNetwork.note")}</p>
     </div>
+  );
+}
+
+/** The transactions of steps that landed, each named by its step: on Solscan, when live. */
+export function TxList({
+  landed,
+}: {
+  readonly landed: readonly { readonly label: string; readonly signature: string }[];
+}) {
+  const i18n = useI18n();
+  return landed.length === 0 ? null : (
+    <ul className="help-lines tx-list">
+      {landed.map(({ label, signature }, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: the list only grows at its end.
+        <li key={index}>
+          {label}
+          {" · "}
+          {LIVE ? (
+            <a href={`https://solscan.io/tx/${signature}`} target="_blank" rel="noreferrer">
+              {i18n.t("common.solscan.short")}
+            </a>
+          ) : (
+            <code>{shortAddress(signature)}</code>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
 

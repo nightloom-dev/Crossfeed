@@ -13,6 +13,7 @@ export const common = {
   "common.close.button": { ru: "Закрыть", en: "Close" },
   "common.continue.button": { ru: "Продолжить", en: "Continue" },
   "common.backToOverview.button": { ru: "К обзору счёта", en: "Back to overview" },
+  "common.solscan.short": { ru: "в Solscan", en: "on Solscan" },
   "common.solscan.button": { ru: "Транзакция в Solscan", en: "View transaction on Solscan" },
   "common.signature.label": { ru: "Подпись транзакции", en: "Transaction signature" },
   "common.testNetwork.note": {

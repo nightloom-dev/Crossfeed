@@ -63,10 +63,17 @@ import {
   Problem,
   SigningNote,
   TxLink,
+  TxList,
 } from "./fundsParts.js";
 import { type Go, useFocusedHeading } from "./parts.js";
 
 /** One transaction of the opening. */
+/** A step's transaction that landed, named by its step. */
+interface Landed {
+  readonly label: string;
+  readonly signature: string;
+}
+
 interface OpenStep {
   readonly id: string;
   readonly label: string;
@@ -467,14 +474,15 @@ function Opening({
           </RouteLink>
         </p>
       }
-      done={
+      done={(landed) => (
         <Finished
           title={i18n.t("strategy.result.title")}
           body={i18n.t("strategy.result.body")}
           account={account}
           go={go}
+          landed={landed}
         />
-      }
+      )}
     />
   );
 }
@@ -498,7 +506,8 @@ function Run({
   readonly note: string;
   /** What signing a step again does, in place of the stepper's own words. */
   readonly again?: string;
-  readonly done: ReactNode;
+  /** What shows once the last step is done, given the transactions that landed. */
+  readonly done: (landed: readonly Landed[]) => ReactNode;
   /** What the steps do, above them until the last is done. */
   readonly children?: ReactNode;
   /** What signing changes: beside the rest on a wide screen, as in the owner's forms. */
@@ -515,9 +524,10 @@ function Run({
 }) {
   const i18n = useI18n();
   const [at, setAt] = useState(0);
+  const [landed, setLanded] = useState<readonly Landed[]>([]);
   const step = steps[at];
   if (step === undefined) {
-    return done;
+    return done(landed);
   }
   // One step needs no steps around it: its button says what it signs.
   const single = steps.length === 1;
@@ -546,6 +556,8 @@ function Run({
         number={single ? null : at + 1}
         wallet={wallet}
         focus={at > 0 || focusFirst}
+        // Once per transaction confirmed: a step that fills in part has two.
+        onLanded={(signature) => setLanded((now) => [...now, { label: step.label, signature }])}
         done={() => {
           if (refresh) {
             forgetAccounts();
@@ -577,16 +589,19 @@ function Finished({
   body,
   account,
   go,
+  landed,
 }: {
   readonly title: string;
   readonly body: string;
   readonly account: Address;
   readonly go: Go;
+  readonly landed: readonly Landed[];
 }) {
   const i18n = useI18n();
   return (
     <Card title={title}>
       <p>{body}</p>
+      <TxList landed={landed} />
       <div className="actions">
         <Button
           variant="primary"
@@ -797,14 +812,15 @@ function Rebalancing({
           )}
         </>
       }
-      done={
+      done={(landed) => (
         <Finished
           title={i18n.t("strategy.rebalance.result.title")}
           body={i18n.t("strategy.rebalance.result.body")}
           account={address}
           go={go}
+          landed={landed}
         />
-      }
+      )}
     >
       {now === null ? null : (
         <p className="lead">
@@ -830,6 +846,7 @@ function StepCard({
   number,
   wallet,
   done,
+  onLanded,
   focus,
 }: {
   readonly step: OpenStep;
@@ -837,11 +854,13 @@ function StepCard({
   readonly number: number | null;
   readonly wallet: Address;
   readonly done: () => void;
+  /** Called with each of the step's transactions that landed: a short may take two. */
+  readonly onLanded: (signature: string) => void;
   /** Whether focus comes to the step when it shows. */
   readonly focus: boolean;
 }) {
   const i18n = useI18n();
-  const { state, send } = useTransaction();
+  const { state, send, confirmed } = useTransaction();
   const [preparing, setPreparing] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   /** Whether Phoenix filled only part of the step's order, once its transaction landed. */
@@ -858,6 +877,9 @@ function StepCard({
         return;
       }
       if (await send(wallet, instructions)) {
+        if (confirmed.current !== undefined) {
+          onLanded(confirmed.current);
+        }
         // Confirmed whole, the step is done: the next one asks at once, no "Continue" between.
         if ((await step.verify?.()) === false) {
           setLanded("part");
