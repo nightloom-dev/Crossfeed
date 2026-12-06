@@ -385,6 +385,10 @@ export const entry = {
   },
   "check.kamino.title": { ru: "Kamino, рынок JLP", en: "Kamino, JLP market" },
   "check.phoenix.entry": { ru: "Вход {price}", en: "Entry {price}" },
+  "check.phoenix.liquidationPrice.none": {
+    ru: "цену ликвидации Phoenix не сообщил",
+    en: "Phoenix gives no liquidation price",
+  },
   "check.phoenix.liquidationPrice": {
     ru: "Ликвидация по цене {price}",
     en: "Liquidation at {price}",

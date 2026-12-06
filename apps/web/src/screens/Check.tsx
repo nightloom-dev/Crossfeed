@@ -486,9 +486,9 @@ function PhoenixCard({ check }: { readonly check: WalletCheck }) {
                 </dt>
                 <dd className="number">
                   {i18n.t("check.phoenix.entry", { price: i18n.usd(position.entryPrice) })}
-                  {". "}
+                  {" · "}
                   {position.liquidationPrice === null
-                    ? i18n.t("headroom.table.noLiquidation")
+                    ? i18n.t("check.phoenix.liquidationPrice.none")
                     : i18n.t("check.phoenix.liquidationPrice", {
                         price: i18n.usd(position.liquidationPrice),
                       })}
@@ -536,6 +536,15 @@ function BallastCard({
     return (
       <Card title={i18n.t("headroom.withBallast")}>
         <p>{i18n.t("check.result.noLending")}</p>
+        {/* Not a dead end: the strategy opens from JLP in the wallet, or see what it looks like. */}
+        <div className="actions">
+          <Button variant="primary" onClick={() => go({ screen: "new" })}>
+            {i18n.t("check.create.button")}
+          </Button>
+          <Button onClick={() => go({ screen: "account", account: EXAMPLE })}>
+            {i18n.t("account.demo.button")}
+          </Button>
+        </div>
       </Card>
     );
   }
@@ -576,16 +585,16 @@ function BallastCard({
       today={{ down: today, up: todayUp }}
       estimate={i18n.t("check.result.estimate.note")}
       actions={
-        // Seen the example, the next step is one's own wallet; seen one's own, an account.
+        // Seen the example's check, the next step is what such an account looks like, which
+        // leads to one's own; then one's own wallet. Seen one's own, an account.
         example ? (
           <>
-            <RouteLink className="button button-primary" to={{ screen: "wallet-check" }} go={go}>
-              {i18n.t("check.yours.button")}
-            </RouteLink>
-            <Button onClick={() => go({ screen: "new" })}>{i18n.t("check.create.button")}</Button>
-            <Button onClick={() => go({ screen: "account", account: EXAMPLE })}>
+            <Button variant="primary" onClick={() => go({ screen: "account", account: EXAMPLE })}>
               {i18n.t("account.demo.button")}
             </Button>
+            <RouteLink className="button button-regular" to={{ screen: "wallet-check" }} go={go}>
+              {i18n.t("check.yours.button")}
+            </RouteLink>
           </>
         ) : (
           <>
