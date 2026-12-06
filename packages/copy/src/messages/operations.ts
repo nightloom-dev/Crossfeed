@@ -166,6 +166,10 @@ export const operations = {
     ru: "Занятые {amount} уходят на Phoenix маржой для шортов.",
     en: "The {amount} borrowed goes to Phoenix as margin for the shorts.",
   },
+  "strategy.rebalance.fees": {
+    ru: "сеть — меньше {amount}; продажа на Phoenix — проскальзывание до {slippage} (до ≈\u00a0{trade}) и торговая комиссия Phoenix",
+    en: "network under {amount}; the sale on Phoenix — slippage of at most {slippage} (up to ≈\u00a0{trade}) and Phoenix’s trading fee",
+  },
   "strategy.step.short.body": {
     ru: "Рыночная продажа на Phoenix с проскальзыванием не больше {slippage}. Если заявка исполнится частично, подпишите шаг ещё раз — на остаток.",
     en: "A market sell on Phoenix, with slippage of at most {slippage}. If it fills only in part, sign the step again for the rest.",
@@ -369,6 +373,10 @@ export const operations = {
   "funds.available": {
     ru: "Доступно: {amount}.",
     en: "Available: {amount}.",
+  },
+  "funds.withdraw.kamino.shorts.note": {
+    ru: "Шорты на Phoenix остаются прежними, так что выведенный JLP делает их больше крипты, которую они хеджируют. Уменьшать шорт приложение пока не умеет: вернуть баланс можно, только внеся JLP обратно или закрыв всё.",
+    en: "Your Phoenix shorts stay the same size, so withdrawn JLP leaves them larger than the crypto they hedge. The app can’t reduce a short yet: the only ways back are adding the JLP again or closing everything.",
   },
   "funds.noJlp.note": {
     ru: "В кошельке нет JLP. Jupiter продаёт его за USDC или SOL; вернитесь, когда он будет в кошельке.",

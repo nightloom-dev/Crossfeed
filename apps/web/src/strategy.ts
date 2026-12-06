@@ -47,6 +47,10 @@ export class ShortError extends Error {
 /** The slippage an order allows when the account's own is zero, in basis points. */
 const DEFAULT_SLIPPAGE = 100;
 
+/** The slippage a short's order allows, in basis points: the settings', or 1% with none set. */
+export const slippageOf = (funds: Funds): number =>
+  funds.settings.maxSlippage === 0 ? DEFAULT_SLIPPAGE : funds.settings.maxSlippage;
+
 /** Hawkeye's answer to `instruction`, read by simulation: nothing is sent or signed. */
 async function viewed(payer: Address, instruction: Instruction, asset: Asset) {
   const simulated = await new Chain(rpc).simulate(payer, [instruction]);
@@ -182,11 +186,7 @@ export async function shortInstructions(
       order: {
         side: "sell",
         baseLots: left,
-        priceLimit: reductionLimit(
-          "sell",
-          index,
-          funds.settings.maxSlippage === 0 ? DEFAULT_SLIPPAGE : funds.settings.maxSlippage,
-        ),
+        priceLimit: reductionLimit("sell", index, slippageOf(funds)),
       },
     }),
   ];

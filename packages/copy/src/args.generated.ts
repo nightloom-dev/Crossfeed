@@ -313,6 +313,7 @@ export interface MessageArgs {
   readonly "strategy.rebalance.after": { readonly share: string };
   readonly "strategy.rebalance.belowMin.note": { readonly level: string; readonly min: string };
   readonly "strategy.rebalance.cut.note": { readonly level: string; readonly min: string };
+  readonly "strategy.rebalance.fees": { readonly amount: string; readonly slippage: string; readonly trade: string };
   readonly "strategy.rebalance.over": { readonly assets: string };
   readonly "strategy.rebalance.over.fix": { readonly jlp: string; readonly value: string };
   readonly "strategy.rebalance.over.link": { readonly jlp: string };

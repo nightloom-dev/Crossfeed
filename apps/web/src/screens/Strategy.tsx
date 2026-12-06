@@ -49,6 +49,7 @@ import {
   ShortError,
   shortInstructions,
   shortLeft,
+  slippageOf,
   templateSettings,
   uncrossInstructions,
   unpinned,
@@ -428,7 +429,7 @@ function Opening({
           amount: i18n.token(plan.shorts[asset], 9, { symbol: symbolOf(asset) }),
         }),
         body: i18n.t("strategy.step.short.body", {
-          slippage: i18n.bps(funds.settings.maxSlippage, { fractionDigits: 1 }),
+          slippage: i18n.bps(slippageOf(funds), { fractionDigits: 1 }),
         }),
         build: () => shortInstructions(latest.current, wallet, asset, plan.shorts[asset]),
         verify: async () =>
@@ -733,6 +734,15 @@ function Rebalancing({
     };
   });
   const change = stateChange(before, after, funds.settings.mode, i18n);
+  // Each short is a market sell: what slippage can cost at most, on what is added.
+  const slippage = slippageOf(funds);
+  const trade = adds.reduce(
+    (sum, asset) => sum + (worth(plan.add[asset], funds, asset) * BigInt(slippage)) / 10_000n,
+    0n,
+  );
+  const shortBody = i18n.t("strategy.step.short.body", {
+    slippage: i18n.bps(slippage, { fractionDigits: 1 }),
+  });
   const level = after.account.phoenix.marginLevel;
   const { decision } = after;
   const protecting = funds.settings.mode === "protect";
@@ -746,6 +756,7 @@ function Rebalancing({
       steps={steps.map((asset) => ({
         id: asset,
         label: shortLabel(plan, asset, i18n),
+        body: shortBody,
         // The whole short: what Phoenix holds already is not asked for again.
         build: () => shortInstructions(funds, wallet, asset, plan.target[asset]),
         verify: async () => (await shortLeft(funds, wallet, asset, plan.target[asset])).left === 0n,
@@ -758,7 +769,11 @@ function Rebalancing({
         <>
           <Preview
             change={{ ...change, rows: [...shortRows, ...change.rows] }}
-            fees={i18n.t("preview.fee.under", { amount: i18n.usd(FEE_BOUND) })}
+            fees={i18n.t("strategy.rebalance.fees", {
+              amount: i18n.usd(FEE_BOUND),
+              slippage: i18n.bps(slippage, { fractionDigits: 1 }),
+              trade: i18n.usd(trade, { rounding: "awayFromZero", precision: "whole" }),
+            })}
           />
           {!below ? null : decision.kind === "topUpTrading" && protecting ? (
             <StatusLine tone="warning">
@@ -893,7 +908,10 @@ function StepCard({
   );
   // The only step is the form's own button, under what it changes.
   return number === null ? (
-    <div className="owner-form-send">{body}</div>
+    <div className="owner-form-send">
+      {step.body === undefined ? null : <p className="note">{step.body}</p>}
+      {body}
+    </div>
   ) : (
     <Card title={step.label} className="card-strategy-step" headingId={headingId}>
       {step.body === undefined ? null : <p>{step.body}</p>}

@@ -5,7 +5,7 @@
  */
 
 import { shortAddress } from "@ballast/copy";
-import { lending, type State } from "@ballast/sdk/risk";
+import { hasPositions, lending, type State } from "@ballast/sdk/risk";
 import { Button, Card, Choice, dangerous, stateChange, useI18n } from "@ballast/ui";
 import type { Address } from "@solana/kit";
 import { useState } from "react";
@@ -195,7 +195,8 @@ function Form({
           <>
             <div className="actions">
               <Button
-                variant={dangerous(change) ? "danger" : "primary"}
+                // JLP out leaves the shorts larger than what they hedge: no undo but to add it back.
+                variant={dangerous(change) || change?.hedge === "over" ? "danger" : "primary"}
                 busy={state.busy}
                 unavailable={
                   unavailable ??
@@ -237,6 +238,9 @@ function Form({
           {i18n.t("funds.from.label")}: {name(from)}
         </p>
       )}
+      {from === "kamino" && hasPositions(funds.reading.model) ? (
+        <p className="note">{i18n.t("funds.withdraw.kamino.shorts.note")}</p>
+      ) : null}
       <AmountField
         text={text}
         onChange={(next) => {

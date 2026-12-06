@@ -470,6 +470,10 @@ export const autopilot = {
     ru: "Хедж покрывает {share} крипты в JLP",
     en: "The hedge covers {share} of JLP’s crypto",
   },
+  "attention.hedge.order.body": {
+    ru: "Сначала внесите JLP из кошелька: так ребаланс понадобится один раз.",
+    en: "Add the JLP from your wallet first: then one rebalance does it.",
+  },
   "attention.hedge.body": {
     ru: "Состав JLP сдвинулся, и шорты больше ему не соответствуют: пока хедж не выровнен, часть стоимости счёта движется вместе с ценами крипты.",
     en: "JLP’s mix has moved and the shorts no longer match it: until the hedge is evened out, part of your net value moves with crypto prices.",

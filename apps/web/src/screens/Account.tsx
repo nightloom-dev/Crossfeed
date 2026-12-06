@@ -368,11 +368,12 @@ function Overview({
   const waits = shown.pendingAt === null ? 0 : shown.pendingAt - Date.now();
   const view =
     state === null ? null : settings.mode === "protect" ? state.protect : state.notActing;
+  // JLP added first, then one rebalance: the other way round, more JLP calls for a second.
   const hedgeLinks =
     shown.hedge.rebalance && rebalanceLink !== null ? (
       <>
-        {rebalanceLink}
         {evenOutLink}
+        {rebalanceLink}
       </>
     ) : (
       evenOutLink
@@ -413,7 +414,11 @@ function Overview({
         <>
           <Attention state={state} settings={settings} />
           {hedgeWarns(state, shown.hedge) ? (
-            <HedgeAttention state={state} links={hedgeLinks} />
+            <HedgeAttention
+              state={state}
+              links={hedgeLinks}
+              order={evenOutLink !== null && shown.hedge.rebalance && rebalanceLink !== null}
+            />
           ) : null}
           {/*
             On a wide screen two columns: the risk and the money (headroom, the venues, where the
@@ -500,7 +505,16 @@ function Overview({
  * A hedge that drifted from JLP's mix, at the top of the overview: the one thing on it that
  * waits for the owner, with what to do about it (principle 12). The hedge's card has the detail.
  */
-function HedgeAttention({ state, links }: { readonly state: State; readonly links: ReactNode }) {
+function HedgeAttention({
+  state,
+  links,
+  order,
+}: {
+  readonly state: State;
+  readonly links: ReactNode;
+  /** Whether both ways are offered, so the order they go in is said. */
+  readonly order: boolean;
+}) {
   const i18n = useI18n();
   return (
     <section className="attention tone-warning" aria-labelledby="hedge-attention-title">
@@ -511,7 +525,10 @@ function HedgeAttention({ state, links }: { readonly state: State; readonly link
           })}
         </StatusLine>
       </h2>
-      <p>{i18n.t("attention.hedge.body")}</p>
+      <p>
+        {i18n.t("attention.hedge.body")}
+        {order ? ` ${i18n.t("attention.hedge.order.body")}` : null}
+      </p>
       {links === null ? null : <p className="card-links">{links}</p>}
     </section>
   );
@@ -584,8 +601,8 @@ function HedgeCard({
         ))}
       {(hedge.rebalance && rebalanceLink !== null) || evenOutLink !== null ? (
         <p className="card-links">
-          {hedge.rebalance ? rebalanceLink : null}
           {evenOutLink}
+          {hedge.rebalance ? rebalanceLink : null}
         </p>
       ) : null}
     </Card>
