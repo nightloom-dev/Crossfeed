@@ -12,6 +12,7 @@ import {
   HEDGED_JLP,
   KAMINO,
   max,
+  netValue,
   RATES,
   type RiskMap,
 } from "@ballast/sdk/risk";
@@ -229,7 +230,22 @@ function Proof({ go }: { readonly go: Go }) {
     const events = test?.events.filter((event) => event.account === account) ?? [];
     const liquidated = events.find((event) => event.event.kind.endsWith("Liquidation"));
     const moves = events.filter((event) => event.event.kind === "acted").length;
+    // What the liquidation cost, in dollars: the account at the end, back at the start's prices.
+    const first = test?.frames[0];
+    const last = test?.frames.at(-1);
+    const back =
+      test === null || first === undefined || last === undefined
+        ? null
+        : i18n.t("home.proof.back", {
+            value: i18n.usd(netValue(last[account], test.jlp, first.prices), {
+              precision: "whole",
+            }),
+            capital: i18n.usd(netValue(first[account], test.jlp, first.prices), {
+              precision: "whole",
+            }),
+          });
     return {
+      back,
       verdict:
         liquidated === undefined
           ? i18n.t("home.proof.kept")
@@ -255,13 +271,14 @@ function Proof({ go }: { readonly go: Go }) {
       {test === null ? null : (
         <dl className="proof-results">
           {(["plain", "guarded"] as const).map((account) => {
-            const { verdict, failed, moves } = outcome(account);
+            const { verdict, failed, moves, back } = outcome(account);
             return (
               <div key={account} className={`proof-result${failed ? " is-failed" : ""}`}>
                 <dt className="label">{i18n.t(`crashTest.${account}.title`)}</dt>
                 <dd>
                   <StatusLine tone={failed ? "critical" : "good"}>{verdict}</StatusLine>
                   {moves === null ? null : <p className="note">{moves}</p>}
+                  {back === null ? null : <p className="note">{back}</p>}
                 </dd>
               </div>
             );

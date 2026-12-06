@@ -89,6 +89,10 @@ export const entry = {
     en: "Hedge liquidated after {period}",
   },
   "home.proof.kept": { ru: "Ликвидаций нет", en: "No liquidations" },
+  "home.proof.back": {
+    ru: "{value} из {capital}, если цены вернутся к началу.",
+    en: "{value} of {capital} if prices return to the start.",
+  },
   "home.proof.moves": {
     ru: "{count, plural, one {# перенос} few {# переноса} many {# переносов} other {# переноса}} автопилота",
     en: "{count, plural, one {# autopilot move} other {# autopilot moves}}",

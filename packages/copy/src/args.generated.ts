@@ -255,6 +255,7 @@ export interface MessageArgs {
   readonly "history.example.swap.note": { readonly amount: string };
   readonly "history.timeZone.note": { readonly zone: string };
   readonly "home.example.caption": { readonly capital: string; readonly strategy: string };
+  readonly "home.proof.back": { readonly capital: string; readonly value: string };
   readonly "home.proof.liquidated": { readonly period: string };
   readonly "home.proof.moves": { readonly count: number };
   readonly "loan.borrow.amount.button": { readonly amount: string };

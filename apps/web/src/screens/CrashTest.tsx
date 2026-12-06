@@ -275,8 +275,20 @@ function rows(
     [cell(frame.plain, "plain"), cell(frame.guarded, "guarded")] as const;
   const levels = (account: Account) => levelsOf(portfolio(account, test.jlp, frame.prices));
   return [
+    // The difference first: who was liquidated.
+    [
+      i18n.t("crashTest.row.liquidations"),
+      ...both((_, name) => {
+        const count = events.filter(
+          (event) => event.account === name && event.event.kind.endsWith("Liquidation"),
+        ).length;
+        return count === 0
+          ? i18n.t("crashTest.liquidations.none")
+          : i18n.t("crashTest.liquidations.count", { count });
+      }),
+    ],
     // Once a liquidation has left an account unhedged, what a return to the start would leave,
-    // first: its net value now owes to where prices went, not to the account.
+    // next: its net value now owes to where prices went, not to the account.
     ...(unhedged(test, frame.plain, frame) || unhedged(test, frame.guarded, frame)
       ? [
           [
@@ -312,17 +324,6 @@ function rows(
         return hedge === null || hedge <= 0n
           ? i18n.t("crashTest.hedge.none")
           : i18n.t("crashTest.hedge.share", { share: i18n.bps(Number(hedge)) });
-      }),
-    ],
-    [
-      i18n.t("crashTest.row.liquidations"),
-      ...both((_, name) => {
-        const count = events.filter(
-          (event) => event.account === name && event.event.kind.endsWith("Liquidation"),
-        ).length;
-        return count === 0
-          ? i18n.t("crashTest.liquidations.none")
-          : i18n.t("crashTest.liquidations.count", { count });
       }),
     ],
     [
