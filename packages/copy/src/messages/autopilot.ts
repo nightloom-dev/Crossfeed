@@ -466,6 +466,14 @@ export const autopilot = {
     ru: "Переводом между площадками уже не обойтись. Пополните счёт, погасите часть займа или сократите позиции сами.",
     en: "Moving money between the venues isn’t enough now. Add funds, repay part of the loan, or reduce positions yourself.",
   },
+  "attention.hedge.title": {
+    ru: "Хедж покрывает {share} крипты в JLP",
+    en: "The hedge covers {share} of JLP’s crypto",
+  },
+  "attention.hedge.body": {
+    ru: "Состав JLP сдвинулся, и шорты больше ему не соответствуют: пока хедж не выровнен, часть стоимости счёта движется вместе с ценами крипты.",
+    en: "JLP’s mix has moved and the shorts no longer match it: until the hedge is evened out, part of your net value moves with crypto prices.",
+  },
   "attention.off.title": {
     ru: "Площадка вышла за пределы настроек",
     en: "A venue is outside its settings",

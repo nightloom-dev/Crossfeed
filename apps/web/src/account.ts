@@ -28,7 +28,7 @@ import {
 import type { I18n } from "@ballast/ui";
 import type { Address } from "@solana/kit";
 import { useEffect, useReducer, useState, useSyncExternalStore } from "react";
-import { lotSizes, rebalanceOf, unpinnedIn } from "./hedge.js";
+import { jlpToMatch, lotSizes, rebalanceOf, unpinnedIn } from "./hedge.js";
 import { type LiveRates, liveRates, ratesFor } from "./rates.js";
 import { CHAIN_ONLY, EXAMPLE, rpc } from "./rpc.js";
 
@@ -62,6 +62,8 @@ export interface HedgeShown {
   readonly unhedgeable: readonly Asset[];
   /** Each asset the JLP holds or the account shorts: one share hides which is off. */
   readonly assets: readonly HedgeAsset[];
+  /** The whole JLP that, added as collateral, evens out the oversized shorts; 0 if none is. */
+  readonly toEven: bigint;
 }
 
 /** One asset of the hedge, in micro-dollars at the prices read. */
@@ -167,6 +169,8 @@ function hedgeShown(
       short: usd(-model.positions[asset].size, asset),
       market: !unpinned.includes(asset),
     })).filter(({ held, short }) => held > 0n || short > 0n),
+    // In the JLP's base units (9 places), up to a whole JLP.
+    toEven: (jlpToMatch(model, jlp, plan.over) + 999_999_999n) / 1_000_000_000n,
   };
 }
 

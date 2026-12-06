@@ -30,6 +30,7 @@ import {
   EXAMPLE_CAPITAL,
   forgetAccounts,
   HEDGE_WARN_BPS,
+  hedgeWarns,
   useAccount,
 } from "../account.js";
 import { useHistory } from "../history.js";
@@ -160,6 +161,27 @@ function Read({
                 go={go}
               >
                 {i18n.t("strategy.rebalance.button")}
+              </RouteLink>
+            )
+          }
+          evenOutLink={
+            account === EXAMPLE || state.account.hedge.toEven === 0n ? null : (
+              <RouteLink
+                className="button button-regular"
+                to={{
+                  screen: "account",
+                  account,
+                  page: "deposit",
+                  amount: String(state.account.hedge.toEven),
+                }}
+                go={go}
+              >
+                {i18n.t("strategy.rebalance.over.link", {
+                  jlp: i18n.token(state.account.hedge.toEven * 1_000_000n, 6, {
+                    symbol: "JLP",
+                    maxFractionDigits: 0,
+                  }),
+                })}
               </RouteLink>
             )
           }
@@ -312,6 +334,7 @@ function Overview({
   closeLink,
   since,
   rebalanceLink,
+  evenOutLink,
   autopilotLinks,
   lastAction,
 }: {
@@ -326,6 +349,8 @@ function Overview({
   readonly since: ReactNode;
   /** Where a hedge that drifted from JLP's crypto is brought back; `null` for the example. */
   readonly rebalanceLink: ReactNode;
+  /** Where an oversized short is evened out: the JLP to add, in the deposit form; `null` if none. */
+  readonly evenOutLink: ReactNode;
   /** Where the autopilot card leads: its settings and what it has done. */
   readonly autopilotLinks: ReactNode;
   /** The autopilot's last action, from the history: that it is alive and what it did. */
@@ -336,6 +361,15 @@ function Overview({
   const waits = shown.pendingAt === null ? 0 : shown.pendingAt - Date.now();
   const view =
     state === null ? null : settings.mode === "protect" ? state.protect : state.notActing;
+  const hedgeLinks =
+    shown.hedge.rebalance && rebalanceLink !== null ? (
+      <>
+        {rebalanceLink}
+        {evenOutLink}
+      </>
+    ) : (
+      evenOutLink
+    );
   return (
     <div className="screen overview">
       {waits > 0 ? (
@@ -361,6 +395,9 @@ function Overview({
       ) : (
         <>
           <Attention state={state} settings={settings} />
+          {hedgeWarns(state, shown.hedge) ? (
+            <HedgeAttention state={state} links={hedgeLinks} />
+          ) : null}
           {/*
             On a wide screen two columns: the risk and the money (headroom, the venues, where the
             money is) and the figures, the hedge and the autopilot.
@@ -420,7 +457,12 @@ function Overview({
                 {lastAction}
                 <div className="card-links">{autopilotLinks}</div>
               </Card>
-              <HedgeCard state={state} hedge={shown.hedge} rebalanceLink={rebalanceLink} />
+              <HedgeCard
+                state={state}
+                hedge={shown.hedge}
+                rebalanceLink={rebalanceLink}
+                evenOutLink={evenOutLink}
+              />
             </div>
             {/*
               The details under both: on a phone after the figures, the hedge and the autopilot,
@@ -438,6 +480,27 @@ function Overview({
 }
 
 /**
+ * A hedge that drifted from JLP's mix, at the top of the overview: the one thing on it that
+ * waits for the owner, with what to do about it (principle 12). The hedge's card has the detail.
+ */
+function HedgeAttention({ state, links }: { readonly state: State; readonly links: ReactNode }) {
+  const i18n = useI18n();
+  return (
+    <section className="attention tone-warning" aria-labelledby="hedge-attention-title">
+      <h2 id="hedge-attention-title" className="attention-title">
+        <StatusLine tone="warning">
+          {i18n.t("attention.hedge.title", {
+            share: i18n.bps(state.account.hedge ?? 0, { fractionDigits: 0 }),
+          })}
+        </StatusLine>
+      </h2>
+      <p>{i18n.t("attention.hedge.body")}</p>
+      {links === null ? null : <p className="card-links">{links}</p>}
+    </section>
+  );
+}
+
+/**
  * The hedge beside JLP's crypto: the share its shorts cover, each asset apart (one share
  * hides which is off), and what drifted. JLP's mix changes, so the shorts lag it; the
  * hedge's screen grows them back.
@@ -446,10 +509,12 @@ function HedgeCard({
   state,
   hedge,
   rebalanceLink,
+  evenOutLink,
 }: {
   readonly state: State;
   readonly hedge: AccountShown["hedge"];
   readonly rebalanceLink: ReactNode;
+  readonly evenOutLink: ReactNode;
 }) {
   const i18n = useI18n();
   const share = state.account.hedge;
@@ -500,8 +565,11 @@ function HedgeCard({
             })}
           </StatusLine>
         ))}
-      {hedge.rebalance && rebalanceLink !== null ? (
-        <p className="card-links">{rebalanceLink}</p>
+      {(hedge.rebalance && rebalanceLink !== null) || evenOutLink !== null ? (
+        <p className="card-links">
+          {hedge.rebalance ? rebalanceLink : null}
+          {evenOutLink}
+        </p>
       ) : null}
     </Card>
   );

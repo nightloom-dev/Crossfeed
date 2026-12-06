@@ -11,6 +11,7 @@ export interface MessageArgs {
   readonly "account.yield.month": { readonly amount: string };
   readonly "account.yield.negative": { readonly rate: string };
   readonly "account.yield.perYear": { readonly rate: string };
+  readonly "attention.hedge.title": { readonly share: string };
   readonly "attention.result.acting.body": { readonly after: string; readonly metric: string };
   readonly "attention.result.suggest.body": { readonly after: string; readonly metric: string };
   readonly "autopilot.acting.reduceLending": { readonly amount: string };

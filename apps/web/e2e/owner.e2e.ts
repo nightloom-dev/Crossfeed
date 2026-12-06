@@ -503,6 +503,14 @@ test("the overview shows how much of JLP's crypto the hedge covers, and the owne
   // Each asset apart: BTC has no market here, ETH no short.
   await expect(card.getByText(/in JLP, no market on this account$/u)).toBeVisible();
   await expect(card.getByText(/^no short, .* in JLP · 0%$/u)).toBeVisible();
+  // At the top, the one thing that waits for the owner: the drift, and both ways to fix it.
+  const attention = page.locator(".attention");
+  await expect(attention.getByText("The hedge covers 73% of JLP’s crypto")).toBeVisible();
+  await expect(attention.getByRole("link", { name: "Rebalance hedge" })).toBeVisible();
+  await expect(attention.getByRole("link", { name: /^Add [\d,]+ JLP$/u })).toHaveAttribute(
+    "href",
+    /\/deposit\?amount=\d+$/u,
+  );
   await card.getByRole("link", { name: "Rebalance hedge" }).click();
 
   await expect(page.getByRole("heading", { name: "Rebalance hedge", level: 1 })).toBeVisible();
