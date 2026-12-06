@@ -265,8 +265,9 @@ test("the first screen stays within its budget of code", async ({ page }) => {
   // (`flowField.ts`, `flowPaint.ts`), the last 4 kB: the graphics card draws it, and the
   // price moves it by itself until a visitor takes it; and 3 kB read today's rates
   // (`rates.ts`) and say what an owner must do or meets: a drifted hedge, an unfinished
-  // account, an opening to resume, a trade's cost.
-  expect(Math.round(sizes.script / 1_000)).toBeLessThanOrEqual(252);
+  // account, an opening to resume, a trade's cost; 1 kB more for a wrong wallet named while
+  // closing, and results that take focus.
+  expect(Math.round(sizes.script / 1_000)).toBeLessThanOrEqual(253);
   expect(Math.round(sizes.style / 1_000)).toBeLessThanOrEqual(20);
   expect(sizes.script).toBeGreaterThan(0);
 });
