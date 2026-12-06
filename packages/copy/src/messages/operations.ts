@@ -478,6 +478,10 @@ export const operations = {
     ru: "Процент: около {yearly} в год за эту сумму по условной ставке {rate} годовых. Сайт пока не читает живые ставки: проверьте нынешнюю ставку на Kamino.",
     en: "Interest: about {yearly} a year on this amount at an example rate of {rate} a year. The site doesn’t read live rates yet: check Kamino’s current rate before you borrow.",
   },
+  "loan.borrow.cost.live.note": {
+    ru: "Процент: около {yearly} в год за эту сумму по нынешней ставке Kamino, {rate} годовых. Ставка меняется вместе с тем, сколько из резерва занято.",
+    en: "Interest: about {yearly} a year on this amount at Kamino’s rate now, {rate} a year. The rate moves with how much of the reserve is borrowed.",
+  },
   "loan.borrow.cap.note": {
     ru: "Предел — меньшее из двух: ваш потолок займа (загрузка {capLoad}) и триггер автопилота (загрузка {trigger}).",
     en: "The limit is the lower of two: your borrow cap (debt load {capLoad}) and the autopilot’s trigger (debt load {trigger}).",

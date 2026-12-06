@@ -30,6 +30,7 @@ import {
   NETWORK_FEE,
   type Prices,
   RATES,
+  type Rates,
   TRADE_COST,
 } from "./market.js";
 import { abs, BPS, bpsOf, div, min, NANO, ratioBps, toBps } from "./num.js";
@@ -227,6 +228,8 @@ export function stateOf(
   rule: Rule,
   settings: Settings,
   about: About,
+  /** The rates the yield is estimated at: the example's unless today's were read. */
+  rates: Rates = RATES,
 ): State {
   const now = portfolio(account, jlp, prices);
   const decision = rule.decide(now, settings);
@@ -244,7 +247,7 @@ export function stateOf(
       risk: riskMap(protecting.account, jlp, prices, rule, protect),
     },
     notActing: { acting: [], risk: riskMap(landed, jlp, prices, rule, off) },
-    yield: yieldOf(account, jlp, prices, about),
+    yield: yieldOf(account, jlp, prices, about, rates),
     closeAll: closeAllOf(account, jlp, prices),
   };
 }
@@ -393,11 +396,17 @@ function accountView(address: string, account: Account, jlp: Jlp, prices: Prices
 }
 
 /** The yield per year at the current rates, and what the autopilot's actions cost so far. */
-export function yieldOf(account: Account, jlp: Jlp, prices: Prices, about: About): YieldView {
+export function yieldOf(
+  account: Account,
+  jlp: Jlp,
+  prices: Prices,
+  about: About,
+  rates: Rates = RATES,
+): YieldView {
   const { lending: l, trading: t } = portfolio(account, jlp, prices);
-  const jlpYield = bpsOf(l.collateral, RATES.jlp, "down");
-  const borrowInterest = -bpsOf(l.debt, RATES.borrow, "up");
-  const funding = bpsOf(t.notional, RATES.funding, "down");
+  const jlpYield = bpsOf(l.collateral, rates.jlp, "down");
+  const borrowInterest = -bpsOf(l.debt, rates.borrow, "up");
+  const funding = bpsOf(t.notional, rates.funding, "down");
   const fees = -div(about.spent * YEAR, BigInt(Math.max(about.minutes, 1)), "up");
   const total = jlpYield + borrowInterest + funding + fees;
   const value = netValue(account, jlp, prices);

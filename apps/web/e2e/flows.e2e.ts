@@ -217,7 +217,7 @@ test.describe("the built page's content security policy", () => {
       "style-src 'self'",
       "img-src 'self' data:",
       "font-src 'self'",
-      "connect-src 'self' https://perp-api.phoenix.trade",
+      "connect-src 'self' https://perp-api.phoenix.trade https://perps-api.jup.ag https://api.kamino.finance",
       "base-uri 'none'",
       "form-action 'none'",
     ]);
@@ -258,8 +258,9 @@ test("the first screen stays within its budget of code", async ({ page }) => {
   // Compressed, in kB: what a visitor's browser fetches before the home page works. The UI
   // text of both languages is part of it, and so is the home page's field of lines
   // (`flowField.ts`, `flowPaint.ts`), the last 4 kB: the graphics card draws it, and the
-  // price moves it by itself until a visitor takes it.
-  expect(Math.round(sizes.script / 1_000)).toBeLessThanOrEqual(249);
+  // price moves it by itself until a visitor takes it; and 1 kB reads today's rates
+  // (`rates.ts`) for an account's yield.
+  expect(Math.round(sizes.script / 1_000)).toBeLessThanOrEqual(250);
   expect(Math.round(sizes.style / 1_000)).toBeLessThanOrEqual(20);
   expect(sizes.script).toBeGreaterThan(0);
 });

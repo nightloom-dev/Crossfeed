@@ -326,8 +326,13 @@ export const account = {
   "account.yield.title": { ru: "Доход по условным ставкам", en: "Yield at example rates" },
   "account.yield.unmeasured.title": { ru: "Доходность", en: "Yield" },
   "account.yield.unmeasured.body": {
-    ru: "Пока не измерена: сайт ещё не читает живые ставки.",
-    en: "Not measured yet: the site doesn’t read live rates.",
+    ru: "Сегодняшние ставки не удалось прочитать у Jupiter, Kamino и Phoenix.",
+    en: "Today’s rates couldn’t be read from Jupiter, Kamino and Phoenix.",
+  },
+  "account.yield.live.title": { ru: "Доход по сегодняшним ставкам", en: "Yield at today’s rates" },
+  "account.yield.live.note": {
+    ru: "Ставки сейчас: JLP {jlp} годовых (Jupiter), заём USDC {borrow} (Kamino), фандинг по шортам {funding} (Phoenix). Это оценка, а не то, что заработал счёт: ставки меняются каждый час.",
+    en: "Rates now: JLP {jlp} a year (Jupiter), the USDC loan {borrow} (Kamino), funding on the shorts {funding} (Phoenix). An estimate, not what the account has earned: the rates change by the hour.",
   },
   "account.yield.example.label": {
     ru: "Пример по фиксированным ставкам",
@@ -339,8 +344,8 @@ export const account = {
     en: "≈ {amount} a month",
   },
   "account.yield.estimate.note": {
-    ru: "Условные ставки: доход JLP 15\u00a0%, процент по займу 8,5\u00a0%, фандинг 4\u00a0% годовых. Живые ставки сайт пока не читает, и это не то, что заработал счёт.",
-    en: "Example rates: JLP yield 15%, loan interest 8.5%, funding 4% a year. The site doesn’t read live rates yet, and this isn’t what the account has earned.",
+    ru: "Условные ставки, не сегодняшние: доход JLP 15\u00a0%, процент по займу 8,5\u00a0%, фандинг 4\u00a0% годовых. Это не то, что заработал счёт.",
+    en: "Example rates, not today’s: JLP yield 15%, loan interest 8.5%, funding 4% a year. This isn’t what the account has earned.",
   },
   "account.yield.negative": {
     ru: "Стратегия сейчас приносит убыток: {rate} годовых.",

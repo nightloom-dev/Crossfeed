@@ -19,6 +19,7 @@ import {
   parseAmount,
   stateFor,
 } from "../funds.js";
+import { useLiveRates } from "../rates.js";
 import { useTransaction } from "../tx.js";
 import { AmountField, Done, Owned, OwnerForm, Sending } from "./fundsParts.js";
 import type { Go } from "./parts.js";
@@ -71,6 +72,7 @@ function Form({
   readonly again: () => void;
 }) {
   const i18n = useI18n();
+  const today = useLiveRates();
   const { state, send, reset } = useTransaction();
   const [move, setMove] = useState<LoanMove>(first);
   const [text, setText] = useState("");
@@ -199,7 +201,20 @@ function Form({
           })}
         </p>
       ) : null}
-      {borrowing && before !== null && after !== null && after.account.kamino.debt > 0n ? (
+      {borrowing &&
+      before !== null &&
+      after !== null &&
+      after.account.kamino.debt > before.account.kamino.debt &&
+      today !== null ? (
+        <p className="note">
+          {i18n.t("loan.borrow.cost.live.note", {
+            rate: i18n.rate(Number(today.borrow)),
+            yearly: i18n.usd(
+              ((after.account.kamino.debt - before.account.kamino.debt) * today.borrow) / 10_000n,
+            ),
+          })}
+        </p>
+      ) : borrowing && before !== null && after !== null && after.account.kamino.debt > 0n ? (
         <p className="note">
           {i18n.t("loan.borrow.cost.note", {
             rate: i18n.bps(

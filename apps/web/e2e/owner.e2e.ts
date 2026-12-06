@@ -25,7 +25,7 @@ import {
   sign,
   signaturesAsked,
 } from "./owner.js";
-import { expect, expectAccessible, open, PHONE, test } from "./support.js";
+import { expect, expectAccessible, open, PHONE, serveRates, test } from "./support.js";
 
 test.use({ chain: "served" });
 
@@ -235,6 +235,7 @@ test("the overview says what the autopilot does now, why, and what it changes", 
 
   // $700 of margin over $140 of maintenance is 500%, under the account's 600% minimum.
   await page.unrouteAll();
+  await serveRates(page);
   await serve(page, await ownerChain(700_000_000n));
   // Not `open`: it waits for the spinners to go, and "the autopilot is acting" keeps one.
   await page.goto(`/account/${chain.account}`);
@@ -249,6 +250,28 @@ test("the overview says what the autopilot does now, why, and what it changes", 
   await expect(attention.getByText("This brings Phoenix margin level to 900%.")).toBeVisible();
   await expect(attention.getByText(/^You don’t need to do anything/u)).toBeVisible();
   await expectAccessible(page);
+});
+
+test("the overview's yield is at today's rates, each named with its venue", async ({ page }) => {
+  await asOwner(page, "");
+  const card = page.locator(".card-figure").filter({ hasText: "Yield at today’s rates" });
+  await expect(card).toBeVisible();
+  await expect(
+    card.getByText(
+      /^Rates now: JLP 21\.4% a year \(Jupiter\), the USDC loan 5\.2% \(Kamino\), funding on the shorts 10\.7% \(Phoenix\)\./u,
+    ),
+  ).toBeVisible();
+  // The loan's rate in where the money is: Kamino's, not the example's.
+  await expect(page.locator(".card-money").getByText("≈ 5.2% a year")).toBeVisible();
+});
+
+test("rates a venue didn't give leave the yield an example, and say so", async ({ page }) => {
+  await serveRates(page, { jlpAprPct: null });
+  await asOwner(page, "");
+  await expect(
+    page.getByText("Today’s rates couldn’t be read from Jupiter, Kamino and Phoenix."),
+  ).toBeVisible();
+  await expect(page.getByText("Yield at today’s rates")).toHaveCount(0);
 });
 
 test("the owner closes everything step by step: the command line tool's run, asked about before each signature", async ({

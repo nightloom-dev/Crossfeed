@@ -7,6 +7,7 @@ export interface MessageArgs {
   readonly "account.netValue.close.costs": { readonly costs: string };
   readonly "account.netValue.close.note": { readonly amount: string; readonly jlp: string; readonly value: string };
   readonly "account.netValue.close.value": { readonly net: string };
+  readonly "account.yield.live.note": { readonly borrow: string; readonly funding: string; readonly jlp: string };
   readonly "account.yield.month": { readonly amount: string };
   readonly "account.yield.negative": { readonly rate: string };
   readonly "account.yield.perYear": { readonly rate: string };
@@ -250,6 +251,7 @@ export interface MessageArgs {
   readonly "loan.borrow.amount.button": { readonly amount: string };
   readonly "loan.borrow.available": { readonly amount: string };
   readonly "loan.borrow.cap.note": { readonly capLoad: string; readonly trigger: string };
+  readonly "loan.borrow.cost.live.note": { readonly rate: string; readonly yearly: string };
   readonly "loan.borrow.cost.note": { readonly rate: string; readonly yearly: string };
   readonly "loan.borrow.done.body": { readonly amount: string };
   readonly "loan.borrow.limited": { readonly max: string };

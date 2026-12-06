@@ -100,15 +100,25 @@ export const DEFAULT_SETTINGS: Settings = {
   deleverageOrder: "tradingFirst",
 };
 
-/** Annual rates for the yield estimate, in basis points. Illustrative. */
-export const RATES = {
+/** Annual rates for the yield, in basis points. */
+export interface Rates {
+  /** JLP's yield from Jupiter's fees. */
+  readonly jlp: bigint;
+  /** Interest on the USDC borrowed from Kamino. */
+  readonly borrow: bigint;
+  /** Funding the shorts receive from longs; negative when they pay it. */
+  readonly funding: bigint;
+}
+
+/** The example's annual rates for the yield estimate, in basis points. Illustrative. */
+export const RATES: Rates = {
   /** JLP's yield from Jupiter's fees. */
   jlp: 1_500n,
   /** Interest on the USDC borrowed from Kamino. */
   borrow: 850n,
   /** Funding the shorts receive from longs. */
   funding: 400n,
-} as const;
+};
 
 /** JLP's share of each asset at its price, measured on 2026-12-03 (`jlp.rs`, `WEIGHTS`). */
 export const JLP_WEIGHTS: PerAsset<bigint> = { sol: 4_558n, eth: 756n, btc: 916n };

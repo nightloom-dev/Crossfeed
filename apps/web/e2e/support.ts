@@ -7,8 +7,16 @@
  */
 import AxeBuilder from "@axe-core/playwright";
 import { test as base, expect, type Page } from "@playwright/test";
+import { USDC_RESERVE_ADDRESS } from "../../../packages/sdk/src/index.js";
 
 export { expect };
+
+/** Phoenix's funding on each market a test reads, in percent a year. */
+export const FUNDING = [
+  { symbol: "SOL", annualized_funding_rate: 10.7 },
+  { symbol: "ETH", annualized_funding_rate: 10.7 },
+  { symbol: "BTC", annualized_funding_rate: 10.7 },
+];
 
 /** A phone, the narrowest screen there is (and a 1280 px window at 400%), a tablet, a desktop. */
 export const PHONE = { width: 320, height: 640 };
@@ -30,6 +38,26 @@ export const PLACES = [
   ["connecting a wallet", "/connect"],
   ["the help", "/help"],
 ] as const;
+
+/**
+ * Today's rates, as the venues' public APIs answer them (`src/rates.ts`); Phoenix's funding
+ * unless a test serves Phoenix's API itself. No test reaches the real APIs.
+ */
+export async function serveRates(
+  page: Page,
+  jupiter: unknown = { jlpAprPct: "21.40" },
+): Promise<void> {
+  const headers = { "access-control-allow-origin": "*" };
+  await page.route("https://perps-api.jup.ag/**", (route) =>
+    route.fulfill({ json: jupiter, headers }),
+  );
+  await page.route("https://api.kamino.finance/**", (route) =>
+    route.fulfill({ json: [{ reserve: USDC_RESERVE_ADDRESS, borrowApy: "0.052" }], headers }),
+  );
+  await page.route("https://perp-api.phoenix.trade/v1/markets/stats/latest", (route) =>
+    route.fulfill({ json: { markets: FUNDING }, headers }),
+  );
+}
 
 /** Loads the page afresh at `path` and waits until its screen has read what it shows. */
 export async function open(page: Page, path: string): Promise<void> {
@@ -102,6 +130,7 @@ export const test = base.extend<{
   noChain: [
     async ({ page, chain }, use) => {
       const asked: string[] = [];
+      await serveRates(page);
       await page.route("**/rpc", async (route) => {
         asked.push(route.request().postData() ?? "");
         await route.fulfill({ status: 503, body: "" });

@@ -375,20 +375,31 @@ function Overview({
               />
             </div>
             <div className="overview-side">
-              {/* The example's yield is its figure; an owner's account has no live rates yet. */}
+              {/*
+                At today's rates the yield is the account's figure; when they couldn't be read,
+                an owner's yield folds into an example. The example's own yield is its figure.
+              */}
               <FigureCards
                 state={state}
                 closeLink={closeLink}
                 since={since}
-                {...(openStrategy === null
-                  ? {}
-                  : {
-                      yieldAs: "example" as const,
-                      past: {
-                        label: i18n.t("strategy.glance.past.label"),
-                        value: i18n.t("strategy.glance.past.value"),
-                      },
-                    })}
+                {...(shown.rates !== null
+                  ? {
+                      today: i18n.t("account.yield.live.note", {
+                        jlp: i18n.rate(Number(shown.rates.jlp)),
+                        borrow: i18n.rate(Number(shown.rates.borrow)),
+                        funding: i18n.rate(Number(shown.rates.funding)),
+                      }),
+                    }
+                  : openStrategy === null
+                    ? {}
+                    : {
+                        yieldAs: "example" as const,
+                        past: {
+                          label: i18n.t("strategy.glance.past.label"),
+                          value: i18n.t("strategy.glance.past.value"),
+                        },
+                      })}
               />
               <Card title={i18n.t("autopilot.title")} className="card-autopilot">
                 <p className="pair">

@@ -27,12 +27,14 @@ const proxy: Record<string, ProxyOptions> = {
 
 /** Phoenix's API, which the app asks for the markets (`PHOENIX_API_URL` of the SDK). */
 const PHOENIX_API = "https://perp-api.phoenix.trade";
+/** The public APIs the app reads today's rates from (`src/rates.ts`): Jupiter's and Kamino's. */
+const RATE_APIS = ["https://perps-api.jup.ag", "https://api.kamino.finance"];
 
 /**
  * The built page's content security policy (`ballast-plan.md`, 8.6; threat T-70): scripts,
  * styles and fonts only from the site itself, WebAssembly for the decision rule, requests
- * only to the site (its `/rpc`), to Phoenix's API and to `rpc`, the RPC the build names, if
- * any. A wallet's icon is a `data:` image. The development server is left without it: it
+ * only to the site (its `/rpc`), to Phoenix's API, to the two APIs that give today's rates and
+ * to `rpc`, the RPC the build names, if any. A wallet's icon is a `data:` image. The development server is left without it: it
  * styles the page with inline `<style>`.
  *
  * A `<meta>` cannot say who may frame the page: the host sends `frame-ancestors 'none'`.
@@ -44,7 +46,7 @@ function contentSecurityPolicy(rpc: string | undefined): Plugin {
     "style-src 'self'",
     "img-src 'self' data:",
     "font-src 'self'",
-    `connect-src ${["'self'", PHOENIX_API, ...(rpc === undefined ? [] : [new URL(rpc).origin])].join(" ")}`,
+    `connect-src ${["'self'", PHOENIX_API, ...RATE_APIS, ...(rpc === undefined ? [] : [new URL(rpc).origin])].join(" ")}`,
     "base-uri 'none'",
     "form-action 'none'",
   ].join("; ");

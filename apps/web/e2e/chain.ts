@@ -284,7 +284,12 @@ export async function ownerChain(margin = 1_260n * MICRO, holds = true): Promise
               ["SOL", 100],
               ["ETH", 3_000],
               ["BTC", 100_000],
-            ].map(([symbol, mark_price]) => ({ symbol, baseLotsDecimals: 2, mark_price })),
+            ].map(([symbol, mark_price]) => ({
+              symbol,
+              baseLotsDecimals: 2,
+              mark_price,
+              annualized_funding_rate: 10.7,
+            })),
           },
   };
   return chain;

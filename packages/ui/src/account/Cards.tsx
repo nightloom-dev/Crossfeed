@@ -33,6 +33,7 @@ export function FigureCards({
   yieldAs = "figure",
   past = null,
   since = null,
+  today = null,
 }: {
   readonly state: State;
   readonly closeLink?: ReactNode;
@@ -43,6 +44,8 @@ export function FigureCards({
   readonly yieldAs?: "figure" | "example";
   /** What the strategy made on past prices, beside the example. */
   readonly past?: { readonly label: string; readonly value: string } | null;
+  /** Today's rates the yield is at, in words: the figure is then no example. */
+  readonly today?: string | null;
 }) {
   const i18n = useI18n();
   const { yield: yieldView, account } = state;
@@ -122,7 +125,10 @@ export function FigureCards({
           </Disclosure>
         </Card>
       ) : (
-        <Card title={i18n.t("account.yield.title")} className="card-figure">
+        <Card
+          title={i18n.t(today === null ? "account.yield.title" : "account.yield.live.title")}
+          className="card-figure"
+        >
           {rate}
           <p className="secondary">
             {i18n.t("account.yield.month", {
@@ -132,7 +138,7 @@ export function FigureCards({
               }),
             })}
           </p>
-          <p className="note">{i18n.t("account.yield.estimate.note")}</p>
+          <p className="note">{today ?? i18n.t("account.yield.estimate.note")}</p>
           {losing}
           <Disclosure label={i18n.t("yield.breakdown.title")}>{breakdown}</Disclosure>
         </Card>

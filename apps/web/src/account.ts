@@ -20,6 +20,7 @@ import {
   open,
   type PerAsset,
   type Prices,
+  type Rates,
   type Rule,
   type State,
   stateOf,
@@ -28,6 +29,7 @@ import type { I18n } from "@ballast/ui";
 import type { Address } from "@solana/kit";
 import { useEffect, useReducer, useState, useSyncExternalStore } from "react";
 import { lotSizes, rebalanceOf, unpinnedIn } from "./hedge.js";
+import { type LiveRates, liveRates, ratesFor } from "./rates.js";
 import { CHAIN_ONLY, EXAMPLE, rpc } from "./rpc.js";
 
 /** What the overview shows of an account. */
@@ -46,6 +48,8 @@ export interface AccountShown {
   readonly atOne?: number;
   /** What can be done about the hedge's drift from JLP's crypto. */
   readonly hedge: HedgeShown;
+  /** Today's rates the yield is estimated at, funding weighted for its shorts; `null`: the example's. */
+  readonly rates: Rates | null;
 }
 
 /** The hedge beside JLP's crypto, beyond the share the state gives. */
@@ -117,8 +121,9 @@ interface Held {
 }
 
 /** What the screen shows of what an account holds. */
-export function shown(held: Held, rule: Rule): AccountShown {
+export function shown(held: Held, rule: Rule, today: LiveRates | null = null): AccountShown {
   const { model, jlp, prices, settings } = held;
+  const rates = today === null ? null : ratesFor(today, model, prices);
   return {
     owner: held.owner,
     settings,
@@ -127,13 +132,18 @@ export function shown(held: Held, rule: Rule): AccountShown {
     // The events' reader (`readTransactionEvents`) gives them once the account screen has a history.
     state: holdsNothing(model)
       ? null
-      : stateOf(model, jlp, prices, rule, settings, {
-          address: held.address,
-          spent: 0n,
-          minutes: 1,
-        }),
+      : stateOf(
+          model,
+          jlp,
+          prices,
+          rule,
+          settings,
+          { address: held.address, spent: 0n, minutes: 1 },
+          rates ?? undefined,
+        ),
     unsupported: held.unsupported,
     hedge: hedgeShown(model, jlp, prices, held.unpinned, held.lots),
+    rates,
   };
 }
 
@@ -309,9 +319,11 @@ export function useAccount(address: Address | typeof EXAMPLE): AccountState {
     let current = true;
     // A reading that failed is tried again in the reader's sight.
     setState((was) => (was.status === "done" ? was : { status: "loading" }));
+    // The example reads nothing: its yield is at the example's rates.
     const held = address === EXAMPLE ? { ...exampleAccount(), readAt: Date.now() } : read(address);
-    Promise.all([held, loadBallastMath()]).then(
-      ([found, math]) => {
+    const rates = address === EXAMPLE ? null : liveRates();
+    Promise.all([held, loadBallastMath(), rates]).then(
+      ([found, math, today]) => {
         if (current) {
           setState(
             found === null
@@ -321,7 +333,7 @@ export function useAccount(address: Address | typeof EXAMPLE): AccountState {
                   account:
                     address === EXAMPLE
                       ? { ...shown(found, math), atOne: exampleRateAtOne(math) }
-                      : shown(found, math),
+                      : shown(found, math, today),
                   readAt: found.readAt,
                   stale: false,
                 },
