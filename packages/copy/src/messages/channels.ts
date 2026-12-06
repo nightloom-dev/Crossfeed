@@ -333,8 +333,8 @@ export const channels = {
     en: "The program on Solscan",
   },
   "help.program.live.body": {
-    ru: "The program’s official address is the one below. Check that your wallet names it before you sign. The steps to check its build against the source will appear here once the build is verified.",
-    en: "The program’s official address is the one below. Check that your wallet names it before you sign. The steps to check its build against the source will appear here once the build is verified.",
+    ru: "Официальный адрес программы — ниже. Перед подписью проверьте, что кошелёк называет именно его. Её сборку для Solana проверяют на копии mainnet рядом с настоящими программами Kamino и Phoenix: от создания счёта, займа и шорта до доплаты автопилота после роста и возврата всего на кошелёк владельца. Как запустить эти тесты, сказано в коде на GitHub.",
+    en: "The program’s official address is the one below. Check that your wallet names it before you sign. Its Solana build is tested on a copy of mainnet beside Kamino’s and Phoenix’s own programs: from creating an account, borrowing and shorting, to the autopilot topping up Phoenix after a rally and everything coming back to the owner’s wallet. How to run those tests is in the code on GitHub.",
   },
   "help.program.pending.body": {
     ru: "Адрес программы и шаги, которыми сборку можно сверить с исходным кодом, появятся здесь, когда программа будет развёрнута. До этого ни один адрес не официальный.",
