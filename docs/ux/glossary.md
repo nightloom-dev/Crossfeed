@@ -89,9 +89,9 @@
 
 ### Запас хода · Headroom
 
-Насколько может сдвинуться крипта, пока переносов USDC между Kamino и Phoenix хватает, чтобы обе площадки были в безопасности. Дальше автопилот сокращает позиции, но это не ликвидация. Для каждой площадки отдельно запас хода кончается там, где она ликвидирует позицию.
+Насколько могут сдвинуться цены крипты, прежде чем переносов USDC между Kamino и Phoenix перестанет хватать, чтобы обе площадки были в безопасности. Дальше автопилот сокращает позиции, но это не ликвидация. Для каждой площадки отдельно запас хода кончается там, где она ликвидирует позицию.
 
-*How far crypto can move while moving USDC between Kamino and Phoenix keeps both venues safe. Past it the autopilot reduces positions, which isn’t liquidation. For each venue alone, headroom ends where that venue liquidates the position.*
+*How far crypto prices can move before moving USDC between Kamino and Phoenix is no longer enough to keep both venues safe. Past it the autopilot reduces positions, which isn’t liquidation. For each venue alone, headroom ends where that venue liquidates the position.*
 
 - **В коде:** `headroom`
 - **Не говорим:** буфер…, безопасн… зон…, запас прочности · *runway, buffer…, safety zone…, cushion…*
