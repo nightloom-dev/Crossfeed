@@ -412,6 +412,14 @@ export const operations = {
   "funds.to.label": { ru: "Куда", en: "Where to" },
   "funds.to.kamino": { ru: "Залог в Kamino", en: "Kamino collateral" },
   "funds.to.phoenix": { ru: "Маржа на Phoenix", en: "Phoenix margin" },
+  "funds.to.kamino.description": {
+    ru: "JLP. Приносит доход JLP и снижает загрузку займа.",
+    en: "JLP. Earns JLP’s yield and lowers the debt load.",
+  },
+  "funds.to.phoenix.description": {
+    ru: "USDC. Поднимает уровень маржи хеджа; дохода не приносит.",
+    en: "USDC. Raises the hedge’s margin level; earns nothing.",
+  },
   "funds.withdraw.destination": {
     ru: "На ваш кошелёк {address}. Другого получателя у счёта нет.",
     en: "To your wallet {address}. The account can’t send anywhere else.",
@@ -463,8 +471,8 @@ export const operations = {
   "loan.borrow.amount.button": { ru: "Занять {amount}", en: "Borrow {amount}" },
   "loan.repay.amount.button": { ru: "Погасить {amount}", en: "Repay {amount}" },
   "loan.borrow.where.note": {
-    ru: "Занятые USDC останутся на счёте свободными и ничего не приносят, пока вы не внесёте их в маржу Phoenix или не выведете на кошелёк.",
-    en: "Borrowed USDC stays in the account as free USDC. It earns nothing until you add it to Phoenix margin or withdraw it.",
+    ru: "Занятые USDC ждут на счёте как свободные и ничего не приносят. Оттуда их можно внести в маржу Phoenix или вывести на кошелёк.",
+    en: "Borrowed USDC waits in the account as free USDC and earns nothing. From there, add it to Phoenix margin or withdraw it.",
   },
   "loan.borrow.why.note": {
     ru: "Больший заём поднимает загрузку займа в Kamino и оставляет автопилоту меньше места, чтобы занять на маржу Phoenix при росте цен: поэтому запас хода сужается.",
@@ -545,6 +553,10 @@ export const operations = {
   "history.empty": {
     ru: "У счёта пока нет операций.",
     en: "This account has no activity yet.",
+  },
+  "history.empty.body": {
+    ru: "Здесь появятся пополнения, выводы и каждое действие автопилота — с причиной и ссылкой на транзакцию, сначала новые.",
+    en: "Deposits, withdrawals and every move of the autopilot will show here, newest first, each with why and its transaction.",
   },
   "history.fromChain.note": {
     ru: "История читается прямо из сети Solana: сначала последние транзакции счёта.",

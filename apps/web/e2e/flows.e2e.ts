@@ -95,7 +95,7 @@ test("the wallet check has a screen of its own, which the menu leads to", async 
   await field.fill("not an address");
   await field.press("Enter");
   await expect(page.getByRole("alert")).toHaveText(/doesn’t look like a Solana address/u);
-  await page.getByRole("link", { name: "See an example" }).click();
+  await page.getByRole("link", { name: "Try an example" }).click();
   await expect(page).toHaveURL(/\/check\/example$/u);
 });
 
@@ -152,7 +152,7 @@ test("the crash test shows the plain account liquidated in the invented rise, an
   page,
 }) => {
   await open(page, "/crash-test");
-  await page.getByRole("radio", { name: "Invented: a 25% rise in 12 hours" }).check();
+  await page.getByRole("radio", { name: "Simulated: a 25% rise in 12 hours" }).check();
   const slider = page.getByRole("slider");
   await slider.fill(await slider.getAttribute("max").then((max) => max ?? "0"));
   const row = page.getByRole("row", { name: /Liquidations/u });

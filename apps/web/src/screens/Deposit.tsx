@@ -175,7 +175,11 @@ function Form({
         <Choice
           legend={i18n.t("funds.to.label")}
           layout="stack"
-          options={open.map((value) => ({ value, label: i18n.t(`funds.to.${value}`) }))}
+          options={open.map((value) => ({
+            value,
+            label: i18n.t(`funds.to.${value}`),
+            description: i18n.t(`funds.to.${value}.description`),
+          }))}
           value={to}
           onChange={(next) => {
             setTo(next);

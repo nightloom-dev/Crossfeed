@@ -83,6 +83,17 @@ export function useClosing(owner: Address | undefined, account: Address | null) 
     };
   }, []);
 
+  // Left half-way, the hedge may be closed with the loan still open: the browser asks first.
+  const running = closing.status === "running";
+  useEffect(() => {
+    if (!running) {
+      return undefined;
+    }
+    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [running]);
+
   const start = () => {
     if (owner === undefined || account === null || closing.status === "running") {
       return;

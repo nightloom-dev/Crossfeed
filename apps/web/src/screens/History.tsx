@@ -97,7 +97,10 @@ function Days({
   );
   // On a wide screen what holds for every entry goes beside the days, which keep the column.
   return (
-    <div className="screen-split history-split">
+    // Empty, the card takes the whole column: no side for filters that have nothing to filter.
+    <div
+      className={state.transactions.length === 0 ? "history-split" : "screen-split history-split"}
+    >
       {state.transactions.length === 0 ? null : (
         <div className="split-side">
           <Choice
@@ -120,6 +123,7 @@ function Days({
       <div className="split-main">
         {state.transactions.length === 0 ? (
           <Card title={i18n.t("history.empty")}>
+            <p>{i18n.t("history.empty.body")}</p>
             <p className="note">{i18n.t("history.fromChain.note")}</p>
           </Card>
         ) : null}

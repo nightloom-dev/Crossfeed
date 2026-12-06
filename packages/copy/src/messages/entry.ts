@@ -108,12 +108,12 @@ export const entry = {
   "crashTest.loading": { ru: "Считаем сценарий…", en: "Running the scenario…" },
   "crashTest.scenario.label": { ru: "Сценарий", en: "Scenario" },
   "crashTest.scenario.rally": {
-    ru: "Выдуманный рост на 25\u00a0% за 12 часов",
-    en: "An invented 25% rise in 12 hours",
+    ru: "Смоделированный рост на 25\u00a0% за 12 часов",
+    en: "A simulated 25% rise in 12 hours",
   },
   "crashTest.choice.rally": {
-    ru: "Выдумано: рост на 25\u00a0% за 12 часов",
-    en: "Invented: a 25% rise in 12 hours",
+    ru: "Смоделировано: рост на 25\u00a0% за 12 часов",
+    en: "Simulated: a 25% rise in 12 hours",
   },
   "crashTest.choice.feb2026": {
     ru: "История: 5–6 февраля 2026",
@@ -146,8 +146,8 @@ export const entry = {
   "crashTest.account.plain": { ru: "С хеджем, без автопилота", en: "Hedged, no autopilot" },
   "crashTest.account.guarded": { ru: "С хеджем и Crossfeed", en: "Hedged, with Crossfeed" },
   "crashTest.table.caption": { ru: "Оба счёта в этот момент", en: "Both accounts at this moment" },
-  "crashTest.plain.title": { ru: "Обычный счёт", en: "Plain account" },
-  "crashTest.guarded.title": { ru: "Счёт с Crossfeed", en: "Account with Crossfeed" },
+  "crashTest.plain.title": { ru: "С хеджем, без автопилота", en: "Hedged, no autopilot" },
+  "crashTest.guarded.title": { ru: "С хеджем и Crossfeed", en: "Hedged, with Crossfeed" },
   "crashTest.row.hedge": { ru: "Хедж", en: "Hedge" },
   "crashTest.hedge.share": { ru: "{share} крипты в JLP", en: "{share} of JLP’s crypto" },
   "crashTest.hedge.none": { ru: "Хеджа нет", en: "No hedge" },
@@ -201,8 +201,8 @@ export const entry = {
     en: "Check your wallet",
   },
   "crashTest.next.example.button": {
-    ru: "Открыть пример счёта",
-    en: "See the example account",
+    ru: "Посмотреть пример счёта",
+    en: "See an example account",
   },
   "crashTest.at": { ru: "в {moment}", en: "at {moment}" },
   "crashTest.liquidations.none": { ru: "Не было", en: "None" },
@@ -335,7 +335,7 @@ export const entry = {
     en: "Paste a wallet address first.",
   },
   "walletCheck.submit.button": { ru: "Проверить", en: "Check" },
-  "walletCheck.example.link": { ru: "Посмотреть пример", en: "See an example" },
+  "walletCheck.example.link": { ru: "Проверить пример", en: "Try an example" },
   "check.demo.button": { ru: "Проверить пример", en: "Try an example" },
   "check.demo.note": {
     ru: "Это пример, а не чей-то кошелёк: JLP на {jlp} в Kamino под заём {debt}. Цены условные.",
@@ -400,7 +400,7 @@ export const entry = {
   "check.table.today": { ru: "Сейчас", en: "Today" },
   "check.table.with": { ru: "С Crossfeed", en: "With Crossfeed" },
   "check.table.jlp.label": { ru: "JLP в залоге", en: "JLP as collateral" },
-  "check.table.loan.label": { ru: "Заём в Kamino", en: "Kamino loan" },
+  "check.table.loan.label": { ru: "Долг в Kamino", en: "Debt on Kamino" },
   "check.table.margin.label": {
     ru: "Маржа на Phoenix",
     en: "Phoenix margin",
