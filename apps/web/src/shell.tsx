@@ -295,7 +295,8 @@ function AccountBar({
         to={{ screen: "account", account, page: "close" }}
         go={go}
       >
-        {i18n.t("header.closeAll.button")}
+        {/* On the example, nothing closes: the page shows how closing goes. */}
+        {i18n.t(account === EXAMPLE ? "header.closeAll.example.button" : "header.closeAll.button")}
       </RouteLink>
     );
   return (

@@ -179,15 +179,15 @@ test("closing everything is an estimate with its steps, and says why it cannot s
   page,
 }) => {
   await open(page, "/account/example");
-  await page.getByRole("link", { name: "Close everything" }).click();
+  // On the example the header's button says it shows how, and the page leads on.
+  await page.getByRole("link", { name: "How closing works" }).first().click();
   await expect(page.locator("#screen-title")).toHaveText("Close everything");
   await expect(page.getByText(/^≈\u00a0\$[\d,]+$/u)).toBeVisible();
   await expect(page.locator("main ol.close-steps > li")).toHaveCount(4);
-  const start = page.getByRole("button", { name: "Start closing" });
-  await expect(start).toHaveAttribute("aria-disabled", "true");
-  await start.click({ force: true });
-  await expect(page.locator("#screen-title")).toHaveText("Close everything");
+  await expect(page.getByRole("button", { name: "Start closing" })).toHaveCount(0);
   await expect(page.getByText("This is an example: there is nothing to close.")).toBeVisible();
+  await page.getByRole("button", { name: "Create your account" }).click();
+  await expect(page).toHaveURL(/\/connect$/u);
 });
 
 test("an address the app does not know says so, with the ways on", async ({ page }) => {

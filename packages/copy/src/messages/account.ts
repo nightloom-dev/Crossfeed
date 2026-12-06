@@ -11,6 +11,7 @@ export const account = {
   "header.account": { ru: "Счёт", en: "Account" },
   "header.example": { ru: "Пример счёта", en: "Example account" },
   "header.closeAll.button": { ru: "Закрыть всё", en: "Close everything" },
+  "header.closeAll.example.button": { ru: "Как закрыть всё", en: "How closing works" },
   "header.headroom.short": {
     ru: "Запас ↓\u00a0{down} ↑\u00a0{up}",
     en: "Headroom ↓\u00a0{down} ↑\u00a0{up}",

@@ -276,7 +276,15 @@ export function CloseAll({
           </div>
         </Card>
       ) : null}
-      {status === "running" || status === "done" ? null : (
+      {account === EXAMPLE ? (
+        // Not a dead end: what closing shows, on an account of one's own.
+        <div className="actions">
+          <p className="note">{reason}</p>
+          <Button variant="primary" onClick={() => go({ screen: "new" })}>
+            {i18n.t("account.demo.create.button")}
+          </Button>
+        </div>
+      ) : status === "running" || status === "done" ? null : (
         <div className="actions">
           <Button variant="primary" unavailable={reason} onClick={run.start}>
             {i18n.t(status === "idle" ? "closeAll.start.button" : "closeAll.resume.button")}

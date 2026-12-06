@@ -93,6 +93,13 @@ export function Flow() {
         ))}
       </div>
       <div className="flow-panel">
+        {/* The title first, for a phone and a screen reader: what the slider under it moves. */}
+        <div className="flow-head">
+          <h2 id={titleId} className="section-title">
+            {i18n.t("home.flow.title")}
+          </h2>
+          <p className="flow-lead">{i18n.t("home.flow.lead")}</p>
+        </div>
         <div className={`flow-control${live ? " has-pause" : ""}`}>
           <div className="flow-control-head">
             <label id={labelId} className="label" htmlFor={sliderId}>
@@ -139,12 +146,6 @@ export function Flow() {
         <p className="flow-action" aria-live={live && free ? "off" : "polite"}>
           {i18n.t(move === null ? "home.flow.flat.action" : `home.flow.${move}.action`)}
         </p>
-        <div className="flow-head">
-          <h2 id={titleId} className="section-title">
-            {i18n.t("home.flow.title")}
-          </h2>
-          <p className="flow-lead">{i18n.t("home.flow.lead")}</p>
-        </div>
         <div className="flow-detail">
           <div className="flow-venues">
             {VENUES.map((venue) => (

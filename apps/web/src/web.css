@@ -732,6 +732,12 @@ main {
     align-items: start;
     gap: var(--space-10) var(--space-16);
   }
+
+  /* Side by side, the slider and what it does make the first row, the words the second. */
+  .flow-head,
+  .flow-detail {
+    order: 1;
+  }
 }
 
 @media (forced-colors: active) {
