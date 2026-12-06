@@ -236,7 +236,9 @@ impl Repayment<'_> {
 
     /// Repays up to `amount` of whatever debt the account owes, for an instruction that took
     /// no decision: nothing if it owes none, or if the venue holds no position of the
-    /// account's. Returns what left the token account.
+    /// account's. Where `amount` would leave less debt than the venue lets a repayment leave,
+    /// the whole debt if the token account holds it, or less. Returns what left the token
+    /// account.
     ///
     /// # Errors
     /// The adapter's: the venue's own refusal.

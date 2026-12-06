@@ -76,6 +76,16 @@ struct Layout {
     unhealthy_borrow_value_sf: [u8; 16],
     padding_deprecated_asset_tiers: [u8; 13],
     elevation_group: u8,
+    num_of_obsolete_deposit_reserves: u8,
+    has_debt: u8,
+    referrer: Pubkey,
+    borrowing_disabled: u8,
+    /// `autodeleverage_target_ltv_pct` and `lowest_reserve_deposit_max_ltv_pct`.
+    ltv_pcts: [u8; 2],
+    num_of_obsolete_borrow_reserves: u8,
+    /// `ownership_transfer_state`, `reserved` and `highest_borrow_factor_pct`.
+    transfer_and_borrow_factor: [u8; 12],
+    autodeleverage_margin_call_started_timestamp: [u8; 8],
 }
 
 /// The obligation's deposit in one reserve.
@@ -240,6 +250,20 @@ impl<'a> Obligation<'a> {
     #[must_use]
     pub const fn in_elevation_group(&self) -> bool {
         self.layout.elevation_group != 0
+    }
+
+    /// Whether klend lends to the obligation, its limits aside: borrowing is not disabled for
+    /// it outside an elevation group (`BorrowingDisabledOutsideElevationGroup`), it is not
+    /// marked for deleveraging (`ObligationCurrentlyMarkedForDeleveraging`), and none of its
+    /// reserves is obsolete (`ObligationInObsoleteReserve`).
+    #[must_use]
+    pub fn may_borrow(&self) -> bool {
+        let layout = self.layout;
+        let disabled = !self.in_elevation_group() && layout.borrowing_disabled != 0;
+        let deleveraging = layout.autodeleverage_margin_call_started_timestamp != [0; 8];
+        let obsolete = layout.num_of_obsolete_deposit_reserves != 0
+            || layout.num_of_obsolete_borrow_reserves != 0;
+        !disabled && !deleveraging && !obsolete
     }
 }
 
@@ -490,6 +514,61 @@ pub(super) mod tests {
     fn an_elevation_group_is_read() {
         let data = obligation_data(|obligation| obligation.elevation_group = 3);
         assert!(Obligation::new(&data).unwrap().in_elevation_group());
+    }
+
+    #[test]
+    fn flag_offsets_are_klends() {
+        let pairs = [
+            (
+                offset_of!(Layout, num_of_obsolete_deposit_reserves),
+                klend(offset_of!(Klend, num_of_obsolete_deposit_reserves)),
+            ),
+            (
+                offset_of!(Layout, borrowing_disabled),
+                klend(offset_of!(Klend, borrowing_disabled)),
+            ),
+            (
+                offset_of!(Layout, num_of_obsolete_borrow_reserves),
+                klend(offset_of!(Klend, num_of_obsolete_borrow_reserves)),
+            ),
+            (
+                offset_of!(Layout, autodeleverage_margin_call_started_timestamp),
+                klend(offset_of!(
+                    Klend,
+                    autodeleverage_margin_call_started_timestamp
+                )),
+            ),
+        ];
+        for (ours, theirs) in pairs {
+            assert_eq!(ours, theirs);
+        }
+        // The research note's offset (section 6), with the discriminator.
+        assert_eq!(offset_of!(Layout, borrowing_disabled), 2320);
+    }
+
+    #[test]
+    fn klends_flags_stop_its_lending() {
+        let may_borrow = |fill: fn(&mut Klend)| {
+            Obligation::new(&obligation_data(fill))
+                .unwrap()
+                .may_borrow()
+        };
+        assert!(may_borrow(|_| {}));
+        assert!(!may_borrow(|obligation| obligation.borrowing_disabled = 1));
+        // klend disables borrowing only outside elevation groups.
+        assert!(may_borrow(|obligation| {
+            obligation.borrowing_disabled = 1;
+            obligation.elevation_group = 2;
+        }));
+        assert!(!may_borrow(|obligation| {
+            obligation.autodeleverage_margin_call_started_timestamp = 1;
+        }));
+        assert!(!may_borrow(|obligation| {
+            obligation.num_of_obsolete_deposit_reserves = 1;
+        }));
+        assert!(!may_borrow(|obligation| {
+            obligation.num_of_obsolete_borrow_reserves = 1;
+        }));
     }
 
     #[test]

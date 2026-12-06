@@ -35,10 +35,8 @@ const ETH: &str = "ETH";
 const BPS: u64 = 10_000;
 /// The market whose book holds the most resting orders on recent snapshots: SOL.
 const SOL: &str = "SOL";
-/// How old a mark price may be for Phoenix to value positions on it, in slots, on mainnet.
+/// How old an oracle price may be for Phoenix to value positions on it, in slots, on mainnet.
 const STALE_AFTER_SLOTS: u64 = 50;
-/// An age every snapshot so far still prices as fresh: ten slots inside [`STALE_AFTER_SLOTS`].
-const FRESH_SLOTS: u64 = STALE_AFTER_SLOTS - 10;
 /// What Phoenix logs when its exchange is halted (error 8193,
 /// `ExchangeStateDisallowsAction`).
 const EXCHANGE_HALTED: &str = "Global configuration must be active";
@@ -458,9 +456,10 @@ fn any_wallet_may_liquidate_a_trader_below_maintenance_margin() -> Result<(), Fo
 /// reads the trader's margin through that view, cannot act either: the two windows close
 /// together (threat model C8).
 ///
-/// The fresh side is probed well inside the window, at [`FRESH_SLOTS`]: how close to 50 the
-/// view still answers depends on the snapshot. On the snapshot of 2026-12-06 14:44 UTC it
-/// refused at 49 and answered at 48; on the one of 2026-12-05, at 50.
+/// The age is the oracles', not the mark price's: the oracles lag the mark by a few slots,
+/// and aged from the mark, the view refused at 49 on the snapshot of 2026-12-06 14:44 UTC
+/// and answered at 50 on the one of 2026-12-05. Aged from the oldest oracle price of every
+/// market, it answers at 50 on both.
 #[test]
 #[ignore = "needs the mainnet snapshot: make fork-test"]
 fn a_liquidation_needs_a_mark_price_at_most_50_slots_old() -> Result<(), ForkError> {
@@ -471,14 +470,31 @@ fn a_liquidation_needs_a_mark_price_at_most_50_slots_old() -> Result<(), ForkErr
     let liquidator = keypair("liquidator wallet");
     let shock = rise_to(&fork, &victim, ETH, RiskTier::Liquidatable);
     fork.phoenix().scale_mark_price(ETH, shock)?;
+    // Every market's prices at the clock's slot, not only ETH's, so that the ages below are
+    // set here and not by how old the snapshot left each market.
+    fork.phoenix().restamp()?;
     let limit = fork.phoenix().mark_price(ETH)?.ticks * 12 / 10;
-    let aged = |slots: u64| {
+    // Phoenix ages a mark price from its oracles' prices, which lag the mark by a few slots.
+    // The stale side ages every price, the mark prices included, past the window; the fresh
+    // side ages the oldest oracle price of any market to the window's edge.
+    let now = fork.clock().slot;
+    let oldest_oracle = fork
+        .phoenix()
+        .mark_prices()?
+        .iter()
+        .filter_map(|mark| mark.oracle_slot)
+        .min()
+        .expect("no market has an oracle price");
+    let aged = |since: u64, slots: u64| {
+        let by = (since + slots)
+            .checked_sub(now)
+            .expect("the prices are already older than that");
         let mut aged = fork.clone();
-        aged.warp(Duration::from_millis(slots * 400)).unwrap();
+        aged.warp(Duration::from_millis(by * 400)).unwrap();
         aged
     };
 
-    let mut stale = aged(STALE_AFTER_SLOTS + 1);
+    let mut stale = aged(now, STALE_AFTER_SLOTS + 1);
     let logs = phoenix_error(stale.phoenix().margin(victim.address));
     assert!(logged(&logs, "OracleMarkPriceUnavailable"), "{logs:#?}");
     let logs = phoenix_error(stale.phoenix().liquidate_via_market_order(
@@ -492,7 +508,7 @@ fn a_liquidation_needs_a_mark_price_at_most_50_slots_old() -> Result<(), ForkErr
     assert!(logged(&logs, "for Liquidation"), "{logs:#?}");
     assert_eq!(stale.phoenix().position(&victim, ETH)?, position);
 
-    let mut fresh = aged(FRESH_SLOTS);
+    let mut fresh = aged(oldest_oracle, STALE_AFTER_SLOTS);
     assert_eq!(fresh.phoenix().margin(victim.address)?.is_liquidatable, 1);
     fresh
         .phoenix()

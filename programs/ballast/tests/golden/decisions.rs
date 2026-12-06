@@ -129,6 +129,7 @@ impl Case {
             } else {
                 data_json(&obligation.data)
             },
+            "lendingMarket": data_json(&self.venues.market.data),
             "debtReserve": data_json(&self.venues.debt_reserve.data),
             "queue": data_json(&self.venues.queue.data),
             "views": self.views.iter().map(|view| json::hex(view)).collect::<Vec<_>>(),
@@ -216,6 +217,7 @@ fn cases() -> Vec<Case> {
     [
         lending_cases(),
         room_cases(),
+        flag_cases(),
         unread_lending_cases(),
         trading_cases(),
         action_cases(),
@@ -428,6 +430,59 @@ fn room_cases() -> Vec<Case> {
                 assert!(matches!(read.action, Action::ReduceTrading { .. }));
             }),
         },
+    ]
+}
+
+/// Cases where klend would not lend for a flag of the market, the reserve or the obligation:
+/// no room, and a trader at 500% with positions is reduced rather than topped up.
+fn flag_cases() -> Vec<Case> {
+    let no_room = |name, venues| Case {
+        name,
+        venues,
+        views: HEDGED.views(),
+        expect: Ok(|read| {
+            assert_eq!(lending(read)[2], dollars(4_000));
+            assert!(matches!(read.action, Action::ReduceTrading { .. }));
+        }),
+    };
+    vec![
+        no_room(
+            "the market's owner disabled borrowing: no room",
+            Venues {
+                market: kamino::market_with(|market| market.borrow_disabled = 1),
+                ..at(HEALTHY)
+            },
+        ),
+        no_room(
+            "the debt reserve is obsolete: no room",
+            with_reserve(|reserve| reserve.config.status = 1),
+        ),
+        no_room(
+            "the debt reserve is in emergency mode: no room",
+            with_reserve(|reserve| reserve.config.emergency_mode = 1),
+        ),
+        no_room(
+            "the debt reserve's debt matured at this second: no room",
+            with_reserve(|reserve| reserve.config.debt_maturity_timestamp = NOW.unsigned_abs()),
+        ),
+        no_room(
+            "klend disabled borrowing for the obligation outside elevation groups: no room",
+            with_obligation(|obligation| obligation.borrowing_disabled = 1),
+        ),
+        no_room(
+            "the obligation is marked for deleveraging: no room",
+            with_obligation(|obligation| {
+                obligation.autodeleverage_margin_call_started_timestamp = 1;
+            }),
+        ),
+        no_room(
+            "the obligation has a deposit in an obsolete reserve: no room",
+            with_obligation(|obligation| obligation.num_of_obsolete_deposit_reserves = 1),
+        ),
+        no_room(
+            "the obligation has a borrow in an obsolete reserve: no room",
+            with_obligation(|obligation| obligation.num_of_obsolete_borrow_reserves = 1),
+        ),
     ]
 }
 

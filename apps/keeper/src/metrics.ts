@@ -167,6 +167,7 @@ export const ALERT_KINDS = [
   "unreadable",
   "programChanged",
   "multisig",
+  "phoenixArenas",
   "canary",
 ] as const;
 
@@ -235,6 +236,10 @@ export function keeperMetrics(
     multisigTransactions: registry.counter(
       "keeper_multisig_transactions_total",
       "Transactions the upgrade multisig took part in since the keeper started.",
+    ),
+    phoenixArenas: registry.gauge(
+      "keeper_phoenix_arenas",
+      "How many arenas each of Phoenix's groups of accounts spans, by group: Ballast's program passes one.",
     ),
     canaryOperation: registry.gauge(
       "keeper_canary_operation",

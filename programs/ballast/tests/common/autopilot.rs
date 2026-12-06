@@ -252,6 +252,8 @@ pub fn our_request(amount: u64) -> Request {
 pub struct Venues {
     /// The account's state.
     pub state: BallastAccount,
+    /// The lending market.
+    pub market: Account,
     /// The obligation, as klend's refresh left it.
     pub obligation: Account,
     /// The debt reserve, likewise.
@@ -272,6 +274,7 @@ impl Venues {
     pub fn at(tag: Tag, values: Values) -> Self {
         Self {
             state: opened(),
+            market: kamino::market(),
             obligation: kamino::obligation_at(values, |_| {}),
             debt_reserve: debt_reserve(),
             sysvar: alone(tag),
@@ -304,7 +307,11 @@ impl Venues {
 pub fn accounts(tag: Tag, venues: &Venues) -> Vec<Account> {
     let lending = [
         kamino::programs(),
-        kamino::refresh_of(venues.obligation.clone(), venues.debt_reserve.clone()),
+        kamino::refresh_in(
+            venues.market.clone(),
+            venues.obligation.clone(),
+            venues.debt_reserve.clone(),
+        ),
         kamino::debt_of(&debt_keys()),
     ]
     .concat();

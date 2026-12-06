@@ -21,6 +21,7 @@ interface Case {
   readonly now: { readonly slot: number; readonly unixTimestamp: number };
   readonly settings: Omit<Settings, "returnThreshold"> & { readonly returnThreshold: string };
   readonly markets: readonly number[];
+  readonly lendingMarket: Data;
   readonly obligation: Data | null;
   readonly debtReserve: Data;
   readonly queue: Data;
@@ -56,6 +57,7 @@ const read = (vector: Case) =>
       settings: { ...vector.settings, returnThreshold: BigInt(vector.settings.returnThreshold) },
       markets: vector.markets,
       trader: file.trader,
+      lendingMarket: bytes(vector.lendingMarket),
       obligation: vector.obligation === null ? null : bytes(vector.obligation),
       debtReserve: bytes(vector.debtReserve),
       queue: bytes(vector.queue),

@@ -63,8 +63,13 @@ struct Layout {
     /// The rest of `collateral` and klend's padding after it.
     collateral_rest: [u8; 2224],
     // `config`: klend's `ReserveConfig`.
-    /// From `status` to `deleveraging_threshold_decrease_bps_per_day`.
-    config_head: [u8; 40],
+    /// `status`: 0 active, 1 obsolete, 2 hidden.
+    status: u8,
+    /// From `padding_deprecated_asset_tier` to `early_repay_remaining_interest_pct`.
+    config_flags: [u8; 7],
+    emergency_mode: u8,
+    /// From `interest_rate_basis` to `deleveraging_threshold_decrease_bps_per_day`.
+    config_head_rest: [u8; 31],
     /// `fees.origination_fee_sf`.
     origination_fee_sf: [u8; 8],
     /// The rest of `fees`, and `borrow_rate_curve`.
@@ -81,8 +86,12 @@ struct Layout {
     /// `autodeleverage_enabled` and `proposer_authority_locked`.
     autodeleverage_and_lock: [u8; 2],
     borrow_limit_outside_elevation_group: [u8; 8],
+    /// `borrow_limit_against_this_collateral_in_elevation_group` and
+    /// `deleveraging_bonus_increase_bps_per_day`.
+    elevation_limits_and_bonus: [u8; 264],
+    debt_maturity_timestamp: [u8; 8],
     /// The rest of `config` and klend's padding after it.
-    config_rest: [u8; 1192],
+    config_rest: [u8; 920],
     borrowed_amount_outside_elevation_group: [u8; 8],
     borrowed_amounts_against_this_reserve_in_elevation_groups: [u8; 256],
     // `withdraw_queue`: klend's `WithdrawQueue`.
@@ -207,6 +216,18 @@ impl<'a> Reserve<'a> {
     #[must_use]
     pub const fn origination_fee(&self) -> OriginationFee {
         OriginationFee::new(u64::from_le_bytes(self.layout.origination_fee_sf))
+    }
+
+    /// Whether klend lends from the reserve at `unix_timestamp`, its limits aside: the reserve
+    /// is not obsolete (`ReserveObsolete`), not in emergency mode (`ReserveEmergencyMode`), and
+    /// its debt has not matured (`ReserveDebtMaturityReached`).
+    #[must_use]
+    pub fn lends(&self, unix_timestamp: i64) -> bool {
+        const OBSOLETE: u8 = 1;
+        let maturity = u64::from_le_bytes(self.layout.debt_maturity_timestamp);
+        let matured =
+            maturity != 0 && u64::try_from(unix_timestamp).is_ok_and(|now| now >= maturity);
+        self.layout.status != OBSOLETE && self.layout.emergency_mode == 0 && !matured
     }
 
     /// What limits a new borrow from the reserve: its liquidity, net of its withdrawal queue,
@@ -371,7 +392,7 @@ pub(super) mod tests {
         let config = offset_of!(Klend, config);
         let pairs = [
             (
-                offset_of!(Layout, config_head),
+                offset_of!(Layout, status),
                 klend(config + offset_of!(ReserveConfig, status)),
             ),
             (
@@ -417,7 +438,7 @@ pub(super) mod tests {
                 klend(config + offset_of!(ReserveConfig, borrow_limit_outside_elevation_group)),
             ),
             (
-                offset_of!(Layout, config_rest),
+                offset_of!(Layout, elevation_limits_and_bonus),
                 klend(
                     config
                         + offset_of!(
@@ -467,6 +488,32 @@ pub(super) mod tests {
     }
 
     #[test]
+    fn flag_offsets_are_klends() {
+        let config = offset_of!(Klend, config);
+        let pairs = [
+            (
+                offset_of!(Layout, emergency_mode),
+                klend(config + offset_of!(ReserveConfig, emergency_mode)),
+            ),
+            (
+                offset_of!(Layout, config_head_rest),
+                klend(config + offset_of!(ReserveConfig, interest_rate_basis)),
+            ),
+            (
+                offset_of!(Layout, debt_maturity_timestamp),
+                klend(config + offset_of!(ReserveConfig, debt_maturity_timestamp)),
+            ),
+            (
+                offset_of!(Layout, config_rest),
+                klend(config + offset_of!(ReserveConfig, debt_term_seconds)),
+            ),
+        ];
+        for (ours, theirs) in pairs {
+            assert_eq!(ours, theirs);
+        }
+    }
+
+    #[test]
     fn the_discriminator_is_klends() {
         assert_eq!(RESERVE_DISCRIMINATOR, Klend::SPL_DISCRIMINATOR_SLICE);
     }
@@ -513,6 +560,22 @@ pub(super) mod tests {
         assert_eq!(reserve.last_update().slot(), 77);
         assert!(reserve.last_update().is_marked_stale());
         assert_eq!(reserve.last_update().price_checks(), PriceChecks::ALL);
+    }
+
+    #[test]
+    fn klends_flags_stop_its_lending() {
+        let lends = |fill: fn(&mut Klend)| Reserve::new(&reserve_data(fill)).unwrap().lends(100);
+        assert!(lends(|_| {}));
+        // Hidden still lends; obsolete does not.
+        assert!(lends(|reserve| reserve.config.status = 2));
+        assert!(!lends(|reserve| reserve.config.status = 1));
+        assert!(!lends(|reserve| reserve.config.emergency_mode = 1));
+        // The debt matures at its timestamp: klend refuses from that second on.
+        assert!(lends(|reserve| reserve.config.debt_maturity_timestamp = 101));
+        assert!(!lends(
+            |reserve| reserve.config.debt_maturity_timestamp = 100
+        ));
+        assert!(!lends(|reserve| reserve.config.debt_maturity_timestamp = 1));
     }
 
     #[test]

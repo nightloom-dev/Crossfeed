@@ -113,7 +113,7 @@ fork-snapshot: ## Fetch the mainnet state the fork loads into fork/snapshot/
 	python3 -I fork/snapshot.py
 
 fork-test: sbf ## Run the fork tests on the snapshot in fork/snapshot/, the program's SBF build among them
-	cargo test --package ballast-fork --locked --tests -- --include-ignored
+	cargo test --package ballast-fork --locked --tests --no-fail-fast -- --include-ignored
 
 # Random sequences of the program's instructions on its SBF build (ADR 0011): FORK_SEQUENCES
 # of them from FORK_SEED; a failure's log names the seed and the sequence to rerun. Nightly in

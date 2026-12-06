@@ -1,7 +1,7 @@
 /**
  * The watch (plan 11.2, 11.3): the deployments of Ballast's program, of the programs it calls
  * and of Lighthouse, which it lets run beside `finish_withdrawal`, and every transaction of the
- * upgrade multisig (ADR 0014). It changes nothing and decides nothing: it tells. What each
+ * upgrade multisig (ADR 0014), and how many arenas Phoenix's groups of accounts span. It changes nothing and decides nothing: it tells. What each
  * alert asks of the operator is in README.md, "Alerts", and in docs/ops/incident-response.md.
  *
  * A deployment is read from the program's data account, which names the slot of the last one
@@ -14,8 +14,10 @@
 import {
   KAMINO_FARMS_PROGRAM_ADDRESS,
   KLEND_PROGRAM_ADDRESS,
+  PHOENIX_ACTIVE_TRADER_BUFFER,
   PHOENIX_EMBER_ADDRESS,
   PHOENIX_ETERNAL_ADDRESS,
+  PHOENIX_GLOBAL_TRADER_INDEX,
   PHOENIX_HAWKEYE_ADDRESS,
   TOKEN_PROGRAM_ADDRESS,
 } from "@ballast/sdk";
@@ -63,6 +65,22 @@ export const WATCHED_PROGRAMS: Readonly<Record<string, Address>> = {
   ...CALLED_PROGRAMS,
   ...WALLET_PROGRAMS,
 };
+
+/**
+ * Phoenix's groups of accounts that can grow, by the header each starts with. Ballast's program
+ * passes each group as its header alone (`programs/ballast/src/venues/phoenix/address.rs`):
+ * once Phoenix adds an arena, every call that names the group fails until a version of the
+ * program that passes the new arena is deployed.
+ */
+export const PHOENIX_GROUPS: Readonly<Record<string, Address>> = {
+  globalTraderIndex: PHOENIX_GLOBAL_TRADER_INDEX,
+  activeTraderBuffer: PHOENIX_ACTIVE_TRADER_BUFFER,
+};
+
+/** Where a group's header holds its count of arenas: after 48 bytes, the superblock's size. */
+export const ARENAS_OFFSET = 52;
+/** The head of a group's header the watch reads: up to its count of arenas. */
+const GROUP_HEAD = ARENAS_OFFSET + 2;
 
 /** A program's last deployment, as its data account says. */
 export interface Deployment {
@@ -133,6 +151,8 @@ export class Watch {
   readonly #known = new Map<string, Known>();
   /** The newest of the multisig's transactions seen: `undefined` until read, `null` for none. */
   #newest: Signature | null | undefined;
+  /** Each Phoenix group's count of arenas read last: `null` while its header is unreadable. */
+  readonly #arenas = new Map<string, number | null>();
   #at = 0;
 
   constructor(private readonly options: WatchOptions) {
@@ -154,6 +174,7 @@ export class Watch {
     try {
       await this.programs();
       await this.multisig();
+      await this.arenas();
       this.#at = now + config.watch.every;
     } catch (error) {
       this.#at = now + config.intervals.due;
@@ -270,6 +291,54 @@ export class Watch {
         },
       );
     }
+  }
+
+  private async arenas(): Promise<void> {
+    const { chain, log, metrics } = this.options;
+    const groups = Object.entries(PHOENIX_GROUPS);
+    const heads = await chain.heads(
+      groups.map(([, at]) => at),
+      GROUP_HEAD,
+    );
+    groups.forEach(([group, at], i) => {
+      const head = heads[i] ?? null;
+      const before = this.#arenas.get(group);
+      if (
+        head === null ||
+        head.owner !== PHOENIX_ETERNAL_ADDRESS ||
+        head.data.length < GROUP_HEAD
+      ) {
+        if (before !== null) {
+          log.warn(
+            "a Phoenix group's header is missing or not Phoenix's: its arenas are not read",
+            {
+              group,
+              address: at,
+            },
+          );
+        }
+        this.#arenas.set(group, null);
+        return;
+      }
+      const arenas = new DataView(head.data.buffer, head.data.byteOffset).getUint16(
+        ARENAS_OFFSET,
+        true,
+      );
+      this.#arenas.set(group, arenas);
+      metrics.phoenixArenas.set(arenas, { group });
+      if (arenas !== 1 && arenas !== before) {
+        this.alert(
+          "phoenixArenas",
+          "a Phoenix group spans more arenas than Ballast's program passes",
+          {
+            group,
+            address: at,
+            arenas,
+            arenasBefore: before ?? "unread",
+          },
+        );
+      }
+    });
   }
 
   /**

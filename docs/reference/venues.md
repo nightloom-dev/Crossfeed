@@ -306,7 +306,10 @@ debt reserve, so that the SDK can take the same steps and predict the program's 
    up, within the reserve's room ([`ReserveRoom::max_debt`](#reserveroom)), less the origination fee
    ([`OriginationFee::receivable`](#originationfee)). The allowed debt becomes the debt
    plus the most a borrow could receive, so the rule never tops up by more. Unless both
-   passed every price check, as klend requires to lend, there is no room.
+   passed every price check, as klend requires to lend, there is no room; nor while klend
+   refuses to lend for a flag of the market, the reserve or the obligation
+   (`Market::lends`, `Reserve::lends`, `Obligation::may_borrow`): the rule then
+   reduces on the trading venue instead of topping up.
 
 Every product is computed in `u128`. Where one would not fit, a value is refused
 ([`BallastError::MathOverflow`](errors.md)) and a room is zero: neither happens with numbers a reserve
@@ -375,7 +378,7 @@ steps 2 to 5).
   the lending venue reads as [`no_position`](#no_position).
 - Otherwise the obligation's values are converted ([`in_units`](#in_units)) and given the room to
   borrow ([`with_room`](#with_room)) on the reserve's room at `now.unix_timestamp`: none unless both
-  passed [`PriceChecks::ALL`](#pricechecks).
+  passed [`PriceChecks::ALL`](#pricechecks) and `market`, the reserve and the obligation let klend lend.
 
 Errors:
 
@@ -524,7 +527,7 @@ from the highest.
 ## A decision's read
 
 Every remedy takes the same decision before it acts (ADR 0009), and a client repeats it to know which remedy the rule calls for, and with what amount or fraction. Once the remedy's accounts and the composition guard are checked, and the mode in force is `Protect`, the program reads:
-1. the lending venue: an obligation klend has closed reads as no position, with nothing refreshed; otherwise both reserves and the obligation are refreshed in the slot, and [`decision_health`](#decision_health) reads the obligation and its debt reserve under the lending band in force;
+1. the lending venue: an obligation klend has closed reads as no position, with nothing refreshed; otherwise both reserves and the obligation are refreshed in the slot, and [`decision_health`](#decision_health) reads the obligation and its debt reserve under the lending band in force, and the lending market's flags;
 2. Phoenix's withdraw queue, for the trader's active requests ([the queue](#phoenixs-withdraw-queue));
 3. Hawkeye's [`ViewMargin`](#viewmargin), then, if it counts a position, [`ViewMarginForAsset`](#viewmarginforasset) of each pinned market, in the configuration's order: [the trading health](#the-trading-health), with the queued requests and the enqueueing fee of each counted as paid;
 4. the rule, `decide()` of `@ballast/math`, on both venues' health with the settings in force.
@@ -534,6 +537,7 @@ Every remedy takes the same decision before it acts (ADR 0009), and a client rep
 - `now`: the slot and the Unix time the program reads in;
 - `settings`: the settings in force, as the other vectors give them;
 - `markets`: the asset ids of the markets the configuration pins, in its order;
+- `lendingMarket`: the lending market's data;
 - `obligation` and `debtReserve`: their data as klend's refresh leaves it in the slot, `null` for an obligation klend has closed;
 - `queue`: Phoenix's withdraw queue;
 - `views`: Hawkeye's return data, in the order the program reads it.

@@ -38,7 +38,9 @@ use pinocchio::program_error::ProgramError;
 use pinocchio::pubkey::Pubkey;
 
 use super::decision::{self, OriginationFee};
+use super::market::Market;
 use super::obligation::{Obligation, Positions};
+use super::protect::DebtFloor;
 use super::reserve::Reserve;
 use super::{
     FARMS_PROGRAM_ID, FarmKind, JLP_MARKET, JLP_RESERVE, KLEND_PROGRAM_ID, KaminoConfig,
@@ -440,6 +442,24 @@ impl<'a> Refresh<'a> {
         Obligation::new(&data)?.health(slot, required)
     }
 
+    /// What a partial repayment must leave of the debt: the market's smallest net value, and
+    /// the debt reserve's price and decimals as of its last refresh.
+    ///
+    /// # Errors
+    /// [`KaminoError::WrongKlendAccountType`] if the market or the reserve does not read as
+    /// one; a borrow error if their data is borrowed mutably.
+    pub fn debt_floor(&self) -> Result<DebtFloor, ProgramError> {
+        let data = self.lending_market.try_borrow_data()?;
+        let min_value_sf = Market::new(&data)?.min_net_value_sf();
+        self.debt.read(|reserve| {
+            Ok(DebtFloor {
+                min_value_sf,
+                price_sf: reserve.market_price_sf(),
+                decimals: reserve.mint_decimals(),
+            })
+        })
+    }
+
     /// The debt reserve's origination fee: what a borrow owes on top of what it receives.
     ///
     /// # Errors
@@ -451,21 +471,23 @@ impl<'a> Refresh<'a> {
 
     /// The obligation's health for an autopilot decision, in base units of the debt reserve's
     /// token, from the obligation and the debt reserve klend refreshed in `now.slot`, with the
-    /// room to borrow under `band` ([`decision::decision_health`]).
+    /// room to borrow under `band` and the market's flags ([`decision::decision_health`]).
     ///
     /// # Errors
     /// An error of [`decision::decision_health`]; [`KaminoError::WrongKlendAccountType`] if the
-    /// obligation or the reserve does not read as one; a borrow error if their data is
-    /// borrowed mutably.
+    /// market, the obligation or the reserve does not read as one; a borrow error if their
+    /// data is borrowed mutably.
     pub fn decision_health(
         &self,
         now: Now,
         band: &LendingBand,
     ) -> Result<LendingHealth, ProgramError> {
+        let market_data = self.lending_market.try_borrow_data()?;
+        let market = Market::new(&market_data)?;
         let data = self.obligation.try_borrow_data()?;
         let obligation = Obligation::new(&data)?;
         self.debt
-            .read(|reserve| decision::decision_health(&obligation, reserve, now, band))
+            .read(|reserve| decision::decision_health(&market, &obligation, reserve, now, band))
     }
 }
 
