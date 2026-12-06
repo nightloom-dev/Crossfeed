@@ -370,6 +370,11 @@ export const operations = {
     ru: "Доступно: {amount}.",
     en: "Available: {amount}.",
   },
+  "funds.noJlp.note": {
+    ru: "В кошельке нет JLP. Jupiter продаёт его за USDC или SOL; вернитесь, когда он будет в кошельке.",
+    en: "Your wallet holds no JLP. Jupiter sells it for USDC or SOL; come back once it’s in the wallet.",
+  },
+  "funds.noJlp.link": { ru: "Купить JLP на Jupiter", en: "Get JLP on Jupiter" },
   "funds.available.wallet": {
     ru: "В кошельке: {amount}.",
     en: "In your wallet: {amount}.",
@@ -798,6 +803,10 @@ export const operations = {
   "closeAll.jlp.note": {
     ru: "Вернётся JLP, а не доллары: на кошельке он без хеджа и движется вместе с ценами крипты.",
     en: "You get JLP back, not dollars: in your wallet it has no hedge and moves with crypto prices.",
+  },
+  "closeAll.run.failedAt.body": {
+    ru: "Остановилось на шаге {number}: «{step}». Ниже — ответ инструмента закрытия.",
+    en: "It stopped at step {number}, “{step}”. The closing tool’s answer is below.",
   },
   "closeAll.run.stopped.title": { ru: "Закрытие остановлено", en: "Closing stopped" },
   "closeAll.run.failed.title": { ru: "Закрытие не удалось", en: "Closing failed" },

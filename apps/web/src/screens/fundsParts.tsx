@@ -505,3 +505,19 @@ export function TxLink({ signature }: { readonly signature?: string | undefined 
     </div>
   );
 }
+
+/** Where JLP is bought: Jupiter mints it for USDC. */
+const GET_JLP_URL = "https://jup.ag/swap/USDC-JLP";
+
+/** For a wallet with no JLP: where to get it, rather than a field that takes nothing. */
+export function GetJlp() {
+  const i18n = useI18n();
+  return (
+    <p className="note">
+      {i18n.t("funds.noJlp.note")}{" "}
+      <a href={GET_JLP_URL} target="_blank" rel="noreferrer">
+        {i18n.t("funds.noJlp.link")}
+      </a>
+    </p>
+  );
+}

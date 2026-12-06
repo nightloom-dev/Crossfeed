@@ -109,6 +109,7 @@ export interface MessageArgs {
   readonly "closeAll.gap.note": { readonly move: string };
   readonly "closeAll.result.label": { readonly costs: string };
   readonly "closeAll.result.value": { readonly amount: string };
+  readonly "closeAll.run.failedAt.body": { readonly number: string; readonly step: string };
   readonly "closeAll.run.refused": { readonly number: string };
   readonly "closeAll.run.signing": { readonly number: string };
   readonly "closeAll.run.stoppedAt.body": { readonly number: string; readonly step: string };

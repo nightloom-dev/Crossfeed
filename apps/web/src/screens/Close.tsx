@@ -388,7 +388,18 @@ function Run({
               })}
             </p>
           ) : (
-            <p className="close-reason">{reason}</p>
+            // Which step, in the page's words; then the tool's own, which are English and raw.
+            <>
+              {at >= 0 ? (
+                <p>
+                  {i18n.t("closeAll.run.failedAt.body", {
+                    number: String(at + 1),
+                    step: steps[at]?.label ?? "",
+                  })}
+                </p>
+              ) : null}
+              <p className="note close-reason">{reason}</p>
+            </>
           )}
           {hedgeClosed ? (
             <StatusLine tone="warning">{i18n.t("closeAll.run.unhedged.body")}</StatusLine>

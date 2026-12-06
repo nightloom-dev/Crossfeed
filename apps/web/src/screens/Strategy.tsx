@@ -54,7 +54,15 @@ import {
   unpinned,
 } from "../strategy.js";
 import { problemText, useTransaction } from "../tx.js";
-import { AmountField, FEE_BOUND, Owned, Problem, SigningNote, TxLink } from "./fundsParts.js";
+import {
+  AmountField,
+  FEE_BOUND,
+  GetJlp,
+  Owned,
+  Problem,
+  SigningNote,
+  TxLink,
+} from "./fundsParts.js";
 import { type Go, useFocusedHeading } from "./parts.js";
 
 /** One transaction of the opening. */
@@ -205,6 +213,7 @@ function Wizard({
             amount: i18n.token(funds.available.kamino, DECIMALS, { symbol: "JLP" }),
           })}
         />
+        {funds.available.kamino === 0n ? <GetJlp /> : null}
         <p className="note">{i18n.t("strategy.hedgedJlp.once.note")}</p>
       </Card>
       {plan === null || state === null || amount === null ? null : (

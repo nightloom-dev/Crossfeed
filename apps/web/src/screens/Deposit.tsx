@@ -19,7 +19,7 @@ import {
   TOKENS,
 } from "../funds.js";
 import { useTransaction } from "../tx.js";
-import { AmountField, Done, FundsTabs, Owned, OwnerForm, Sending } from "./fundsParts.js";
+import { AmountField, Done, FundsTabs, GetJlp, Owned, OwnerForm, Sending } from "./fundsParts.js";
 import type { Go } from "./parts.js";
 
 export function Deposit({
@@ -217,6 +217,7 @@ function Form({
         })}
         worth={to === "kamino" ? (units) => jlpWorth(funds, units) : undefined}
       />
+      {to === "kamino" && max === 0n ? <GetJlp /> : null}
     </OwnerForm>
   );
 }
