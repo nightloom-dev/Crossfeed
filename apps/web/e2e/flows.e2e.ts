@@ -256,8 +256,10 @@ test("the first screen stays within its budget of code", async ({ page }) => {
   await open(page, "/");
   await page.waitForLoadState("networkidle");
   // Compressed, in kB: what a visitor's browser fetches before the home page works. The UI
-  // text of both languages is part of it.
-  expect(Math.round(sizes.script / 1_000)).toBeLessThanOrEqual(245);
+  // text of both languages is part of it, and so is the home page's field of lines
+  // (`flowField.ts`, `flowPaint.ts`), the last 4 kB: the graphics card draws it, and the
+  // price moves it by itself until a visitor takes it.
+  expect(Math.round(sizes.script / 1_000)).toBeLessThanOrEqual(249);
   expect(Math.round(sizes.style / 1_000)).toBeLessThanOrEqual(20);
   expect(sizes.script).toBeGreaterThan(0);
 });

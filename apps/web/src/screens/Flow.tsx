@@ -1,109 +1,300 @@
 /**
- * How money moves between the two venues, on the home page: a sketch a visitor operates.
- * A price move pushes the venues opposite ways; alone, one of them nears liquidation while
- * the other has room to spare, and Crossfeed moves the difference. The bars are the
- * headroom chart's language (the subject with Crossfeed, the context alone), not numbers
- * of any account, and the words beside them say the same.
+ * How money moves between the two venues, on the home page: a field of streamlines a visitor
+ * operates (docs/ux/design-system.md, «Поле линий»). A price move pushes the venues opposite
+ * ways; the lines run from the venue that gains room to the venue that runs short, and the
+ * words under them say the same. Until a visitor takes the price it moves by itself, from a
+ * fall to a rise and back, so the drawing shows both before anything is touched. A drawing,
+ * not numbers of any account.
  */
-import { Choice, useI18n } from "@ballast/ui";
-import { type CSSProperties, useId, useState } from "react";
+import { Button, moveValueText, useI18n } from "@ballast/ui";
+import { type PointerEvent, type RefObject, useEffect, useId, useRef, useState } from "react";
+import { buildField, type Field, swing, swingFrom, type Venue } from "../flowField.js";
+import { createPainter } from "../flowPaint.js";
 
-type Move = "fall" | "rise";
-type Venue = "kamino" | "phoenix";
-
+/** The largest move the slider shows, in percent, either way. */
+const MAX_MOVE = 30;
 /**
- * How far along the way to liquidation each venue is, in hundredths of the track: alone,
- * and with Crossfeed. The venue a move hurts ends in the track's last part alone.
+ * The move the page opens with: a fall, which is what a holder fears first. The price
+ * moving by itself goes this far either way.
  */
-const LEVELS: Readonly<Record<Move, Readonly<Record<Venue, readonly [number, number]>>>> = {
-  fall: { kamino: [90, 58], phoenix: [24, 52] },
-  rise: { kamino: [28, 54], phoenix: [92, 56] },
-};
+const OPENING_MOVE = -18;
+/** A drag across the stage reaches the largest move a little before the stage's edge: this many percent at the edge itself. */
+const DRAG_REACH = 34;
+/** How far a finger goes sideways before it holds the price: less than that, it may be scrolling the page. */
+const DRAG_SLACK = 8;
 
-/** Where on the track a venue liquidates; `--flow-limit` in web.css is the same. */
-const LIMIT = 84;
-
+const VENUES = ["kamino", "phoenix"] as const;
 const NAMES: Readonly<Record<Venue, string>> = { kamino: "Kamino", phoenix: "Phoenix" };
 
 export function Flow() {
   const i18n = useI18n();
-  const [move, setMove] = useState<Move>("fall");
+  const [percent, setPercent] = useState(OPENING_MOVE);
+  // The price moves by itself until a visitor takes it, and the drawing moves until they pause it.
+  const [free, setFree] = useState(true);
+  const [playing, setPlaying] = useState(true);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const live = useField(canvas, percent, playing, free ? setPercent : null);
   const titleId = useId();
+  const sliderId = useId();
+  const labelId = useId();
+  const move = percent < 0 ? "fall" : percent > 0 ? "rise" : null;
+  const short: Venue | null = move === "fall" ? "kamino" : move === "rise" ? "phoenix" : null;
+
+  const take = (value: number) => {
+    setFree(false);
+    setPercent(Math.max(-MAX_MOVE, Math.min(MAX_MOVE, value)));
+  };
+  // A drag across the drawing sets the price: toward a venue, and money flows to it.
+  const grip = useRef<{ x: number; holds: boolean } | null>(null);
+  const follow = (event: PointerEvent<HTMLDivElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    take(Math.round((((event.clientX - box.left) / box.width) * 2 - 1) * DRAG_REACH));
+  };
+  const release = () => {
+    grip.current = null;
+  };
+
   return (
     <section className="flow" aria-labelledby={titleId}>
-      <div className="flow-head">
-        <h2 id={titleId} className="section-title">
-          {i18n.t("home.flow.title")}
-        </h2>
-        <p className="flow-lead">{i18n.t("home.flow.lead")}</p>
+      {/* The drawing says what the words under it say: hidden from a screen reader. The
+          slider under it does all a drag does. */}
+      <div
+        className="flow-stage"
+        aria-hidden="true"
+        onPointerDown={(event) => {
+          if (event.button !== 0) {
+            return;
+          }
+          const touch = event.pointerType === "touch";
+          grip.current = { x: event.clientX, holds: !touch };
+          event.currentTarget.setPointerCapture(event.pointerId);
+          if (!touch) {
+            follow(event);
+          }
+        }}
+        onPointerMove={(event) => {
+          const held = grip.current;
+          if (held === null || (!held.holds && Math.abs(event.clientX - held.x) < DRAG_SLACK)) {
+            return;
+          }
+          held.holds = true;
+          follow(event);
+        }}
+        onPointerUp={release}
+        onPointerCancel={release}
+      >
+        <canvas ref={canvas} className="flow-canvas" />
+        {/* Each venue is a small circle with its name; the one money flows to is in the blue. */}
+        {VENUES.map((venue) => (
+          <p key={venue} className={`flow-pole is-${venue}${short === venue ? " is-short" : ""}`}>
+            <span className="flow-pole-mark" />
+            <span className="flow-pole-name">{NAMES[venue]}</span>
+          </p>
+        ))}
       </div>
-      <div className={`flow-board is-${move}`}>
-        <Choice<Move>
-          legend={i18n.t("home.flow.move.label")}
-          options={[
-            { value: "fall", label: i18n.t("home.flow.move.fall") },
-            { value: "rise", label: i18n.t("home.flow.move.rise") },
-          ]}
-          value={move}
-          onChange={setMove}
-        />
-        <div className="flow-venues">
-          <VenuePanel venue="kamino" move={move} />
-          <div className="flow-pipe" aria-hidden="true">
-            <span className="label">USDC</span>
-            <svg className="flow-arrow" viewBox="0 0 96 16" focusable="false" aria-hidden="true">
-              <path className="flow-arrow-line" d="M2 8h86" />
-              <path className="flow-arrow-head" d="M82 2l8 6-8 6" />
-            </svg>
+      <div className="flow-panel">
+        <div className={`flow-control${live ? " has-pause" : ""}`}>
+          <div className="flow-control-head">
+            <label id={labelId} className="label" htmlFor={sliderId}>
+              {i18n.t("home.flow.move.label")}
+            </label>
+            {/* The slider says its own value, in words. */}
+            <span className="flow-value" aria-hidden="true">
+              {i18n.move(percent * 100)}
+            </span>
           </div>
-          <VenuePanel venue="phoenix" move={move} />
+          {/* Where the drawing moves, it can be stopped (WCAG 2.2.2), and started again. */}
+          {live ? (
+            <Button
+              className="button-small flow-pause"
+              describedBy={labelId}
+              onClick={() => {
+                // Played again, the price moves by itself again, from where it stands.
+                setFree(free || !playing);
+                setPlaying(!playing);
+              }}
+            >
+              {i18n.t(playing ? "home.flow.pause.button" : "home.flow.play.button")}
+            </Button>
+          ) : null}
+          <input
+            id={sliderId}
+            type="range"
+            className="flow-slider"
+            min={-MAX_MOVE}
+            max={MAX_MOVE}
+            step={1}
+            value={percent}
+            aria-valuetext={moveValueText(percent * 100, i18n)}
+            // A value that changes under the keyboard can't be set: it stops where it is.
+            onFocus={() => setFree(false)}
+            onChange={(event) => take(Number(event.target.value))}
+          />
+          <div className="flow-ends" aria-hidden="true">
+            <span>{i18n.t("home.flow.move.fall")}</span>
+            <span>{i18n.t("home.flow.move.rise")}</span>
+          </div>
         </div>
-        {/* Said when the choice changes: it is what the sketch shows. */}
-        <p className="flow-action" aria-live="polite">
-          {i18n.t(`home.flow.${move}.action`)}
+        {/* Said when a visitor's move changes its direction, not while the price moves by itself. */}
+        <p className="flow-action" aria-live={live && free ? "off" : "polite"}>
+          {i18n.t(move === null ? "home.flow.flat.action" : `home.flow.${move}.action`)}
         </p>
-        <p className="note">{i18n.t("home.flow.note")}</p>
+        <div className="flow-head">
+          <h2 id={titleId} className="section-title">
+            {i18n.t("home.flow.title")}
+          </h2>
+          <p className="flow-lead">{i18n.t("home.flow.lead")}</p>
+        </div>
+        <div className="flow-detail">
+          <div className="flow-venues">
+            {VENUES.map((venue) => (
+              <article key={venue} className={`flow-venue${short === venue ? " is-short" : ""}`}>
+                <p className="label">{i18n.t(`home.flow.${venue}.role`)}</p>
+                <h3 className="flow-venue-name">{NAMES[venue]}</h3>
+                {move === null ? null : (
+                  <p className="flow-venue-text">{i18n.t(`home.flow.${move}.${venue}`)}</p>
+                )}
+              </article>
+            ))}
+          </div>
+          <p className="note">{i18n.t("home.flow.note")}</p>
+        </div>
       </div>
     </section>
   );
 }
 
-function VenuePanel({ venue, move }: { readonly venue: Venue; readonly move: Move }) {
-  const i18n = useI18n();
-  const [alone, guarded] = LEVELS[move][venue];
-  return (
-    <article className="flow-venue">
-      <p className="label">{i18n.t(`home.flow.${venue}.role`)}</p>
-      <h3 className="flow-venue-name">{NAMES[venue]}</h3>
-      <p className="flow-venue-text">{i18n.t(`home.flow.${move}.${venue}`)}</p>
-      <div className="flow-meter" aria-hidden="true">
-        <Bar label={i18n.t("home.flow.alone")} kind="alone" level={alone} />
-        <Bar label={i18n.t("home.flow.with")} kind="with" level={guarded} />
-        <p className="flow-limit">{i18n.t("home.flow.limit")}</p>
-      </div>
-    </article>
-  );
-}
+/** The share of the way to the chosen move the field glides in a frame. */
+const GLIDE = 0.14;
+/** How fast a comet runs, in pixels a second: with no move, and how much faster at the largest. */
+const COMET_SPEED = { slow: 90, gain: 130 };
+/** How fast the haze on the gray lines drifts at the largest move, in pixels a second. */
+const DRIFT = 70;
 
-function Bar({
-  label,
-  kind,
-  level,
-}: {
-  readonly label: string;
-  readonly kind: "alone" | "with";
-  readonly level: number;
-}) {
-  const short = level > LIMIT;
-  return (
-    <div className={`flow-bar flow-bar-${kind}`}>
-      <span className="flow-bar-label">{label}</span>
-      <span className="flow-track">
-        <span
-          className={`flow-fill${short ? " is-short" : ""}`}
-          style={{ "--level": `${level}%`, "--safe": `${(LIMIT / level) * 100}%` } as CSSProperties}
-        />
-      </span>
-    </div>
-  );
+/**
+ * Draws the field on the canvas for a price move of `percent`, and keeps it drawn while the
+ * canvas is on the screen: the lines glide to a new move instead of jumping, comets run along
+ * the lines that carry money, and the gray lines sway. While `playing` with `onSwing` given,
+ * the price moves by itself and `onSwing` is told each whole percent it passes. With less
+ * motion asked for, and where the drawing can't move (`flowPaint.ts`), the field stands still
+ * at the chosen move. Says whether the drawing moves.
+ */
+function useField(
+  ref: RefObject<HTMLCanvasElement | null>,
+  percent: number,
+  playing: boolean,
+  onSwing: ((percent: number) => void) | null,
+): boolean {
+  const [live, setLive] = useState(false);
+  const asked = useRef({ percent, playing, onSwing });
+  const wake = useRef(() => {});
+  useEffect(() => {
+    asked.current = { percent, playing, onSwing };
+    wake.current();
+  }, [percent, playing, onSwing]);
+
+  useEffect(() => {
+    const canvas = ref.current;
+    if (canvas === null) {
+      return undefined;
+    }
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let width = 0;
+    let height = 0;
+    // The move the field is drawn for: it starts from none, so the lines gather as the page opens.
+    let shown = 0;
+    let drawn: number | null = null;
+    let field: Field | null = null;
+    let visible = false;
+    let frame = 0;
+    let last = 0;
+    // How long the drawing has moved, and the price by itself, in seconds; how far the
+    // comets and the haze have gone, in pixels.
+    let clock = 0;
+    let swung = 0;
+    let swings = true;
+    let run = 0;
+    let drift = 0;
+
+    const tick = (now: number) => {
+      frame = 0;
+      const wanted = asked.current;
+      const moves = painter.live && !still.matches;
+      const runs = moves && wanted.playing;
+      // A frame after a rest counts as a frame, not as the rest.
+      const passed = runs ? Math.min(now - last, 100) / 1000 : 0;
+      last = now;
+      let goal = wanted.percent / MAX_MOVE;
+      if (runs && wanted.onSwing !== null) {
+        // Left by a visitor and let go again: on from where it stands, not from where it was.
+        swung = swings ? swung + passed : swingFrom((shown * MAX_MOVE) / -OPENING_MOVE);
+        swings = true;
+        const own = -OPENING_MOVE * swing(swung);
+        goal = own / MAX_MOVE;
+        // Never a whole zero on the way through: the words under the drawing would blink.
+        const whole = Math.round(own) || Math.sign(own) || 1;
+        if (whole !== wanted.percent) {
+          wanted.onSwing(whole);
+        }
+      } else if (wanted.onSwing === null) {
+        swings = false;
+      }
+      shown = !moves || Math.abs(goal - shown) < 0.004 ? goal : shown + (goal - shown) * GLIDE;
+      if (field === null || drawn !== shown) {
+        field = buildField(width, height, shown);
+        drawn = shown;
+      }
+      clock += passed;
+      run += passed * (COMET_SPEED.slow + COMET_SPEED.gain * Math.abs(shown));
+      drift += passed * DRIFT * shown;
+      painter.paint(field, moves ? { clock, run, drift } : null);
+      // Off the screen the drawing rests. On it, it moves until it is paused, and even then
+      // glides to a move a visitor chooses.
+      if (visible && (runs || (moves && shown !== goal))) {
+        frame = requestAnimationFrame(tick);
+      }
+    };
+    const start = () => {
+      if (frame === 0 && width > 0) {
+        frame = requestAnimationFrame(tick);
+      }
+    };
+    const painter = createPainter(canvas, () => {
+      field = null;
+      start();
+    });
+    wake.current = start;
+    const sense = () => {
+      setLive(painter.live && !still.matches);
+      start();
+    };
+    sense();
+    still.addEventListener("change", sense);
+
+    const sized = new ResizeObserver(() => {
+      const box = canvas.getBoundingClientRect();
+      width = box.width;
+      height = box.height;
+      // Two device pixels a pixel at most: a sharper field costs more than it shows. A
+      // drawing that can't move is drawn for one, or a drag of the slider would wait for it.
+      painter.resize(width, height, painter.live ? Math.min(window.devicePixelRatio || 1, 2) : 1);
+      field = null;
+      start();
+    });
+    sized.observe(canvas);
+    const seen = new IntersectionObserver((entries) => {
+      visible = entries.at(-1)?.isIntersecting ?? false;
+      start();
+    });
+    seen.observe(canvas);
+    return () => {
+      wake.current = () => {};
+      still.removeEventListener("change", sense);
+      sized.disconnect();
+      seen.disconnect();
+      cancelAnimationFrame(frame);
+      painter.dispose();
+    };
+  }, [ref]);
+  return live;
 }

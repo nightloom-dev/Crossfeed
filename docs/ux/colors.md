@@ -10,44 +10,44 @@
 
 | Роль | Для чего | Светлая | Тёмная | CSS |
 |---|---|---|---|---|
-| `bg.page` | Фон страницы | `#f8f9fb` gray-25 | `#080b11` gray-950 | `--color-bg-page` |
-| `bg.surface` | Карточки и панели | `#ffffff` gray-0 | `#11161e` gray-900 | `--color-bg-surface` |
-| `bg.raised` | Диалоги, меню, всплывающие подсказки | `#ffffff` gray-0 | `#1a2028` gray-875 | `--color-bg-raised` |
-| `bg.sunken` | Поля ввода, шапки таблиц | `#f0f2f5` gray-50 | `#080b11` gray-950 | `--color-bg-sunken` |
-| `bg.hover` | Строка или тихая кнопка под курсором | `#f0f2f5` gray-50 | `#1f252e` gray-850 | `--color-bg-hover` |
-| `ink.primary` | Основной текст | `#11161e` gray-900 | `#edeff3` gray-75 | `--color-ink-primary` |
-| `ink.secondary` | Подписи, пояснения, время обновления | `#5d6775` gray-600 | `#959da9` gray-300 | `--color-ink-secondary` |
-| `ink.disabled` | Текст недоступного действия | `#828b98` gray-400 | `#6c7683` gray-500 | `--color-ink-disabled` |
-| `border.subtle` | Разделители и контуры карточек | `#e4e7ed` gray-100 | `#28303a` gray-800 | `--color-border-subtle` |
-| `border.control` | Контуры полей, переключателей и второстепенных кнопок | `#828b98` gray-400 | `#6c7683` gray-500 | `--color-border-control` |
-| `accent.fill` | Фон главной кнопки | `#11161e` gray-900 | `#edeff3` gray-75 | `--color-accent-fill` |
-| `accent.fillHover` | Фон главной кнопки под курсором | `#28303a` gray-800 | `#ffffff` gray-0 | `--color-accent-fill-hover` |
-| `accent.fillPressed` | Фон нажатой главной кнопки | `#3f4854` gray-700 | `#bdc3cb` gray-200 | `--color-accent-fill-pressed` |
-| `accent.onFill` | Текст на главной кнопке | `#ffffff` gray-0 | `#080b11` gray-950 | `--color-accent-on-fill` |
-| `accent.fg` | Ссылки, выбранный раздел навигации | `#1b64be` blue-550 | `#6aabf1` blue-300 | `--color-accent-fg` |
-| `accent.tint` | Фон выбранного элемента | `#e7f1fe` blue-50 | `#1b2737` blue-950 | `--color-accent-tint` |
-| `focus.ring` | Рамка фокуса при работе с клавиатуры | `#1b64be` blue-550 | `#6aabf1` blue-300 | `--color-focus-ring` |
-| `status.good.mark` | Заливка шкалы здоровья «В норме» | `#0aac23` green-500 | `#0aac23` green-500 | `--color-status-good-mark` |
-| `status.good.fg` | Значок «В норме», сообщение об успехе | `#006c10` green-800 | `#53c556` green-300 | `--color-status-good-fg` |
-| `status.good.tint` | Фон баннера и метки «В норме» | `#e5f6e4` green-50 | `#1c2b1b` green-950 | `--color-status-good-tint` |
-| `status.warning.mark` | Заливка шкалы здоровья «Внимание» | `#f3ba25` amber-400 | `#f3ba25` amber-400 | `--color-status-warning-mark` |
+| `bg.page` | Фон страницы | `#ffffff` gray-0 | `#0d1220` gray-950 | `--color-bg-page` |
+| `bg.surface` | Поверхности над страницей; в светлой теме — та же бумага | `#ffffff` gray-0 | `#131929` gray-900 | `--color-bg-surface` |
+| `bg.raised` | Диалоги, меню, всплывающие подсказки | `#ffffff` gray-0 | `#1a2032` gray-875 | `--color-bg-raised` |
+| `bg.sunken` | Фон недоступной кнопки и заглушек загрузки | `#f4f5f8` gray-50 | `#0d1220` gray-950 | `--color-bg-sunken` |
+| `bg.hover` | Строка списка или кнопка-значок под курсором | `#f4f5f8` gray-50 | `#20273a` gray-850 | `--color-bg-hover` |
+| `ink.primary` | Основной текст | `#0d1220` gray-950 | `#f4f5f8` gray-50 | `--color-ink-primary` |
+| `ink.secondary` | Подписи, пояснения, время обновления | `#646874` gray-600 | `#a2a6b3` gray-300 | `--color-ink-secondary` |
+| `ink.disabled` | Текст недоступного действия | `#8a8d98` gray-400 | `#777b88` gray-500 | `--color-ink-disabled` |
+| `border.subtle` | Линии между строками и панелями | `#dfe1e7` gray-100 | `#2a3145` gray-800 | `--color-border-subtle` |
+| `border.control` | Контуры переключателей, тегов и отметок выбора, штриховка шкалы здоровья | `#777b88` gray-500 | `#777b88` gray-500 | `--color-border-control` |
+| `accent.fill` | Фон главной кнопки, выбранного сегмента и ручки ползунка | `#0d1220` gray-950 | `#f4f5f8` gray-50 | `--color-accent-fill` |
+| `accent.fillHover` | Фон главной кнопки под курсором | `#3f5bf6` blue-600 | `#a3b3ff` blue-300 | `--color-accent-fill-hover` |
+| `accent.fillPressed` | Фон нажатой главной кнопки | `#2f47d1` blue-700 | `#7e93ff` blue-400 | `--color-accent-fill-pressed` |
+| `accent.onFill` | Текст на главной кнопке | `#ffffff` gray-0 | `#0d1220` gray-950 | `--color-accent-on-fill` |
+| `accent.fg` | Ссылки и тихие кнопки | `#0d1220` gray-950 | `#f4f5f8` gray-50 | `--color-accent-fg` |
+| `accent.tint` | Фон выбранного варианта в списке | `#f4f5f8` gray-50 | `#20273a` gray-850 | `--color-accent-tint` |
+| `focus.ring` | Рамка фокуса при работе с клавиатуры | `#3f5bf6` blue-600 | `#a3b3ff` blue-300 | `--color-focus-ring` |
+| `status.good.mark` | Отметка «В норме» на графике | `#777b88` gray-500 | `#777b88` gray-500 | `--color-status-good-mark` |
+| `status.good.fg` | Значок «В норме», сообщение об успехе | `#0d1220` gray-950 | `#f4f5f8` gray-50 | `--color-status-good-fg` |
+| `status.good.tint` | Фон баннера «В норме» | `#f4f5f8` gray-50 | `#20273a` gray-850 | `--color-status-good-tint` |
+| `status.warning.mark` | Зона риска на шкале здоровья, отметка «Внимание» на графике | `#f3ba25` amber-400 | `#f3ba25` amber-400 | `--color-status-warning-mark` |
 | `status.warning.fg` | Значок «Внимание» | `#8a5d00` amber-800 | `#f3ba25` amber-400 | `--color-status-warning-fg` |
-| `status.warning.tint` | Фон баннера и метки «Внимание» | `#feefcf` amber-50 | `#2f250e` amber-950 | `--color-status-warning-tint` |
-| `status.serious.mark` | Заливка шкалы здоровья «Опасно» | `#e4896c` orange-400 | `#e4896c` orange-400 | `--color-status-serious-mark` |
+| `status.warning.tint` | Фон баннера «Внимание» | `#feefcf` amber-50 | `#2f250e` amber-950 | `--color-status-warning-tint` |
+| `status.serious.mark` | Отметка «Опасно» на графике | `#e4896c` orange-400 | `#e4896c` orange-400 | `--color-status-serious-mark` |
 | `status.serious.fg` | Значок «Опасно» | `#a34e2a` orange-800 | `#e4896c` orange-400 | `--color-status-serious-fg` |
-| `status.serious.tint` | Фон баннера и метки «Опасно» | `#feece6` orange-50 | `#35201a` orange-950 | `--color-status-serious-tint` |
-| `status.critical.mark` | Заливка шкалы здоровья «Ликвидация» | `#c83841` red-600 | `#c83841` red-600 | `--color-status-critical-mark` |
+| `status.serious.tint` | Фон баннера «Опасно» | `#feece6` orange-50 | `#35201a` orange-950 | `--color-status-serious-tint` |
+| `status.critical.mark` | Край ликвидации на шкале здоровья, ликвидация на графике | `#c83841` red-600 | `#c83841` red-600 | `--color-status-critical-mark` |
 | `status.critical.fg` | Значок «Ликвидация», значок и текст ошибки | `#b52f39` red-700 | `#ee7378` red-300 | `--color-status-critical-fg` |
-| `status.critical.tint` | Фон баннера и метки «Ликвидация», фон ошибки | `#ffebe9` red-50 | `#361f1f` red-950 | `--color-status-critical-tint` |
-| `status.info.mark` | Отметка сообщения без риска | `#257de0` blue-450 | `#338ced` blue-400 | `--color-status-info-mark` |
-| `status.info.fg` | Значок сообщения без риска | `#1b64be` blue-550 | `#6aabf1` blue-300 | `--color-status-info-fg` |
-| `status.info.tint` | Фон баннера без риска: сеть, отложенное изменение, незавершённая операция | `#e7f1fe` blue-50 | `#1b2737` blue-950 | `--color-status-info-tint` |
-| `chart.subject` | Главное на графике: портфель с Ballast, деньги, которые приносят доход | `#257de0` blue-450 | `#338ced` blue-400 | `--color-chart-subject` |
-| `chart.context` | Остальное на графике: площадки без Ballast, деньги без дохода | `#828b98` gray-400 | `#6c7683` gray-500 | `--color-chart-context` |
-| `chart.reference` | Пороги и линия «Сейчас» | `#5d6775` gray-600 | `#959da9` gray-300 | `--color-chart-reference` |
-| `chart.grid` | Линии сетки | `#e4e7ed` gray-100 | `#28303a` gray-800 | `--color-chart-grid` |
-| `chart.axis` | Оси | `#bdc3cb` gray-200 | `#3f4854` gray-700 | `--color-chart-axis` |
-| `chart.band` | Коридор автопилота на графике | `#e7f1fe` blue-50 | `#1b2737` blue-950 | `--color-chart-band` |
+| `status.critical.tint` | Фон баннера «Ликвидация», фон ошибки | `#ffebe9` red-50 | `#361f1f` red-950 | `--color-status-critical-tint` |
+| `status.info.mark` | Отметка сообщения без риска | `#3f5bf6` blue-600 | `#7e93ff` blue-400 | `--color-status-info-mark` |
+| `status.info.fg` | Значок сообщения без риска | `#3f5bf6` blue-600 | `#a3b3ff` blue-300 | `--color-status-info-fg` |
+| `status.info.tint` | Фон баннера без риска: сеть, отложенное изменение, незавершённая операция | `#eef1ff` blue-50 | `#171f45` blue-950 | `--color-status-info-tint` |
+| `chart.subject` | Главное на графике: портфель с Ballast, деньги, которые приносят доход или идут между площадками, действия автопилота | `#3f5bf6` blue-600 | `#7e93ff` blue-400 | `--color-chart-subject` |
+| `chart.context` | Остальное на графике: площадки без Ballast, деньги без дохода | `#8a8d98` gray-400 | `#777b88` gray-500 | `--color-chart-context` |
+| `chart.reference` | Пороги и линия «Сейчас» | `#646874` gray-600 | `#a2a6b3` gray-300 | `--color-chart-reference` |
+| `chart.grid` | Линии сетки | `#dfe1e7` gray-100 | `#2a3145` gray-800 | `--color-chart-grid` |
+| `chart.axis` | Оси | `#c4c7d1` gray-200 | `#3a4154` gray-700 | `--color-chart-axis` |
+| `chart.band` | Коридор автопилота на графике | `#eef1ff` blue-50 | `#171f45` blue-950 | `--color-chart-band` |
 
 ## Контраст
 
@@ -59,23 +59,23 @@
 
 | Цвет | На фонах | Требование | Светлая: худший фон | Тёмная: худший фон |
 |---|---|---|---|---|
-| `ink.primary` | `bg.page`, `bg.surface`, `bg.raised`, `bg.sunken`, `bg.hover`, `accent.tint`, `status.good.tint`, `status.warning.tint`, `status.serious.tint`, `status.critical.tint`, `status.info.tint` | текст, 4,5:1 | 15,82 на `status.critical.tint` | 12,93 на `status.good.tint` |
-| `ink.secondary` | `bg.page`, `bg.surface`, `bg.raised`, `bg.sunken`, `bg.hover`, `accent.tint`, `status.good.tint`, `status.warning.tint`, `status.serious.tint`, `status.critical.tint`, `status.info.tint` | текст, 4,5:1 | 5,00 на `status.critical.tint` | 5,44 на `status.good.tint` |
-| `accent.fg` | `bg.page`, `bg.surface`, `bg.raised`, `bg.sunken`, `bg.hover`, `accent.tint`, `status.good.tint`, `status.warning.tint`, `status.serious.tint`, `status.critical.tint`, `status.info.tint` | текст, 4,5:1 | 5,07 на `status.critical.tint` | 6,17 на `status.good.tint` |
-| `status.good.fg` | `bg.page`, `bg.surface`, `bg.raised`, `bg.sunken`, `bg.hover`, `status.good.tint` | текст, 4,5:1 | 5,91 на `status.good.tint` | 6,73 на `status.good.tint` |
-| `status.warning.fg` | `bg.page`, `bg.surface`, `bg.raised`, `bg.sunken`, `bg.hover`, `status.warning.tint` | текст, 4,5:1 | 5,06 на `status.warning.tint` | 8,52 на `status.warning.tint` |
-| `status.serious.fg` | `bg.page`, `bg.surface`, `bg.raised`, `bg.sunken`, `bg.hover`, `status.serious.tint` | текст, 4,5:1 | 4,99 на `status.serious.tint` | 5,90 на `status.serious.tint` |
-| `status.critical.fg` | `bg.page`, `bg.surface`, `bg.raised`, `bg.sunken`, `bg.hover`, `status.critical.tint` | текст, 4,5:1 | 5,34 на `status.critical.tint` | 5,36 на `status.critical.tint` |
-| `status.info.fg` | `bg.page`, `bg.surface`, `bg.raised`, `bg.sunken`, `bg.hover`, `status.info.tint` | текст, 4,5:1 | 5,10 на `status.info.tint` | 6,26 на `status.info.tint` |
-| `accent.onFill` | `accent.fill`, `accent.fillHover`, `accent.fillPressed` | текст, 4,5:1 | 9,27 на `accent.fillPressed` | 11,10 на `accent.fillPressed` |
-| `ink.disabled` | `bg.page`, `bg.surface`, `bg.raised`, `bg.sunken` | неактивный текст, 3:1 | 3,07 на `bg.sunken` | 3,56 на `bg.raised` |
-| `border.control` | `bg.page`, `bg.surface`, `bg.raised`, `bg.sunken`, `bg.hover`, `accent.tint`, `status.good.tint`, `status.warning.tint`, `status.serious.tint`, `status.critical.tint`, `status.info.tint` | не текст, 3:1 | 3,00 на `status.critical.tint` | 3,23 на `status.good.tint` |
-| `focus.ring` | `bg.page`, `bg.surface`, `bg.raised`, `bg.sunken`, `bg.hover`, `accent.tint`, `status.good.tint`, `status.warning.tint`, `status.serious.tint`, `status.critical.tint`, `status.info.tint` | не текст, 3:1 | 5,07 на `status.critical.tint` | 6,17 на `status.good.tint` |
-| `accent.fill` | `bg.page`, `bg.surface`, `bg.raised` | не текст, 3:1 | 17,22 на `bg.page` | 14,24 на `bg.raised` |
-| `chart.subject` | `bg.page`, `bg.surface`, `bg.raised` | не текст, 3:1 | 3,92 на `bg.page` | 4,77 на `bg.raised` |
-| `chart.context` | `bg.page`, `bg.surface`, `bg.raised` | не текст, 3:1 | 3,27 на `bg.page` | 3,56 на `bg.raised` |
-| `chart.reference` | `bg.page`, `bg.surface`, `bg.raised` | не текст, 3:1 | 5,44 на `bg.page` | 5,99 на `bg.raised` |
-| `chart.subject` | `chart.band` | не текст, 3:1 | 3,62 на `chart.band` | 4,39 на `chart.band` |
+| `ink.primary` | `bg.page`, `bg.surface`, `bg.raised`, `bg.sunken`, `bg.hover`, `accent.tint`, `status.good.tint`, `status.warning.tint`, `status.serious.tint`, `status.critical.tint`, `status.info.tint` | текст, 4,5:1 | 16,28 на `status.critical.tint` | 13,64 на `bg.hover` |
+| `ink.secondary` | `bg.page`, `bg.surface`, `bg.raised`, `bg.sunken`, `bg.hover`, `accent.tint`, `status.good.tint`, `status.warning.tint`, `status.serious.tint`, `status.critical.tint`, `status.info.tint` | текст, 4,5:1 | 4,85 на `status.critical.tint` | 6,12 на `bg.hover` |
+| `accent.fg` | `bg.page`, `bg.surface`, `bg.raised`, `bg.sunken`, `bg.hover`, `accent.tint`, `status.good.tint`, `status.warning.tint`, `status.serious.tint`, `status.critical.tint`, `status.info.tint` | текст, 4,5:1 | 16,28 на `status.critical.tint` | 13,64 на `bg.hover` |
+| `status.good.fg` | `bg.page`, `bg.surface`, `bg.raised`, `bg.sunken`, `bg.hover`, `status.good.tint` | текст, 4,5:1 | 17,13 на `bg.sunken` | 13,64 на `bg.hover` |
+| `status.warning.fg` | `bg.page`, `bg.surface`, `bg.raised`, `bg.sunken`, `bg.hover`, `status.warning.tint` | текст, 4,5:1 | 5,06 на `status.warning.tint` | 8,40 на `bg.hover` |
+| `status.serious.fg` | `bg.page`, `bg.surface`, `bg.raised`, `bg.sunken`, `bg.hover`, `status.serious.tint` | текст, 4,5:1 | 4,99 на `status.serious.tint` | 5,73 на `bg.hover` |
+| `status.critical.fg` | `bg.page`, `bg.surface`, `bg.raised`, `bg.sunken`, `bg.hover`, `status.critical.tint` | текст, 4,5:1 | 5,34 на `status.critical.tint` | 5,21 на `bg.hover` |
+| `status.info.fg` | `bg.page`, `bg.surface`, `bg.raised`, `bg.sunken`, `bg.hover`, `status.info.tint` | текст, 4,5:1 | 4,62 на `status.info.tint` | 7,40 на `bg.hover` |
+| `accent.onFill` | `accent.fill`, `accent.fillHover`, `accent.fillPressed` | текст, 4,5:1 | 5,20 на `accent.fillHover` | 6,67 на `accent.fillPressed` |
+| `ink.disabled` | `bg.page`, `bg.surface`, `bg.raised`, `bg.sunken` | неактивный текст, 3:1 | 3,04 на `bg.sunken` | 3,84 на `bg.raised` |
+| `border.control` | `bg.page`, `bg.surface`, `bg.raised`, `bg.sunken`, `bg.hover`, `accent.tint`, `status.good.tint`, `status.warning.tint`, `status.serious.tint`, `status.critical.tint`, `status.info.tint` | не текст, 3:1 | 3,68 на `status.critical.tint` | 3,52 на `bg.hover` |
+| `focus.ring` | `bg.page`, `bg.surface`, `bg.raised`, `bg.sunken`, `bg.hover`, `accent.tint`, `status.good.tint`, `status.warning.tint`, `status.serious.tint`, `status.critical.tint`, `status.info.tint` | не текст, 3:1 | 4,53 на `status.critical.tint` | 7,40 на `bg.hover` |
+| `accent.fill` | `bg.page`, `bg.surface`, `bg.raised` | не текст, 3:1 | 18,68 на `bg.page` | 14,86 на `bg.raised` |
+| `chart.subject` | `bg.page`, `bg.surface`, `bg.raised` | не текст, 3:1 | 5,20 на `bg.page` | 5,79 на `bg.raised` |
+| `chart.context` | `bg.page`, `bg.surface`, `bg.raised` | не текст, 3:1 | 3,31 на `bg.page` | 3,84 на `bg.raised` |
+| `chart.reference` | `bg.page`, `bg.surface`, `bg.raised` | не текст, 3:1 | 5,56 на `bg.page` | 6,66 на `bg.raised` |
+| `chart.subject` | `chart.band` | не текст, 3:1 | 4,62 на `chart.band` | 5,69 на `chart.band` |
 
 ## Различимость
 
@@ -85,17 +85,17 @@
 
 | Пара | Тема | Обычное зрение | Протанопия | Дейтеранопия | Тританопия |
 |---|---|---|---|---|---|
-| `status.good.mark` и `status.warning.mark` | светлая | 25,34 | 10,21 | 18,65 | 27,11 |
-| `status.good.mark` и `status.serious.mark` | светлая | 27,61 | 8,33 | 8,52 | 27,78 |
-| `status.good.mark` и `status.critical.mark` | светлая | 35,11 | 24,16 | 8,29 | 35,19 |
+| `status.good.mark` и `status.warning.mark` | светлая | 29,62 | 27,05 | 30,73 | 25,90 |
+| `status.good.mark` и `status.serious.mark` | светлая | 18,97 | 11,52 | 17,97 | 21,76 |
+| `status.good.mark` и `status.critical.mark` | светлая | 18,98 | 13,40 | 10,29 | 23,95 |
 | `status.warning.mark` и `status.serious.mark` | светлая | 15,29 | 15,56 | 12,79 | 10,29 |
 | `status.warning.mark` и `status.critical.mark` | светлая | 31,52 | 34,17 | 26,90 | 27,75 |
 | `status.serious.mark` и `status.critical.mark` | светлая | 17,70 | 20,24 | 15,64 | 17,56 |
-| `chart.subject` и `chart.context` | светлая | 15,46 | 13,66 | 16,81 | 8,79 |
-| `status.good.mark` и `status.warning.mark` | тёмная | 25,34 | 10,21 | 18,65 | 27,11 |
-| `status.good.mark` и `status.serious.mark` | тёмная | 27,61 | 8,33 | 8,52 | 27,78 |
-| `status.good.mark` и `status.critical.mark` | тёмная | 35,11 | 24,16 | 8,29 | 35,19 |
+| `chart.subject` и `chart.context` | светлая | 23,51 | 20,96 | 23,15 | 12,17 |
+| `status.good.mark` и `status.warning.mark` | тёмная | 29,62 | 27,05 | 30,73 | 25,90 |
+| `status.good.mark` и `status.serious.mark` | тёмная | 18,97 | 11,52 | 17,97 | 21,76 |
+| `status.good.mark` и `status.critical.mark` | тёмная | 18,98 | 13,40 | 10,29 | 23,95 |
 | `status.warning.mark` и `status.serious.mark` | тёмная | 15,29 | 15,56 | 12,79 | 10,29 |
 | `status.warning.mark` и `status.critical.mark` | тёмная | 31,52 | 34,17 | 26,90 | 27,75 |
 | `status.serious.mark` и `status.critical.mark` | тёмная | 17,70 | 20,24 | 15,64 | 17,56 |
-| `chart.subject` и `chart.context` | тёмная | 16,22 | 16,55 | 16,08 | 12,89 |
+| `chart.subject` и `chart.context` | тёмная | 17,85 | 18,04 | 17,46 | 13,34 |

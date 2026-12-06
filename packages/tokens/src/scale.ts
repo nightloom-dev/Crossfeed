@@ -21,28 +21,37 @@ export const space = {
 } as const satisfies Readonly<Record<string, number>>;
 export type Space = keyof typeof space;
 
-/** Corner radii in px. `full` makes a pill: badges, thin meters. */
+/**
+ * Corner radii in px. Two shapes carry the interface: what holds content (a section, a
+ * dialog, a notice) is drawn with straight lines and square corners, `none`; what is
+ * operated (a button, a segment, a round mark) is a capsule, `full`. `sm` only softens the
+ * focus ring around a heading and the small marks of a legend.
+ */
 export const radius = {
   none: 0,
-  sm: 6,
-  md: 10,
-  lg: 16,
+  sm: 2,
   full: 9999,
 } as const satisfies Readonly<Record<string, number>>;
 
 /**
- * One sans everywhere, the hero figure included: Manrope, a variable face with Latin and
- * Cyrillic, served by the app itself (`@ballast/ui/fonts.css`); the system sans until it
- * loads, and where it is not served. Monospace, JetBrains Mono, for what is read character
- * by character (addresses, signatures, codes) and for the small labels over figures.
+ * One sans everywhere, the hero figure included: Geologica, a variable face with Latin and
+ * Cyrillic whose light weights stay even at large sizes, served by the app itself
+ * (`@ballast/ui/fonts.css`); the system sans until it loads, and where it is not served.
+ * Monospace, Martian Mono, for what is read character by character (addresses, signatures,
+ * codes) and for the small labels over figures.
  */
 export const font = {
-  sans: '"Manrope Variable", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif',
-  mono: '"JetBrains Mono Variable", ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace',
+  sans: '"Geologica Variable", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif',
+  mono: '"Martian Mono Variable", ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace',
 } as const;
 
-/** `medium` is for what is operated (buttons, sections, labels); `semibold` for headings and figures. */
-export const weight = { regular: 400, medium: 500, semibold: 600 } as const;
+/**
+ * Weight falls as size grows, so a line of type stays as thin as the lines of a chart:
+ * `thin` for the figures a screen leads with, `light` for running text and the large
+ * headings, `regular` for small text, for what is operated and for the headings of
+ * sections, `medium` for a total and for the few words a sentence leans on.
+ */
+export const weight = { thin: 200, light: 300, regular: 400, medium: 500 } as const;
 
 /** One step of the type scale: size and line height in px. */
 export interface TextStyle {
@@ -63,7 +72,7 @@ export const text = {
   title: { size: 20, line: 28 },
   heading: { size: 24, line: 32 },
   display: { size: 32, line: 40 },
-  hero: { size: 48, line: 56 },
+  hero: { size: 72, line: 84 },
 } as const satisfies Readonly<Record<string, TextStyle>>;
 export type TextStep = keyof typeof text;
 

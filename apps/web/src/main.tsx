@@ -2,7 +2,6 @@ import "@ballast/ui/fonts.css";
 import "@ballast/tokens/tokens.css";
 import "@ballast/ui/app.css";
 import "./web.css";
-import "./glow.css";
 import { createI18n, I18nContext } from "@ballast/ui";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

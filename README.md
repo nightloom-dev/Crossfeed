@@ -6,7 +6,7 @@ One Solana account across Kamino and Phoenix that keeps each venue solvent while
 
 The code, the packages and the documents call the project by its working name, Ballast.
 
-![The home page: what Crossfeed is, the wallet check, and an example portfolio's headroom with Crossfeed and without it](docs/screenshots/home.png)
+![The home page: what Crossfeed is, the wallet check, and a drawing of money flowing between Kamino and Phoenix](docs/screenshots/home.png)
 
 Built for the Solana hackathon "Perps and Prediction Markets" (December 2026). Everything in this repository was written during it: the first commit is of 3 December 2026.
 
@@ -23,7 +23,7 @@ Whoever runs this by hand watches two venues and moves USDC between them in time
 
 Both positions belong to one program account. When a venue runs short while the other has room, the autopilot moves USDC between them: spare margin from Phoenix repays part of the Kamino loan, or a loan against the collateral tops up the margin on Phoenix. Anyone may send the autopilot's instructions, and the program itself checks that the move is due and how large it may be, so protection does not depend on a server of ours. The decision rule is one piece of Rust: the program runs it on chain and the site runs the same code as WebAssembly, so what the screen forecasts is what the program does.
 
-![How money moves: each venue alone and with Crossfeed, when prices fall](docs/screenshots/flow.png)
+![How money moves: on a fall of 18% the lines run from Phoenix, which gains room, to Kamino, which runs short; a slider sets the price move](docs/screenshots/flow.png)
 
 ## Why Solana
 

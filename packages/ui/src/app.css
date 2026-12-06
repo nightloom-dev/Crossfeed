@@ -4,6 +4,11 @@
  * (`var(--color-…)`), and every pair of foreground and background is one the token tests
  * check. Sizes are in rem, breakpoints in em: the layout follows the reader's text size.
  *
+ * The look is a drawing in thin lines on white paper. What holds content is set apart by
+ * a hairline and by space, never by a box; what is operated is a capsule; a quantity is
+ * hatched with one-pixel lines; type gets lighter as it gets larger. Blue is kept for money
+ * in motion and for what the autopilot does.
+ *
  * Widths: one column below 37.5em, two from 37.5em, the top bar from 60em.
  */
 
@@ -14,9 +19,13 @@
   --topbar-height: 3.5rem;
   /* Large type sets tighter: the headings, and tighter still the figures a screen leads with. */
   --tracking-heading: -0.02em;
-  --tracking-figure: -0.035em;
+  --tracking-figure: -0.05em;
   /* The small labels over figures, set in capitals, need air instead. */
-  --tracking-label: 0.06em;
+  --tracking-label: 0.05em;
+  /* Hatching: one-pixel lines this far apart draw a scale, a meter's track, a bar of money. */
+  --hatch-step: 5px;
+  /* The monospace is set a step narrower than it is drawn: an address is 44 characters long. */
+  --mono-stretch: 87.5%;
   /* The bottom bar on a phone: 56 px items at least. */
   --bottom-nav-height: 3.5rem;
   /* Set from the bottom bar's measured height (Navigation.tsx): a label broken onto two
@@ -49,6 +58,9 @@ body {
   font-family: var(--font-sans);
   font-size: var(--text-body-size);
   line-height: var(--text-body-line);
+  font-weight: var(--weight-light);
+  /* Only the monospace has widths to choose from: the sans keeps its own. */
+  font-stretch: var(--mono-stretch);
   overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -67,6 +79,20 @@ figure {
   margin: 0;
 }
 
+/* A heading is told by its size and the space around it, emphasis by a step of weight:
+   never the browser's bold, beside which the light text around it would fall apart. */
+h1,
+h2,
+h3,
+th {
+  font-weight: var(--weight-regular);
+}
+
+strong,
+b {
+  font-weight: var(--weight-medium);
+}
+
 ul,
 ol {
   padding: 0;
@@ -81,7 +107,8 @@ select {
 
 a {
   color: var(--color-accent-fg);
-  text-underline-offset: 0.15em;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
 }
 
 code {
@@ -140,6 +167,7 @@ main:focus-visible {
   color: var(--color-ink-secondary);
   font-size: var(--text-small-size);
   line-height: var(--text-small-line);
+  font-weight: var(--weight-regular);
 }
 
 .lead {
@@ -149,15 +177,15 @@ main:focus-visible {
 .display {
   font-size: var(--text-display-size);
   line-height: var(--text-display-line);
-  font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-figure);
+  font-weight: var(--weight-light);
+  letter-spacing: -0.03em;
 }
 
 /* A figure worked out at assumed rates: a size below a figure read from the chain. */
 .figure-estimate {
   font-size: var(--text-title-size);
   line-height: var(--text-title-line);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-regular);
 }
 
 /* A small label over a figure or a group: capitals in the monospace, never a heading's size. */
@@ -166,7 +194,7 @@ main:focus-visible {
   font-family: var(--font-mono);
   font-size: var(--text-caption-size);
   line-height: var(--text-caption-line);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-regular);
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
 }
@@ -174,7 +202,7 @@ main:focus-visible {
 .subheading {
   font-size: var(--text-body-size);
   line-height: var(--text-body-line);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 
 /* A short status beside a name, such as "In force": a quiet outlined mark, in sentence case. */
@@ -182,11 +210,10 @@ main:focus-visible {
   display: inline-block;
   padding: 0 var(--space-2);
   border: 1px solid var(--color-border-control);
-  border-radius: var(--radius-sm);
   color: var(--color-ink-secondary);
   font-size: var(--text-caption-size);
   line-height: var(--text-caption-line);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-regular);
   white-space: nowrap;
 }
 
@@ -208,31 +235,26 @@ main:focus-visible {
 /* Status colors as one set per tone; components take what they need. */
 .tone-good {
   --tone-fg: var(--color-status-good-fg);
-  --tone-mark: var(--color-status-good-mark);
   --tone-tint: var(--color-status-good-tint);
 }
 
 .tone-warning {
   --tone-fg: var(--color-status-warning-fg);
-  --tone-mark: var(--color-status-warning-mark);
   --tone-tint: var(--color-status-warning-tint);
 }
 
 .tone-serious {
   --tone-fg: var(--color-status-serious-fg);
-  --tone-mark: var(--color-status-serious-mark);
   --tone-tint: var(--color-status-serious-tint);
 }
 
 .tone-critical {
   --tone-fg: var(--color-status-critical-fg);
-  --tone-mark: var(--color-status-critical-mark);
   --tone-tint: var(--color-status-critical-tint);
 }
 
 .tone-info {
   --tone-fg: var(--color-status-info-fg);
-  --tone-mark: var(--color-status-info-mark);
   --tone-tint: var(--color-status-info-tint);
 }
 
@@ -289,15 +311,14 @@ main:focus-visible {
   }
 }
 
+/* A status beside a name: its icon in the tone's color, its word in the ink. No ground of
+   its own, so a screen where all is in order stays black on white. */
 .badge {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-0-5) var(--space-3) var(--space-0-5) var(--space-2);
-  border-radius: var(--radius-full);
-  background: var(--tone-tint);
+  gap: var(--space-2);
   color: var(--color-ink-primary);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-regular);
   white-space: nowrap;
 }
 
@@ -312,7 +333,6 @@ main:focus-visible {
 
 .badge-card {
   gap: var(--space-2);
-  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2);
 }
 
 .acting {
@@ -326,19 +346,23 @@ main:focus-visible {
 
 /* ---------------------------------------------------------------- Buttons */
 
+/*
+ * What is operated is a capsule. The one main action of a screen is filled with the ink and
+ * takes the blue under the pointer; the rest are the capsule's outline; a quiet action is
+ * its words, underlined as a link is.
+ */
 .button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
   min-height: 2.5rem;
-  padding: 0 var(--space-4);
+  padding: 0 var(--space-5);
   border: 1px solid transparent;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-full);
   background: transparent;
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-regular);
   line-height: var(--text-body-line);
-  letter-spacing: -0.005em;
   text-align: center;
   text-decoration: none;
   cursor: pointer;
@@ -349,15 +373,18 @@ main:focus-visible {
 }
 
 .button-primary {
+  border-color: var(--color-accent-fill);
   background: var(--color-accent-fill);
   color: var(--color-accent-on-fill);
 }
 
 .button-primary:hover {
+  border-color: var(--color-accent-fill-hover);
   background: var(--color-accent-fill-hover);
 }
 
 .button-primary:active {
+  border-color: var(--color-accent-fill-pressed);
   background: var(--color-accent-fill-pressed);
 }
 
@@ -372,31 +399,38 @@ main:focus-visible {
   background: var(--color-status-critical-fg);
 }
 
-/* The second action: a quiet fill, so the one primary action of a screen stays the loudest. */
+/* The second action: the capsule's outline, which fills with the ink under the pointer, so
+   the one primary action of a screen stays the loudest at rest. */
 .button-regular {
-  background: var(--color-bg-hover);
-  border-color: var(--color-border-subtle);
+  border-color: var(--color-ink-primary);
   color: var(--color-ink-primary);
 }
 
 .button-regular:hover {
-  border-color: var(--color-border-control);
-}
-
-.button-quiet:hover {
-  background: var(--color-bg-hover);
-}
-
-.button-quiet {
-  padding-inline: var(--space-2);
-  color: var(--color-accent-fg);
+  background: var(--color-accent-fill);
+  color: var(--color-accent-on-fill);
 }
 
 .button-small {
   min-height: 2rem;
-  padding-inline: var(--space-3);
+  padding-inline: var(--space-4);
   font-size: var(--text-small-size);
   line-height: var(--text-small-line);
+}
+
+/* A quiet action: its words alone, so its text lines up with the text around it. */
+.button-quiet {
+  padding-inline: 0;
+  border-radius: var(--radius-sm);
+  color: var(--color-accent-fg);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--color-border-control);
+  text-underline-offset: 0.3em;
+}
+
+.button-quiet:hover {
+  text-decoration-color: currentcolor;
 }
 
 .button[aria-busy="true"] {
@@ -413,11 +447,20 @@ main:focus-visible {
 .button.is-unavailable,
 .button.is-unavailable:hover,
 .button.is-unavailable:active {
-  background: var(--color-bg-sunken);
-  /* An edge, since on a dark page the sunken ground is the page's own. */
   border-color: var(--color-border-subtle);
+  background: var(--color-bg-sunken);
   color: var(--color-ink-disabled);
+  text-decoration: none;
   cursor: not-allowed;
+}
+
+/* A quiet one has no ground to lose: its words go faint and lose their line. */
+:where(fieldset:disabled) .button-quiet,
+:where(fieldset:disabled) .button-quiet:hover,
+.button-quiet.is-unavailable,
+.button-quiet.is-unavailable:hover {
+  border-color: transparent;
+  background: none;
 }
 
 .button-reason {
@@ -425,6 +468,7 @@ main:focus-visible {
   color: var(--color-ink-secondary);
   font-size: var(--text-small-size);
   line-height: var(--text-small-line);
+  font-weight: var(--weight-regular);
 }
 
 /* An icon button: a 32 px target around a 16 px icon. */
@@ -436,7 +480,7 @@ main:focus-visible {
   height: 2rem;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-full);
   background: transparent;
   color: var(--color-ink-secondary);
   cursor: pointer;
@@ -451,7 +495,7 @@ main:focus-visible {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
+  gap: var(--space-2) var(--space-4);
 }
 
 /* Chevrons turn when their block opens. */
@@ -478,11 +522,11 @@ main:focus-visible {
   top: var(--space-2);
   left: var(--layout-gutter);
   z-index: var(--layer-overlay);
-  padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-5);
+  border: 1px solid var(--color-ink-primary);
+  border-radius: var(--radius-full);
   background: var(--color-bg-raised);
-  box-shadow: var(--shadow-raised);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-regular);
 }
 
 .skip-link:not(:focus) {
@@ -549,13 +593,13 @@ main {
   color: var(--color-ink-primary);
   font-size: 1.125rem;
   line-height: var(--text-title-line);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-regular);
   letter-spacing: var(--tracking-heading);
   text-decoration: none;
 }
 
-/* The mark (`Logo.tsx`): the venues in the text's color, their shared part in the blue the
-   charts give the portfolio with Crossfeed. */
+/* The mark (`Logo.tsx`): the venues as two hairline circles in the text's color, their
+   shared part in the blue the charts give the portfolio with Crossfeed. */
 .logo-mark {
   flex: none;
   width: 1.5rem;
@@ -565,7 +609,7 @@ main {
 .logo-mark-venue {
   fill: none;
   stroke: var(--color-ink-primary);
-  stroke-width: 2;
+  stroke-width: 1.5;
 }
 
 .logo-mark-account {
@@ -587,29 +631,27 @@ main {
   align-items: center;
   min-height: 2rem;
   padding-inline: var(--space-3);
-  /* Drawn only by a contrast theme, which drops the ground of the current section. */
+  /* The current section's outline; a contrast theme draws it too. */
   border: 1px solid transparent;
   border-radius: var(--radius-full);
   color: var(--color-ink-secondary);
   font-size: var(--text-small-size);
   line-height: var(--text-small-line);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-regular);
   text-decoration: none;
   transition:
-    background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard),
     color var(--duration-fast) var(--ease-standard);
 }
 
 .nav-top a:hover {
-  background: var(--color-bg-hover);
   color: var(--color-ink-primary);
 }
 
-/* The current section: its own ground, ink and weight, never color alone. */
+/* The current section: the capsule's outline and the ink, never color alone. */
 .nav-top a[aria-current="page"] {
-  background: var(--color-bg-hover);
+  border-color: var(--color-ink-primary);
   color: var(--color-ink-primary);
-  font-weight: var(--weight-semibold);
 }
 
 .address {
@@ -623,8 +665,9 @@ main {
   white-space: nowrap;
   color: var(--color-ink-secondary);
   font-family: var(--font-mono);
-  font-size: var(--text-small-size);
+  font-size: var(--text-caption-size);
   line-height: var(--text-small-line);
+  font-weight: var(--weight-regular);
 }
 
 .freshness {
@@ -634,6 +677,7 @@ main {
   color: var(--color-ink-secondary);
   font-size: var(--text-small-size);
   line-height: var(--text-small-line);
+  font-weight: var(--weight-regular);
 }
 
 /* Out of date: a warning icon, and the text in the primary ink. */
@@ -693,7 +737,7 @@ main {
 }
 
 .account-name {
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-regular);
 }
 
 .account-state {
@@ -713,7 +757,7 @@ main {
 }
 
 .account-headroom {
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-regular);
 }
 
 .account-header .freshness {
@@ -811,22 +855,28 @@ main {
   gap: var(--space-0-5);
   min-height: var(--bottom-nav-height);
   padding: var(--space-1) var(--space-0-5);
+  /* The current section's line, over its icon. */
+  border-top: 1px solid transparent;
   color: var(--color-ink-secondary);
   font-size: var(--text-caption-size);
   line-height: var(--text-caption-line);
+  font-weight: var(--weight-regular);
   text-align: center;
   text-decoration: none;
   hyphens: auto;
 }
 
 .nav-bottom a[aria-current="page"] {
+  /* Over the bar's own hairline. */
+  margin-top: -1px;
+  border-top-color: var(--color-ink-primary);
   color: var(--color-ink-primary);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 
 main {
   display: block;
-  padding-top: var(--space-4);
+  padding-top: var(--space-6);
   padding-bottom: calc(var(--bottom-bar-height) + var(--space-8));
 }
 
@@ -836,7 +886,7 @@ main {
   }
 
   main {
-    padding-top: var(--space-6);
+    padding-top: var(--space-10);
     padding-bottom: var(--space-16);
   }
 }
@@ -864,7 +914,7 @@ main {
 }
 
 .proto-bar-title {
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 
 .proto-bar-note {
@@ -903,7 +953,6 @@ main {
   margin: 0;
   padding: var(--space-2) var(--space-3) var(--space-3);
   border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-md);
 }
 
 .proto-group legend {
@@ -946,13 +995,15 @@ main {
   margin-bottom: var(--space-4);
 }
 
+/* A notice: its tone's ground, square as everything that holds content, under a line of
+   the tone's own color. */
 .banner {
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
   align-self: stretch;
   padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
+  border-top: 1px solid var(--tone-fg);
   background: var(--tone-tint);
 }
 
@@ -973,7 +1024,8 @@ main {
 .banner-title {
   font-size: var(--text-title-size);
   line-height: var(--text-title-line);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-regular);
+  letter-spacing: var(--tracking-heading);
 }
 
 .banner-action {
@@ -984,43 +1036,37 @@ main {
   margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2)) 0 0;
 }
 
-.banners-more {
-  margin-inline-start: calc(-1 * var(--space-2));
-}
-
 /* ---------------------------------------------------------------- Screens and cards */
 
 .screen {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-6);
 }
 
 .screen-title {
-  font-size: var(--text-heading-size);
-  line-height: var(--text-heading-line);
-  font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-heading);
+  font-size: var(--text-display-size);
+  line-height: var(--text-display-line);
+  font-weight: var(--weight-light);
+  letter-spacing: -0.03em;
 }
 
 .section-title {
   font-size: var(--text-title-size);
   line-height: var(--text-title-line);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-regular);
   letter-spacing: var(--tracking-heading);
 }
 
+/* A card is a part of the page under a line of the ink: no box, no ground of its own. */
 .card {
   container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   min-width: 0;
-  padding: var(--space-4);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-lg);
-  background: var(--color-bg-surface);
-  box-shadow: var(--shadow-card);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-ink-primary);
 }
 
 .card-head {
@@ -1031,25 +1077,24 @@ main {
   gap: var(--space-1) var(--space-4);
 }
 
-.card-head > .button-quiet {
-  margin-inline-end: calc(-1 * var(--space-2));
-}
-
 .card-title {
-  font-size: 1.125rem;
+  font-size: var(--text-title-size);
   line-height: var(--text-title-line);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-regular);
   letter-spacing: var(--tracking-heading);
 }
 
 /*
- * On the overview a card's title names its figure: the same face as every card's title, in a
- * quieter size and ink, so the figure under it is read first.
+ * On the overview a card's title names its figure: a small label in the monospace, as over
+ * every figure, so the figure under it is read first.
  */
 .overview-grid .card-title {
   color: var(--color-ink-secondary);
-  font-size: var(--text-body-size);
-  line-height: var(--text-body-line);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-line);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
 }
 
 /* A card that opens from its title: the whole title is the button. */
@@ -1064,6 +1109,7 @@ main {
   border: 0;
   border-radius: var(--radius-sm);
   background: none;
+  font-family: inherit;
   font-weight: inherit;
   letter-spacing: inherit;
   text-transform: inherit;
@@ -1072,7 +1118,7 @@ main {
 }
 
 .card-toggle > .icon-chevron {
-  color: var(--color-accent-fg);
+  color: var(--color-ink-primary);
 }
 
 /* The ring clear of the heading's letters: the toggle has no padding of its own. */
@@ -1088,12 +1134,16 @@ main {
   text-align: start;
 }
 
-/* A closed card's few words: quieter than its title, on the same line where they fit. */
+/* A closed card's few words: quieter than its title, on the same line where they fit, and
+   in the text's own face whatever the title is set in. */
 .card-toggle-summary {
-  color: var(--color-fg-secondary);
+  color: var(--color-ink-secondary);
+  font-family: var(--font-sans);
   font-size: var(--text-small-size);
-  font-weight: 400;
   line-height: var(--text-small-line);
+  font-weight: var(--weight-regular);
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .card-body {
@@ -1104,17 +1154,18 @@ main {
 
 @media (min-width: 37.5em) {
   .card {
-    padding: var(--space-6);
+    padding-top: var(--space-5);
   }
 
   .screen {
-    gap: var(--space-6);
+    gap: var(--space-8);
   }
 }
 
-/* A pending change is information, like its banner. */
+/* A pending change is information, like its banner: on its ground, under its line. */
 .card-pending {
-  border-color: transparent;
+  padding: var(--space-4);
+  border-top-color: var(--color-status-info-fg);
   background: var(--color-status-info-tint);
 }
 
@@ -1132,11 +1183,12 @@ main {
 }
 
 .choice-legend {
-  margin-bottom: var(--space-1);
+  margin-bottom: var(--space-2);
   padding: 0;
   color: var(--color-ink-secondary);
   font-size: var(--text-small-size);
   line-height: var(--text-small-line);
+  font-weight: var(--weight-regular);
 }
 
 .choice-options {
@@ -1144,24 +1196,24 @@ main {
   gap: var(--space-2);
 }
 
-.choice-row .choice-options {
-  flex-wrap: wrap;
-}
-
 .choice-stack .choice-options {
   flex-direction: column;
+  gap: 0;
 }
 
+/* An option of a list: a row between hairlines, with a ring for its mark. */
 .choice-option {
   position: relative;
   display: flex;
   align-items: flex-start;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border-control);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-surface);
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-top: 1px solid var(--color-border-subtle);
   cursor: pointer;
+}
+
+.choice-stack .choice-option:last-child {
+  border-bottom: 1px solid var(--color-border-subtle);
 }
 
 .choice-option:hover {
@@ -1184,9 +1236,9 @@ main {
   outline-offset: var(--focus-offset);
 }
 
-/* Chosen: the tint, the accent text and a check, so the choice never rests on color. */
+/* Chosen: a ground, the mark filled with a check and the label a step heavier, so the
+   choice never rests on color. */
 .choice-option.is-checked {
-  border-color: var(--color-accent-fg);
   background: var(--color-accent-tint);
 }
 
@@ -1199,7 +1251,7 @@ main {
   margin-top: var(--space-0-5);
   border: 1px solid var(--color-border-control);
   border-radius: var(--radius-full);
-  background: var(--color-bg-surface);
+  background: var(--color-bg-page);
 }
 
 .is-checked .choice-mark {
@@ -1216,7 +1268,11 @@ main {
 }
 
 .choice-label {
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-regular);
+}
+
+.choice-option.is-checked .choice-label {
+  font-weight: var(--weight-medium);
 }
 
 .choice-tag {
@@ -1228,30 +1284,31 @@ main {
   color: var(--color-ink-secondary);
   font-size: var(--text-small-size);
   line-height: var(--text-small-line);
+  font-weight: var(--weight-regular);
 }
 
 /*
- * A row of short options, as the view toggle: one control of segments, the chosen one
- * raised, with the check only on it.
+ * A row of short options, as the view toggle: one capsule of segments, the chosen one filled
+ * with the ink, with the check only on it.
  */
 .choice-row .choice-options {
+  flex-wrap: wrap;
   align-self: flex-start;
   width: fit-content;
   max-width: 100%;
   gap: var(--space-0-5);
-  padding: var(--space-0-5);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-sunken);
+  padding: 3px;
+  border: 1px solid var(--color-border-control);
+  /* Half a segment's height, so that segments wrapped onto two lines still sit in it. */
+  border-radius: 1.375rem;
 }
 
 .choice-row .choice-option {
   align-items: center;
   min-height: 2.25rem;
-  padding-block: var(--space-1);
-  border-color: transparent;
-  border-radius: calc(var(--radius-md) - 3px);
-  background: transparent;
+  padding: var(--space-1) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-full);
   color: var(--color-ink-secondary);
 }
 
@@ -1259,11 +1316,10 @@ main {
   color: var(--color-ink-primary);
 }
 
-.choice-row .choice-option.is-checked {
-  border-color: var(--color-border-subtle);
-  background: var(--color-bg-raised);
-  box-shadow: var(--shadow-raised);
-  color: var(--color-ink-primary);
+.choice-row .choice-option.is-checked,
+.choice-row .choice-option.is-checked:hover {
+  background: var(--color-accent-fill);
+  color: var(--color-accent-on-fill);
 }
 
 .choice-row .choice-mark {
@@ -1272,26 +1328,11 @@ main {
 
 .choice-row .is-checked .choice-mark {
   display: grid;
+  width: 1rem;
+  height: 1rem;
   margin: 0;
   border: 0;
   background: none;
-  color: var(--color-ink-primary);
-}
-
-.choice-row .choice-label {
-  font-weight: var(--weight-regular);
-}
-
-/* The chosen option's label: in the accent in a list, in the ink in a row, and bold in both. */
-.choice-option.is-checked .choice-label {
-  color: var(--color-accent-fg);
-}
-
-.choice-row .is-checked .choice-label {
-  font-weight: var(--weight-semibold);
-}
-
-.choice-row .choice-option.is-checked .choice-label {
   color: inherit;
 }
 
@@ -1301,7 +1342,6 @@ main {
  */
 .choice-option:has(input:disabled),
 .choice-option:has(input:disabled):hover {
-  border-color: var(--color-border-subtle);
   background: var(--color-bg-sunken);
   color: var(--color-ink-disabled);
   cursor: not-allowed;
@@ -1311,8 +1351,14 @@ main {
   cursor: not-allowed;
 }
 
+.choice-option.is-checked:has(input:disabled),
 .choice-option.is-checked:has(input:disabled) .choice-label {
   color: var(--color-ink-secondary);
+}
+
+/* The chosen segment of a locked row gives up its ink. */
+.choice-row .choice-option.is-checked:has(input:disabled) {
+  background: var(--color-bg-sunken);
 }
 
 /* ---------------------------------------------------------------- Disclosure */
@@ -1322,11 +1368,6 @@ main {
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-2);
-}
-
-.disclosure-toggle,
-.explorer > .button {
-  margin-inline-start: calc(-1 * var(--space-2));
 }
 
 .disclosure-body {
@@ -1365,8 +1406,7 @@ main {
   width: min(100% - 2 * var(--layout-gutter), 34rem);
   max-height: min(100% - 2 * var(--layout-gutter), 48rem);
   padding: 0;
-  border: 0;
-  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-ink-primary);
   background: var(--color-bg-raised);
   box-shadow: var(--shadow-overlay);
   color: var(--color-ink-primary);
@@ -1402,9 +1442,10 @@ main {
 }
 
 .dialog-title {
-  font-size: var(--text-title-size);
-  line-height: var(--text-title-line);
-  font-weight: var(--weight-semibold);
+  font-size: var(--text-heading-size);
+  line-height: var(--text-heading-line);
+  font-weight: var(--weight-light);
+  letter-spacing: var(--tracking-heading);
 }
 
 .dialog-actions {
@@ -1424,7 +1465,7 @@ main {
     height: 100%;
     max-height: 100%;
     margin: 0;
-    border-radius: 0;
+    border: 0;
   }
 
   .dialog-body {
@@ -1453,7 +1494,7 @@ main {
 .preview-title {
   font-size: var(--text-body-size);
   line-height: var(--text-body-line);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 
 .change-table,
@@ -1462,6 +1503,7 @@ main {
   border-collapse: collapse;
   font-size: var(--text-small-size);
   line-height: var(--text-small-line);
+  font-weight: var(--weight-regular);
 }
 
 /* Columns of numbers stay apart: at least 24 px between one value and the next. */
@@ -1484,10 +1526,16 @@ main {
   padding-inline-end: 0;
 }
 
+/* A column's name: a small label in the monospace, over a line of the ink. */
 .change-table thead th,
 .data-table thead th {
+  border-bottom-color: var(--color-ink-primary);
   color: var(--color-ink-secondary);
-  font-weight: var(--weight-semibold);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption-size);
+  font-weight: var(--weight-regular);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
 }
 
 .change-table tbody th,
@@ -1540,6 +1588,7 @@ main {
   flex-direction: column;
   font-size: var(--text-small-size);
   line-height: var(--text-small-line);
+  font-weight: var(--weight-regular);
 }
 
 .change {
@@ -1556,7 +1605,7 @@ main {
 
 .change dt {
   flex-basis: 100%;
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 
 /* "Before → after" on a line of its own under the label. */
@@ -1569,7 +1618,7 @@ main {
 }
 
 .change-after {
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 
 /* The rows that don't change, in one line: quieter than those that do. */
@@ -1592,6 +1641,7 @@ main {
   gap: var(--space-3);
   font-size: var(--text-small-size);
   line-height: var(--text-small-line);
+  font-weight: var(--weight-regular);
 }
 
 /* ---------------------------------------------------------------- Stepper */
@@ -1603,7 +1653,7 @@ main {
 }
 
 .stepper-progress {
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 
 .steps {
@@ -1626,19 +1676,21 @@ main {
   height: 1.75rem;
   border: 1px solid var(--color-border-control);
   border-radius: var(--radius-full);
-  font-size: var(--text-small-size);
-  font-weight: var(--weight-semibold);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption-size);
+  font-weight: var(--weight-regular);
 }
 
 .step-active .step-number {
   border: 2px solid var(--color-accent-fg);
   color: var(--color-accent-fg);
+  font-weight: var(--weight-medium);
 }
 
 .step-done .step-number {
-  border-color: transparent;
-  background: var(--color-status-good-tint);
-  color: var(--color-status-good-fg);
+  border-color: var(--color-accent-fill);
+  background: var(--color-accent-fill);
+  color: var(--color-accent-on-fill);
 }
 
 .step-text,
@@ -1649,13 +1701,14 @@ main {
 }
 
 .step-active .step-label {
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 
 .step-detail {
   color: var(--color-ink-secondary);
   font-size: var(--text-small-size);
   line-height: var(--text-small-line);
+  font-weight: var(--weight-regular);
 }
 
 .step-status {
@@ -1666,6 +1719,7 @@ main {
   color: var(--color-ink-secondary);
   font-size: var(--text-small-size);
   line-height: var(--text-small-line);
+  font-weight: var(--weight-regular);
   white-space: nowrap;
 }
 
@@ -1685,13 +1739,13 @@ main {
 .overview-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
+  gap: var(--space-8);
 }
 
 .figures {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-  gap: var(--space-4);
+  gap: var(--space-8);
 }
 
 .overview-actions {
@@ -1702,7 +1756,7 @@ main {
 @media (min-width: 37.5em) {
   .overview-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-6);
+    gap: var(--space-10) var(--space-8);
   }
 
   .card-headroom,
@@ -1713,7 +1767,7 @@ main {
   }
 
   .figures {
-    gap: var(--space-6);
+    gap: var(--space-10) var(--space-8);
   }
 
   .overview-actions {
@@ -1724,6 +1778,7 @@ main {
 @media (min-width: 60em) {
   .overview-grid {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    column-gap: var(--space-16);
     /*
      * Headroom on the left for its whole height; beside it everything else in the order of
      * the markup, each at its own height. The last row takes what is left over.
@@ -1759,14 +1814,17 @@ main {
   gap: var(--space-3);
 }
 
-/* Two figures in the axis's order, each under the direction it is: the fall, then the rise. */
+/*
+ * Two figures in the axis's order, each under the direction it is: the fall, then the rise.
+ * The largest and the thinnest type on a screen, as wide as its card lets it be.
+ */
 .hero {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2) var(--space-8);
-  font-size: clamp(2rem, 9vw, var(--text-hero-size));
+  gap: var(--space-2) var(--space-10);
+  font-size: clamp(2.5rem, 13cqi, var(--text-hero-size));
   line-height: 1.17;
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-thin);
   letter-spacing: var(--tracking-figure);
   font-variant-numeric: tabular-nums;
 }
@@ -1783,14 +1841,16 @@ figure.headroom .hero {
 
 .hero-label {
   color: var(--color-ink-secondary);
-  font-size: var(--text-small-size);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption-size);
   line-height: var(--text-small-line);
-  font-weight: var(--weight-medium);
-  letter-spacing: normal;
+  font-weight: var(--weight-regular);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
 }
 
 .headroom-mode {
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 
 /* Past each edge, a line: what the autopilot does there, or which venue liquidates. */
@@ -1812,6 +1872,7 @@ p.headroom-edges {
   flex-direction: column;
   font-size: var(--text-small-size);
   line-height: var(--text-small-line);
+  font-weight: var(--weight-regular);
 }
 
 .row {
@@ -1825,7 +1886,7 @@ p.headroom-edges {
   margin-top: var(--space-1);
   padding-top: var(--space-2);
   border-top: 1px solid var(--color-border-subtle);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 
 .pair {
@@ -1840,16 +1901,17 @@ p.headroom-edges {
 }
 
 .pair-value {
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 
+/* What the autopilot is doing now: money in motion, so on the blue's ground. */
 .acting-box {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
   padding: var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--color-accent-tint);
+  border-top: 1px solid var(--color-status-info-fg);
+  background: var(--color-status-info-tint);
 }
 
 .acting-box ul {
@@ -1877,7 +1939,7 @@ p.headroom-edges {
   gap: var(--space-2);
   align-self: stretch;
   padding: var(--space-3) var(--space-4) var(--space-4);
-  border-radius: var(--radius-md);
+  border-top: 1px solid var(--tone-fg);
   background: var(--tone-tint);
 }
 
@@ -1886,7 +1948,7 @@ p.headroom-edges {
   align-items: center;
   gap: var(--space-2);
   font-size: inherit;
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 
 .suggestion-title > .icon {
@@ -1895,7 +1957,7 @@ p.headroom-edges {
 
 .suggestion-action,
 .suggestion-done {
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 
 .venues {
@@ -1935,6 +1997,7 @@ p.headroom-edges {
   color: var(--color-ink-secondary);
   font-size: var(--text-caption-size);
   line-height: var(--text-caption-line);
+  font-weight: var(--weight-regular);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1979,18 +2042,22 @@ p.headroom-edges {
 .hc-row-label {
   font-size: var(--text-small-size);
   line-height: var(--text-small-line);
+  font-weight: var(--weight-regular);
 }
 
+/* The portfolio with Crossfeed is the heavier line, in the blue; a venue alone a hairline. */
 .hc-subject {
   --bar: var(--color-chart-subject);
+  --bar-height: 3px;
 }
 
 .hc-subject .hc-row-label {
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 
 .hc-context {
   --bar: var(--color-chart-context);
+  --bar-height: 1px;
 }
 
 .hc-track {
@@ -2018,27 +2085,25 @@ p.headroom-edges {
 
 /* "Now": zero movement, the full height of each row. */
 .hc-zero {
-  width: 2px;
-  margin-inline-start: -1px;
-  background: var(--color-chart-reference);
+  width: 1px;
+  background: var(--color-ink-primary);
 }
 
 .hc-bar {
   position: absolute;
-  top: calc(var(--bar-y) - 0.25rem);
-  height: 0.5rem;
-  border-radius: var(--radius-full);
+  top: calc(var(--bar-y) - var(--bar-height) / 2);
+  height: var(--bar-height);
   background: var(--bar);
 }
 
 .hc-point {
   position: absolute;
   top: var(--bar-y);
-  width: 0.75rem;
-  height: 0.75rem;
+  width: 0.625rem;
+  height: 0.625rem;
   border-radius: var(--radius-full);
   background: var(--bar);
-  box-shadow: 0 0 0 2px var(--color-bg-surface);
+  box-shadow: 0 0 0 2px var(--color-bg-page);
   transform: translate(-50%, -50%);
 }
 
@@ -2049,7 +2114,7 @@ p.headroom-edges {
 .hc-point.is-cut {
   background: radial-gradient(
     closest-side,
-    var(--color-bg-surface) calc(100% - 2px),
+    var(--color-bg-page) calc(100% - 2px),
     var(--bar) calc(100% - 2px)
   );
 }
@@ -2057,8 +2122,8 @@ p.headroom-edges {
 .hc-arrow {
   position: absolute;
   top: var(--bar-y);
-  width: 0.5rem;
-  height: 0.875rem;
+  width: 0.4375rem;
+  height: 0.6875rem;
   background: var(--bar);
 }
 
@@ -2077,6 +2142,7 @@ p.headroom-edges {
   top: 0;
   font-size: var(--text-small-size);
   line-height: 1.5rem;
+  font-weight: var(--weight-regular);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -2088,8 +2154,7 @@ p.headroom-edges {
 
 /* "What if": the chosen move across the bars, dashed. */
 .hc-marker {
-  width: 2px;
-  margin-inline-start: -1px;
+  width: 1px;
   background: repeating-linear-gradient(
     to bottom,
     var(--color-chart-reference) 0 0.25rem,
@@ -2105,6 +2170,7 @@ p.headroom-edges {
   color: var(--color-ink-secondary);
   font-size: var(--text-caption-size);
   line-height: var(--text-caption-line);
+  font-weight: var(--weight-regular);
   text-align: center;
 }
 
@@ -2122,7 +2188,7 @@ p.headroom-edges {
 }
 
 .whatif-label {
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-regular);
 }
 
 .whatif-controls {
@@ -2135,8 +2201,55 @@ p.headroom-edges {
   flex: 1;
   min-width: 0;
   height: var(--target-touch);
+}
+
+/*
+ * A slider is a hairline with a capsule to hold: every range on the site is drawn so. The
+ * capsule takes the blue while it is held, as the main action does under the pointer.
+ */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
   margin: 0;
-  accent-color: var(--color-accent-fill);
+  background: none;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 1px;
+  background: var(--color-ink-primary);
+}
+
+input[type="range"]::-moz-range-track {
+  height: 1px;
+  background: var(--color-ink-primary);
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 1.75rem;
+  height: 0.875rem;
+  /* Centered on the hairline. */
+  margin-top: calc(0.5px - 0.4375rem);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-accent-fill);
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 1.75rem;
+  height: 0.875rem;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-accent-fill);
+}
+
+input[type="range"]:active::-webkit-slider-thumb {
+  background: var(--color-accent-fill-hover);
+}
+
+input[type="range"]:active::-moz-range-thumb {
+  background: var(--color-accent-fill-hover);
 }
 
 .whatif-field {
@@ -2145,19 +2258,34 @@ p.headroom-edges {
   gap: var(--space-1);
 }
 
+/* A field is a line to write on: the ink's hairline under what is typed, and no box. */
 .field {
   width: 4.5rem;
   min-height: 2.5rem;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--color-border-control);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-sunken);
+  padding: 0 var(--space-1);
+  border: 0;
+  border-bottom: 1px solid var(--color-ink-primary);
+  border-radius: 0;
+  background: none;
   color: var(--color-ink-primary);
   text-align: end;
 }
 
+.field::placeholder {
+  color: var(--color-ink-secondary);
+  opacity: 1;
+}
+
 .field.is-invalid {
-  border: 2px solid var(--color-status-critical-fg);
+  border-bottom: 2px solid var(--color-status-critical-fg);
+}
+
+/* Locked: a broken line, and what it holds said quietly. */
+.field:disabled {
+  border-bottom-style: dashed;
+  border-bottom-color: var(--color-border-control);
+  color: var(--color-ink-secondary);
+  cursor: not-allowed;
 }
 
 .field-error {
@@ -2167,6 +2295,7 @@ p.headroom-edges {
   color: var(--tone-fg);
   font-size: var(--text-small-size);
   line-height: var(--text-small-line);
+  font-weight: var(--weight-regular);
 }
 
 .field-error > .icon {
@@ -2178,12 +2307,11 @@ p.headroom-edges {
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
   background: var(--color-bg-sunken);
 }
 
 .whatif-net {
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 
 .whatif-actions {
@@ -2198,31 +2326,36 @@ p.headroom-edges {
   gap: var(--space-3);
 }
 
-/* Thin parts with a 2 px gap; color says only whether a part earns. */
+/*
+ * The money as hatching, its parts a gap apart. Money that earns is drawn in the blue and
+ * closer set; the rest in gray; the list under the bar says which is which in words.
+ */
 .money-bar {
   display: flex;
-  gap: 2px;
-  height: 0.5rem;
+  gap: var(--space-1);
+  height: 1.5rem;
+}
+
+.money-part,
+.swatch {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--color-chart-context) 0 1px,
+    transparent 1px var(--hatch-step)
+  );
 }
 
 .money-part {
   min-width: 2px;
-  background: var(--color-chart-context);
-}
-
-.money-part:first-child {
-  border-start-start-radius: var(--radius-sm);
-  border-end-start-radius: var(--radius-sm);
-}
-
-.money-part:last-child {
-  border-start-end-radius: var(--radius-sm);
-  border-end-end-radius: var(--radius-sm);
 }
 
 .money-part.is-earning,
 .swatch.is-earning {
-  background: var(--color-chart-subject);
+  background: repeating-linear-gradient(
+    90deg,
+    var(--color-chart-subject) 0 1px,
+    transparent 1px 3px
+  );
 }
 
 .money-list {
@@ -2246,6 +2379,7 @@ p.headroom-edges {
   color: var(--color-ink-secondary);
   font-size: var(--text-small-size);
   line-height: var(--text-small-line);
+  font-weight: var(--weight-regular);
 }
 
 .money-tag:empty {
@@ -2255,21 +2389,19 @@ p.headroom-edges {
 .swatch {
   width: 0.75rem;
   height: 0.75rem;
-  border-radius: 2px;
-  background: var(--color-chart-context);
 }
 
 .swatch.is-none {
   background: none;
 }
 
-/* Free USDC earns nothing either, but isn't margin: the same color, hatched. */
+/* Free USDC earns nothing either, but isn't margin: the same color, hatched aslant. */
 .money-part.is-free,
 .swatch.is-free {
   background: repeating-linear-gradient(
     135deg,
-    var(--color-chart-context) 0 2px,
-    transparent 2px 4px
+    var(--color-chart-context) 0 1px,
+    transparent 1px 4px
   );
   box-shadow: inset 0 0 0 1px var(--color-chart-context);
 }
@@ -2281,7 +2413,7 @@ p.headroom-edges {
 }
 
 .money-row.is-total {
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 
 /* Shown by the container query below; no `display` of its own. */
@@ -2292,9 +2424,8 @@ p.headroom-edges {
 }
 
 .position-cards > li {
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-md);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--color-border-subtle);
 }
 
 .pairs > div {
@@ -2304,6 +2435,7 @@ p.headroom-edges {
   gap: 0 var(--space-3);
   font-size: var(--text-small-size);
   line-height: var(--text-small-line);
+  font-weight: var(--weight-regular);
 }
 
 .pairs dt {
@@ -2330,9 +2462,10 @@ p.headroom-edges {
 }
 
 .venue-name {
-  font-size: var(--text-body-size);
-  line-height: var(--text-body-line);
-  font-weight: var(--weight-semibold);
+  font-size: var(--text-title-size);
+  line-height: var(--text-title-line);
+  font-weight: var(--weight-regular);
+  letter-spacing: var(--tracking-heading);
 }
 
 .venue-metric {
@@ -2340,21 +2473,24 @@ p.headroom-edges {
 }
 
 .venue-metric .number {
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 
-/* The fill grows toward liquidation on the right; thresholds are 2 × 12 px ticks. */
+/*
+ * The scale is a ruler: hatching in the controls' border color, 3:1 against the page in both
+ * themes, with liquidation on the right; thresholds are ticks taller than the hatching.
+ */
 .meter-track {
   position: relative;
-  height: 0.5rem;
-  margin-block: var(--space-1);
-  border-radius: var(--radius-full);
-  background: var(--color-bg-sunken);
-  /* The track's edge in the controls' border color: 3:1 against the card in both themes. */
-  box-shadow: inset 0 0 0 1px var(--color-border-control);
+  height: 1rem;
+  margin-block: var(--space-2);
+  background: repeating-linear-gradient(
+    90deg,
+    var(--color-border-control) 0 1px,
+    transparent 1px var(--hatch-step)
+  );
 }
 
-/* From the autopilot's threshold to liquidation: the end to keep away from. */
 /*
  * The zone from the trigger to liquidation: the warning's tint with its mark in stripes, so
  * it stands apart from the track in a dark theme too, and not by color alone.
@@ -2362,11 +2498,10 @@ p.headroom-edges {
 .meter-risky {
   position: absolute;
   inset: 0 0 0 auto;
-  border-radius: 0 var(--radius-full) var(--radius-full) 0;
   background:
     repeating-linear-gradient(
       -45deg,
-      color-mix(in srgb, var(--color-status-warning-mark) 55%, transparent) 0 2px,
+      color-mix(in srgb, var(--color-status-warning-mark) 70%, transparent) 0 2px,
       transparent 2px 5px
     ),
     var(--color-status-warning-tint);
@@ -2376,23 +2511,26 @@ p.headroom-edges {
 .meter-end {
   position: absolute;
   inset: 0 0 0 auto;
-  width: 0.5rem;
-  border-radius: 0 var(--radius-full) var(--radius-full) 0;
+  width: 0.375rem;
   background: var(--color-status-critical-mark);
 }
 
-/* The value: a mark on the scale, in the venue's tone, not a bar that reads as progress. */
+/*
+ * The value: a needle across the scale, not a bar that reads as progress. Thicker and taller
+ * than a threshold's tick, and clear of the hatching. It takes the tone's text color, which
+ * reads on the page where the tone's mark would be too faint for a line this thin; in order,
+ * that is the ink.
+ */
 .meter-fill {
   position: absolute;
-  top: 50%;
+  top: -0.375rem;
+  bottom: -0.375rem;
   z-index: 1;
-  width: 1rem;
-  height: 1rem;
-  margin-inline-start: -0.5rem;
-  border: 2px solid var(--color-bg-raised);
+  width: 3px;
+  margin-inline-start: -1.5px;
   border-radius: var(--radius-full);
-  background: var(--tone-mark);
-  transform: translateY(-50%);
+  background: var(--tone-fg);
+  box-shadow: 0 0 0 2px var(--color-bg-page);
 }
 
 /* The value, over its mark: the numbers under the scale are the autopilot's thresholds. */
@@ -2401,7 +2539,7 @@ p.headroom-edges {
   height: var(--text-small-line);
   font-size: var(--text-small-size);
   line-height: var(--text-small-line);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
   font-variant-numeric: tabular-nums;
 }
 
@@ -2419,20 +2557,20 @@ p.headroom-edges {
   color: var(--color-ink-secondary);
   font-size: var(--text-caption-size);
   line-height: var(--text-caption-line);
+  font-weight: var(--weight-regular);
 }
 
 .meter-end-label {
   color: var(--color-status-critical-fg);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-regular);
 }
 
 .meter-tick {
   position: absolute;
-  top: -0.125rem;
-  width: 2px;
-  height: 0.75rem;
-  margin-inline-start: -1px;
-  background: var(--color-chart-reference);
+  top: -0.25rem;
+  width: 1px;
+  height: 1.5rem;
+  background: var(--color-ink-primary);
 }
 
 .meter-labels {
@@ -2441,6 +2579,7 @@ p.headroom-edges {
   color: var(--color-ink-secondary);
   font-size: var(--text-caption-size);
   line-height: var(--text-caption-line);
+  font-weight: var(--weight-regular);
   font-variant-numeric: tabular-nums;
 }
 
@@ -2455,6 +2594,7 @@ p.headroom-edges {
   color: var(--color-ink-secondary);
   font-size: var(--text-small-size);
   line-height: var(--text-small-line);
+  font-weight: var(--weight-regular);
 }
 
 /* ---------------------------------------------------------------- Autopilot */
@@ -2493,7 +2633,7 @@ p.headroom-edges {
 }
 
 .setting dt {
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 
 .setting-value {
@@ -2504,6 +2644,7 @@ p.headroom-edges {
   color: var(--color-ink-secondary);
   font-size: var(--text-small-size);
   line-height: var(--text-small-line);
+  font-weight: var(--weight-regular);
 }
 
 .threshold-list {
@@ -2524,7 +2665,7 @@ p.headroom-edges {
 .days {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-8);
   list-style: none;
 }
 
@@ -2532,39 +2673,39 @@ p.headroom-edges {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding-bottom: var(--space-4);
-  border-bottom: 1px solid var(--color-border-subtle);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-ink-primary);
 }
 
 .day-heading {
-  font-size: var(--text-body-size);
-  line-height: var(--text-body-line);
-  font-weight: var(--weight-semibold);
+  font-size: var(--text-title-size);
+  line-height: var(--text-title-line);
+  font-weight: var(--weight-regular);
+  letter-spacing: var(--tracking-heading);
 }
 
 .entries {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
   margin-top: var(--space-2);
   list-style: none;
 }
 
+/* An entry is a line of the day's list, between hairlines, its time in the monospace. */
 .entry {
   display: grid;
-  grid-template-columns: 3rem minmax(0, 1fr);
+  grid-template-columns: 3.5rem minmax(0, 1fr);
   gap: var(--space-3);
-  padding: var(--space-3);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-lg);
-  background: var(--color-bg-surface);
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--color-border-subtle);
 }
 
 .entry-time {
   color: var(--color-ink-secondary);
-  font-size: var(--text-small-size);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption-size);
   line-height: var(--text-body-line);
-  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-regular);
 }
 
 .entry-body {
@@ -2576,7 +2717,7 @@ p.headroom-edges {
 }
 
 .entry-title {
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 
 .entry-details {
@@ -2585,6 +2726,7 @@ p.headroom-edges {
   gap: var(--space-1);
   font-size: var(--text-small-size);
   line-height: var(--text-small-line);
+  font-weight: var(--weight-regular);
 }
 
 .entry-details dt {
@@ -2594,9 +2736,10 @@ p.headroom-edges {
 /* ---------------------------------------------------------------- Close everything */
 
 .estimate {
-  font-size: var(--text-title-size);
-  line-height: var(--text-title-line);
-  font-weight: var(--weight-semibold);
+  font-size: var(--text-heading-size);
+  line-height: var(--text-heading-line);
+  font-weight: var(--weight-light);
+  letter-spacing: var(--tracking-heading);
 }
 
 .close-start {
@@ -2618,7 +2761,6 @@ p.headroom-edges {
 .more-links ul {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
   list-style: none;
 }
 
@@ -2627,10 +2769,8 @@ p.headroom-edges {
   align-items: center;
   gap: var(--space-3);
   min-height: 3rem;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-lg);
-  background: var(--color-bg-surface);
+  padding: 0 var(--space-3);
+  border-top: 1px solid var(--color-border-subtle);
   color: var(--color-ink-primary);
   text-decoration: none;
 }
@@ -2641,8 +2781,12 @@ p.headroom-edges {
 
 /* ---------------------------------------------------------------- Room in a card */
 
-/* Tables where there is room, pairs of "name: value" where there is not. */
-@container (max-width: 25rem) {
+/*
+ * Tables where there is room, pairs of "name: value" where there is not. A card has no
+ * padding of its own, so its whole width counts: the narrow column beside a form (27.8rem on
+ * a desktop) still gets pairs.
+ */
+@container (max-width: 28rem) {
   .wide-only {
     display: none;
   }
@@ -2714,12 +2858,18 @@ p.headroom-edges {
   .suggestion,
   .acting-box,
   .whatif-answer,
-  .badge,
   .card-pending,
   .dialog,
   .change.is-worse,
   .change-table tr.is-worse {
     border: 1px solid CanvasText;
+  }
+
+  /* A slider drawn by hand loses its line with its colors: the system's own instead. */
+  input[type="range"],
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: auto;
+    appearance: auto;
   }
 
   /* One focus ring for everything: the theme's own color for what has focus. Left to
@@ -2736,8 +2886,13 @@ p.headroom-edges {
   }
 
   .choice-option.is-checked {
-    border-width: 2px;
-    border-color: Highlight;
+    border: 2px solid Highlight;
+  }
+
+  /* The ink that fills the chosen segment and the done step is gone: an outline instead. */
+  .choice-row .choice-option.is-checked,
+  .step-done .step-number {
+    border: 2px solid Highlight;
   }
 
   .is-checked .choice-mark {
@@ -2815,12 +2970,13 @@ p.headroom-edges {
   }
 
   .meter-track {
+    background: none;
     outline: 1px solid CanvasText;
   }
 
   .meter-fill {
-    border-color: Canvas;
     background: CanvasText;
+    box-shadow: 0 0 0 2px Canvas;
   }
 
   .meter-risky {
@@ -2854,7 +3010,7 @@ p.headroom-edges {
 }
 
 .position-name {
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 
 /* On a touch screen every target is 44 px tall at least. */

@@ -84,11 +84,10 @@ main {
   align-items: center;
   padding: 0 var(--space-2);
   border: 1px solid var(--color-border-control);
-  border-radius: var(--radius-full);
   color: var(--color-ink-primary);
   font-size: var(--text-caption-size);
   line-height: var(--text-small-line);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-regular);
   white-space: nowrap;
 }
 
@@ -125,16 +124,17 @@ main {
   align-items: flex-start;
 }
 
+/* A small label in the monospace, as over a figure: it names the state of the whole site. */
 .preview-badge {
   display: inline-flex;
   align-items: center;
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-sm);
-  background: var(--color-status-info-tint);
-  color: var(--color-ink-primary);
+  color: var(--color-ink-secondary);
+  font-family: var(--font-mono);
   font-size: var(--text-caption-size);
-  line-height: 1.125rem;
-  font-weight: var(--weight-semibold);
+  line-height: var(--text-caption-line);
+  font-weight: var(--weight-regular);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -145,10 +145,10 @@ main {
     gap: var(--space-3);
   }
 
+  /* Beside the name, set off by a hairline as the sections are from each other. */
   .preview-badge {
-    padding: 0 var(--space-2);
-    border-radius: var(--radius-full);
-    line-height: var(--text-caption-line);
+    padding-inline-start: var(--space-3);
+    border-inline-start: 1px solid var(--color-border-subtle);
   }
 }
 
@@ -181,7 +181,7 @@ main {
   width: 0.5rem;
   height: 0.5rem;
   border-radius: var(--radius-full);
-  background: var(--color-status-good-mark);
+  background: var(--color-status-good-fg);
 }
 
 .wallet-menu {
@@ -193,8 +193,7 @@ main {
   flex-direction: column;
   min-width: 12rem;
   padding: var(--space-1);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-md);
+  border: 1px solid var(--color-ink-primary);
   background: var(--color-bg-raised);
   box-shadow: var(--shadow-overlay);
   list-style: none;
@@ -213,7 +212,6 @@ main {
   min-height: 2.75rem;
   padding: 0 var(--space-3);
   border: 0;
-  border-radius: var(--radius-sm);
   background: none;
   color: var(--color-ink-primary);
   font: inherit;
@@ -250,22 +248,7 @@ main {
 .card-links {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2) var(--space-3);
-}
-
-/* A quiet link-button first in the row lines its text up with the card's, not its padding. */
-.card-links > .button-quiet:first-child,
-.actions > .button-quiet:first-child {
-  margin-inline-start: calc(-1 * var(--space-2));
-}
-
-/*
- * A quiet link-button lines its text up with the column, not its padding, on whichever row
- * it wraps to; beside another button the gap to its text stays the row's.
- */
-.look .actions > .button-quiet,
-.connect-wallets > .button-quiet {
-  margin-inline-start: calc(-1 * var(--space-2));
+  gap: var(--space-2) var(--space-5);
 }
 
 /* The wallet check's own screen: a title, what it does, the address, an example. */
@@ -297,14 +280,16 @@ main {
 .look-address {
   text-align: start;
   font-family: var(--font-mono);
+  font-size: var(--text-small-size);
 }
 
 .site-footer {
-  padding-block: var(--space-6) calc(var(--bottom-bar-height) + var(--space-6));
+  padding-block: var(--space-8) calc(var(--bottom-bar-height) + var(--space-6));
   border-top: 1px solid var(--color-border-subtle);
   color: var(--color-ink-secondary);
   font-size: var(--text-small-size);
   line-height: var(--text-small-line);
+  font-weight: var(--weight-regular);
 }
 
 .site-footer-inner {
@@ -323,7 +308,9 @@ main {
   align-items: center;
   gap: var(--space-2);
   color: var(--color-ink-primary);
-  font-weight: var(--weight-semibold);
+  font-size: var(--text-body-size);
+  font-weight: var(--weight-regular);
+  letter-spacing: var(--tracking-heading);
 }
 
 .site-footer-claim {
@@ -362,39 +349,20 @@ main {
 
 @media (min-width: 60em) {
   .site-footer {
-    padding-bottom: var(--space-6);
+    padding-bottom: var(--space-8);
   }
 }
 
 /* ---------------------------------------------------------------- Home */
 
 .landing {
-  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-16);
-  padding-block: var(--space-4) var(--space-8);
+  padding-block: var(--space-2) var(--space-8);
 }
 
-/*
- * Graph paper behind the first screen, fading out before any edge: the page is an
- * instrument, and nothing here is decoration with a color of its own.
- */
-.landing-backdrop {
-  position: absolute;
-  inset: calc(-1 * var(--space-8)) 0 auto;
-  z-index: -1;
-  height: 40rem;
-  background-image:
-    linear-gradient(var(--color-border-subtle) 1px, transparent 1px),
-    linear-gradient(90deg, var(--color-border-subtle) 1px, transparent 1px);
-  background-size: 3rem 3rem;
-  background-position: center top;
-  opacity: 0.55;
-  mask-image: radial-gradient(ellipse 75% 70% at 50% 30%, #000 10%, transparent 70%);
-  pointer-events: none;
-}
-
+/* The first screen: what Crossfeed is, and beside it (under it on a phone) the wallet check. */
 .landing-hero {
   display: grid;
   gap: var(--space-8);
@@ -407,37 +375,42 @@ main {
   min-width: 0;
 }
 
-/* The line over the title: a label with a mark, in the monospace. */
+/* The line over the title: a label in the monospace behind a stroke, the mark of "this one". */
 .eyebrow {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
   color: var(--color-ink-secondary);
   font-family: var(--font-mono);
   font-size: var(--text-caption-size);
   line-height: var(--text-caption-line);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-regular);
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
 }
 
 .eyebrow::before {
   flex: none;
-  width: 1.5rem;
+  width: 2rem;
   height: 1px;
-  background: var(--color-accent-fg);
+  background: var(--color-ink-primary);
   content: "";
 }
 
+/* The largest type of the site, and as light as the lines under it. It takes two lines at
+   most where the wallet check stands beside it, so the drawing under it is on the first
+   screen whole. */
 .landing-title {
-  font-size: clamp(2.25rem, 1.2rem + 4.4vw, var(--text-hero-size));
-  line-height: 1.1;
+  max-width: 24ch;
+  font-size: clamp(2.5rem, 1.1rem + 5vw, 3.5rem);
+  line-height: 1.04;
+  font-weight: var(--weight-light);
   letter-spacing: var(--tracking-figure);
   text-wrap: balance;
 }
 
 .landing-lead {
-  max-width: 34rem;
+  max-width: 40rem;
   color: var(--color-ink-secondary);
   font-size: var(--text-title-size);
   line-height: var(--text-title-line);
@@ -448,84 +421,356 @@ main {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  min-width: 0;
   max-width: 36rem;
-  margin-top: var(--space-4);
 }
 
 .landing-field {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  align-items: flex-end;
+  gap: var(--space-3);
 }
 
 .landing-field .field {
-  flex: 1 1 16rem;
+  flex: 1 1 14rem;
   min-height: var(--target-touch);
-  padding-inline: var(--space-3);
+}
+
+.landing-field .button {
+  min-height: var(--target-touch);
 }
 
 .landing-form .actions {
-  margin-top: var(--space-2);
-}
-
-.landing-example {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  min-width: 0;
-}
-
-/* The example's title is the label of its figure, as on the overview. */
-.landing-example .card-title {
-  color: var(--color-ink-secondary);
-  font-family: var(--font-mono);
-  font-size: var(--text-caption-size);
-  font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
-}
-
-.landing-example .card {
-  box-shadow: var(--shadow-card), var(--shadow-overlay);
+  margin-top: var(--space-3);
 }
 
 @media (min-width: 60em) {
   .landing {
     gap: calc(var(--space-16) + var(--space-8));
-    padding-block: var(--space-12) var(--space-16);
+    padding-block: 0 var(--space-16);
   }
 
   .landing-hero {
-    grid-template-columns: minmax(0, 11fr) minmax(0, 10fr);
-    align-items: center;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    align-items: end;
     gap: var(--space-16);
+  }
+
+  /* As large as two lines of it fit the column, from the narrowest two columns up. */
+  .landing-title {
+    font-size: clamp(2.5rem, 5.2vw - 0.4rem, 3.5rem);
   }
 }
 
 .home-section {
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
+  gap: var(--space-8);
 }
 
-/* A section of the home page is headed a step above a card. */
+/* A section of the home page is headed a step above a card, in the title's own light weight. */
 .landing .section-title {
   font-size: var(--text-display-size);
   line-height: var(--text-display-line);
-  letter-spacing: var(--tracking-figure);
+  font-weight: var(--weight-light);
+  letter-spacing: -0.03em;
   text-wrap: balance;
 }
 
-.landing .proof .section-title {
+/* ---- How money moves */
+
+.flow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* The drawing runs out to the page's edges and fades into the paper there. It stands right
+   under the hero, the landing's own gap taken back: on a laptop the first screen holds it
+   whole, with the slider that moves it. A drag across it sets the price; up and down, a
+   finger still scrolls the page. */
+.flow-stage {
+  position: relative;
+  height: clamp(15rem, 29vw, 22rem);
+  margin-inline: calc(-1 * var(--layout-gutter));
+  margin-top: calc(-1 * var(--space-16));
+  cursor: ew-resize;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+/* The field's colors are the charts': money in motion and everything else (`flowPaint.ts`). */
+.flow-canvas {
+  --flow-line: var(--color-chart-context);
+  --flow-move: var(--color-chart-subject);
+  display: block;
+  width: 100%;
+  height: 100%;
+  mask-image:
+    linear-gradient(to right, transparent, #000 7%, #000 93%, transparent),
+    linear-gradient(to bottom, transparent, #000 12%, #000 88%, transparent);
+  mask-composite: intersect;
+}
+
+/* A venue stands at the place `POLES` gives it: a point its circle and its name hang on. */
+.flow-pole {
+  position: absolute;
+  top: 50%;
+  width: 0;
+  height: 0;
+}
+
+.flow-pole.is-kamino {
+  left: 22%;
+}
+
+.flow-pole.is-phoenix {
+  left: 78%;
+}
+
+/* The circle: a ring on a clear ground around a dot, both drawn as borders, which a contrast
+   theme keeps. */
+.flow-pole-mark {
+  position: absolute;
+  top: -1rem;
+  left: -1rem;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--color-ink-primary);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-page);
+  transition: border-color var(--duration-base) var(--ease-standard);
+}
+
+.flow-pole-mark::after {
+  border: 0.1875rem solid var(--color-ink-primary);
+  border-radius: var(--radius-full);
+  content: "";
+  transition:
+    border-color var(--duration-base) var(--ease-standard),
+    border-width var(--duration-base) var(--ease-standard);
+}
+
+/* The venue money flows to: in the blue, its dot larger. */
+.flow-pole.is-short .flow-pole-mark {
+  border-color: var(--color-chart-subject);
+}
+
+.flow-pole.is-short .flow-pole-mark::after {
+  border-width: 0.34375rem;
+  border-color: var(--color-chart-subject);
+}
+
+.flow-pole-name {
+  position: absolute;
+  top: 1.375rem;
+  left: 0;
+  padding: var(--space-0-5) var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-page);
+  font-weight: var(--weight-regular);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+/* Under the drawing, what moves it and what Crossfeed does at that move; under those, the
+   words: what this is, and each venue. In the markup's order. */
+.flow-panel {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.flow-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 36rem;
+}
+
+.flow-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+/* The price's label and value, the slider, the names of its ends. Where the drawing moves,
+   the button that stops it stands before the slider, as in the crash test. */
+.flow-control {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+}
+
+.flow-control.has-pause {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-3);
+}
+
+.flow-control-head {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* As wide with either word on it, so the slider beside it keeps its length. */
+.flow-pause {
+  min-width: 5rem;
+}
+
+/* The move as a figure: light, and every digit as wide as the next, so it never jumps. */
+.flow-value {
   font-size: var(--text-heading-size);
   line-height: var(--text-heading-line);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.flow-slider {
+  width: 100%;
+  height: var(--target-touch);
+}
+
+.flow-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--color-ink-secondary);
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-line);
+  font-weight: var(--weight-regular);
+}
+
+/* Under the slider alone, not under the button before it. */
+.flow-control.has-pause .flow-ends {
+  grid-column: 2;
+}
+
+.flow-venues {
+  display: grid;
+  gap: var(--space-6);
+}
+
+/* Each venue under a hairline; the one money flows to under the blue. Two lines of room for
+   its words, so that a move across zero shifts nothing under it. */
+.flow-venue {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: 7rem;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border-subtle);
+  transition: border-color var(--duration-base) var(--ease-standard);
+}
+
+.flow-venue.is-short {
+  border-top-color: var(--color-chart-subject);
+}
+
+.flow-venue-name {
+  font-size: var(--text-title-size);
+  line-height: var(--text-title-line);
   letter-spacing: var(--tracking-heading);
 }
 
-/* What you get: three statements under one rule each, not three more boxes. */
+.flow-venue-text,
+.flow-lead,
+.claim p,
+.proof-text p:not(.label) {
+  color: var(--color-ink-secondary);
+  text-wrap: pretty;
+}
+
+/* Room for its longest wording on a phone, three lines: the price moves by itself, and what
+   is under these words must not move with it. */
+.flow-action {
+  min-height: calc(3 * var(--text-title-line));
+  font-size: var(--text-title-size);
+  line-height: var(--text-title-line);
+  font-weight: var(--weight-regular);
+  text-wrap: pretty;
+}
+
+@media (min-width: 37.5em) {
+  .flow-venues {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-8);
+  }
+
+  .flow-venue {
+    min-height: 7.5rem;
+  }
+
+  .flow-action {
+    min-height: calc(2 * var(--text-title-line));
+  }
+}
+
+@media (min-width: 60em) {
+  .flow-stage {
+    margin-top: calc(-1 * (var(--space-16) + var(--space-8)));
+  }
+
+  /* Two rows of two: the slider and what Crossfeed does, then the heading and the venues. */
+  .flow-panel {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: start;
+    gap: var(--space-10) var(--space-16);
+  }
+}
+
+@media (forced-colors: active) {
+  .flow-canvas {
+    --flow-line: GrayText;
+    --flow-move: Highlight;
+  }
+}
+
+/* ---- An example portfolio's headroom */
+
+.landing-example,
+.proof {
+  display: grid;
+  gap: var(--space-8);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--color-ink-primary);
+}
+
+/* The figures are as large as their column lets them be, as in a card. */
+.landing-example-figure {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.landing-example-chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+@media (min-width: 60em) {
+  .landing-example,
+  .proof {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: var(--space-16);
+  }
+}
+
+/* ---- What you get: three statements under one line each, not three boxes */
+
 .claims {
   display: grid;
-  gap: var(--space-6);
+  gap: var(--space-8);
   list-style: none;
 }
 
@@ -534,235 +779,28 @@ main {
   flex-direction: column;
   gap: var(--space-2);
   padding-top: var(--space-4);
-  border-top: 1px solid var(--color-border-subtle);
+  border-top: 1px solid var(--color-ink-primary);
 }
 
 .claim-title {
-  font-size: 1.125rem;
+  font-size: var(--text-title-size);
   line-height: var(--text-title-line);
-  font-weight: var(--weight-semibold);
   letter-spacing: var(--tracking-heading);
-}
-
-.claim p,
-.proof-text p:not(.label),
-.flow-lead {
-  color: var(--color-ink-secondary);
-  text-wrap: pretty;
 }
 
 @media (min-width: 60em) {
   .claims {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-8);
-  }
-}
-
-/* ---- How money moves */
-
-.flow {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-}
-
-.flow-head {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  max-width: 44rem;
-}
-
-.flow-board {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-4);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-lg);
-  background: var(--color-bg-surface);
-  box-shadow: var(--shadow-card);
-}
-
-.flow-venues {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.flow-venue {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-  padding: var(--space-4);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-sunken);
-}
-
-.flow-venue-name {
-  font-size: var(--text-title-size);
-  line-height: var(--text-title-line);
-  font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-heading);
-}
-
-.flow-venue-text {
-  color: var(--color-ink-secondary);
-}
-
-.flow-meter {
-  /* Where on the track a venue liquidates; Flow.tsx draws to the same. */
-  --flow-limit: 84%;
-  display: grid;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-}
-
-.flow-bar {
-  display: grid;
-  grid-template-columns: 7.5rem minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-3);
-  font-size: var(--text-small-size);
-  line-height: var(--text-small-line);
-}
-
-.flow-bar-alone {
-  color: var(--color-ink-secondary);
-}
-
-.flow-bar-with {
-  font-weight: var(--weight-semibold);
-}
-
-/* The way to liquidation, left to right; its last part is where a venue liquidates. */
-.flow-track {
-  position: relative;
-  display: block;
-  height: 0.5rem;
-  border-radius: var(--radius-full);
-  background: linear-gradient(
-    to right,
-    var(--color-bg-hover) 0 var(--flow-limit),
-    var(--color-status-critical-tint) var(--flow-limit) 100%
-  );
-  box-shadow: inset 0 0 0 1px var(--color-border-subtle);
-}
-
-.flow-fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: var(--level);
-  border-radius: var(--radius-full);
-  background: var(--color-chart-context);
-  transition: width var(--duration-slow) var(--ease-standard);
-}
-
-.flow-bar-with .flow-fill {
-  background: var(--color-chart-subject);
-}
-
-/* A venue alone, past where it liquidates: the part of its bar inside that stretch. */
-.flow-fill.is-short {
-  background: linear-gradient(
-    to right,
-    var(--color-chart-context) 0 var(--safe),
-    var(--color-status-critical-mark) var(--safe) 100%
-  );
-}
-
-.flow-limit {
-  justify-self: end;
-  color: var(--color-ink-secondary);
-  font-family: var(--font-mono);
-  font-size: var(--text-caption-size);
-  line-height: var(--text-caption-line);
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
-}
-
-/* What moves between the venues, and which way: toward Kamino when prices fall. */
-.flow-pipe {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  min-height: 3.5rem;
-}
-
-/* Drawn pointing from Kamino to Phoenix: down a phone's column, right across a desk's row. */
-.flow-arrow {
-  width: 3rem;
-  height: 0.5rem;
-  fill: none;
-  stroke: var(--color-accent-fg);
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transform: rotate(90deg);
-  transition: transform var(--duration-slow) var(--ease-standard);
-}
-
-.is-fall .flow-arrow {
-  transform: rotate(270deg);
-}
-
-.flow-action {
-  font-size: 1.125rem;
-  line-height: var(--text-title-line);
-  font-weight: var(--weight-medium);
-  text-wrap: pretty;
-}
-
-@media (min-width: 60em) {
-  .flow-board {
-    gap: var(--space-6);
-    padding: var(--space-6);
-  }
-
-  .flow-venues {
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    align-items: stretch;
-    gap: var(--space-4);
-  }
-
-  .flow-venue {
-    padding: var(--space-6);
-  }
-
-  .flow-pipe {
-    flex-direction: column;
-    padding-inline: var(--space-2);
-  }
-
-  .flow-arrow {
-    width: 6rem;
-    height: 1rem;
-    transform: none;
-  }
-
-  .is-fall .flow-arrow {
-    transform: rotate(180deg);
+    gap: var(--space-12);
   }
 }
 
 /* ---- The crash test in two lines */
 
-.proof {
-  display: grid;
-  gap: var(--space-6);
-  padding: var(--space-6);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-lg);
-  background: var(--color-bg-surface);
-  box-shadow: var(--shadow-card);
-}
-
 .proof-text {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
   min-width: 0;
 }
 
@@ -771,39 +809,39 @@ main {
 }
 
 .proof-results {
-  display: grid;
-  gap: var(--space-2);
+  display: flex;
+  flex-direction: column;
   min-width: 0;
 }
 
+/* The two accounts one under the other, a hairline between them. */
 .proof-result {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-4);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-sunken);
+  padding-block: var(--space-4);
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.proof-result:first-child {
+  padding-top: 0;
+  border-top: 0;
 }
 
 .proof-result .status-line {
-  font-size: 1.125rem;
-  font-weight: var(--weight-semibold);
+  font-size: var(--text-title-size);
+  line-height: var(--text-title-line);
   letter-spacing: var(--tracking-heading);
+}
+
+/* A 16 px icon on the 28 px line. */
+.proof-result .status-line > .icon {
+  margin-top: 0.375rem;
 }
 
 .proof-result .note {
   /* Under the words, past the status icon. */
   padding-inline-start: calc(1rem + var(--space-2));
-}
-
-@media (min-width: 60em) {
-  .proof {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: center;
-    gap: var(--space-12);
-    padding: var(--space-8);
-  }
 }
 
 /* ---------------------------------------------------------------- Screens */
@@ -845,7 +883,7 @@ main {
 .look h2 {
   font-size: var(--text-title-size);
   line-height: var(--text-title-line);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-regular);
   letter-spacing: var(--tracking-heading);
 }
 
@@ -888,7 +926,7 @@ main {
 }
 
 .help-glossary dt {
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 
 /* ---- The owner's forms: what is asked, and beside it what signing changes */
@@ -913,11 +951,10 @@ fieldset.owner-form-asks {
   margin-top: var(--space-4);
 }
 
+/* What signing changes: a part of the page under its own line, as a card is. */
 .owner-form-outcome {
-  padding: var(--space-4);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-lg);
-  background: var(--color-bg-surface);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-ink-primary);
 }
 
 .amount-row {
@@ -965,24 +1002,26 @@ fieldset.owner-form-asks {
 .mode-list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* A row between hairlines, as an option of a choice is; the mode in force on a ground. */
 .mode-list li {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.mode-list li:last-child {
+  border-bottom: 1px solid var(--color-border-subtle);
 }
 
 .mode-list .is-current {
-  border-color: var(--color-border-control);
-  background: var(--color-bg-hover);
+  background: var(--color-accent-tint);
 }
 
 .mode-name {
@@ -990,7 +1029,7 @@ fieldset.owner-form-asks {
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-2);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 
 /* ---- Close everything */
@@ -1014,7 +1053,9 @@ fieldset.owner-form-asks {
 /* The run: the tool's own lines, kept as it writes them, indentation included. */
 .close-log {
   font-family: var(--font-mono);
-  font-size: var(--text-small-size);
+  font-size: var(--text-caption-size);
+  line-height: var(--text-small-line);
+  font-weight: var(--weight-regular);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   display: flex;
@@ -1036,7 +1077,7 @@ fieldset.owner-form-asks {
 
 .close-ask legend {
   padding: 0 var(--space-2) 0 0;
-  font-weight: 600;
+  font-weight: var(--weight-medium);
 }
 
 /* The autopilot's thresholds as a form: a group a row, its fields side by side. */
@@ -1056,7 +1097,7 @@ fieldset.owner-form-asks {
 
 .settings-group legend {
   padding: 0;
-  font-weight: 600;
+  font-weight: var(--weight-medium);
 }
 
 .settings-fields {
@@ -1084,7 +1125,7 @@ fieldset.owner-form-asks {
 }
 
 .settings-alone label {
-  font-weight: 600;
+  font-weight: var(--weight-medium);
 }
 
 .settings-alone .field {
@@ -1149,11 +1190,12 @@ fieldset.owner-form-asks {
   color: var(--color-ink-secondary);
   font-family: var(--font-mono);
   font-size: var(--text-caption-size);
+  font-weight: var(--weight-regular);
   line-height: 1;
 }
 
 .close-steps .step-label {
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-regular);
 }
 
 /* During the run: what's done, the step now, and what's next, each said by a tag too. */
@@ -1163,12 +1205,13 @@ fieldset.owner-form-asks {
 
 .close-steps .step-label .tag {
   margin-inline-start: var(--space-2);
-  font-weight: var(--weight-regular);
+  font-weight: var(--weight-light);
 }
 
 .close-steps li.is-done .close-step-number {
-  border-color: var(--color-status-good-mark);
-  color: var(--color-status-good-fg);
+  border-color: var(--color-accent-fill);
+  background: var(--color-accent-fill);
+  color: var(--color-accent-on-fill);
 }
 
 .close-steps li.is-now .close-step-number {
@@ -1185,25 +1228,25 @@ fieldset.owner-form-asks {
   margin-top: var(--space-2);
 }
 
-/* Two pages of one section: links, since each has an address. */
+/* Two pages of one section: links, since each has an address, drawn as a choice's segments. */
 .subnav {
   display: flex;
   align-self: flex-start;
   gap: var(--space-0-5);
-  padding: var(--space-0-5);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-sunken);
+  padding: 3px;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-full);
 }
 
 .subnav a {
   display: inline-flex;
   align-items: center;
   min-height: 2.5rem;
-  padding: var(--space-1) var(--space-4);
+  padding: var(--space-1) var(--space-5);
   border: 1px solid transparent;
-  border-radius: calc(var(--radius-md) - 3px);
+  border-radius: var(--radius-full);
   color: var(--color-ink-secondary);
+  font-weight: var(--weight-regular);
   text-decoration: none;
 }
 
@@ -1211,13 +1254,10 @@ fieldset.owner-form-asks {
   color: var(--color-ink-primary);
 }
 
-/* The page shown: raised, in the ink and bold, as the chosen part of a segmented control. */
+/* The page shown: filled with the ink, as the chosen part of a segmented control. */
 .subnav a[aria-current="page"] {
-  border-color: var(--color-border-subtle);
-  background: var(--color-bg-raised);
-  box-shadow: var(--shadow-raised);
-  color: var(--color-ink-primary);
-  font-weight: var(--weight-semibold);
+  background: var(--color-accent-fill);
+  color: var(--color-accent-on-fill);
 }
 
 @media (forced-colors: active) {
@@ -1236,7 +1276,8 @@ fieldset.owner-form-asks {
 .check-field {
   width: 100%;
   text-align: start;
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-mono);
+  font-size: var(--text-small-size);
 }
 
 .check-found {
@@ -1285,7 +1326,7 @@ fieldset.owner-form-asks {
   flex: none;
   width: 1rem;
   height: 0;
-  border-top: 2px solid var(--color-ink-primary);
+  border-top: 1.5px solid var(--color-ink-primary);
 }
 
 .crash-key-acted,
@@ -1294,7 +1335,7 @@ fieldset.owner-form-asks {
   width: 0;
   height: 0.875rem;
   border-top: 0;
-  border-inline-start: 2px solid var(--color-accent-fg);
+  border-inline-start: 2px solid var(--color-chart-subject);
 }
 
 .crash-key-liquidation {
@@ -1329,13 +1370,15 @@ fieldset.owner-form-asks {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-md);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-ink-primary);
 }
 
 .crash-verdict-title {
-  font-weight: var(--weight-semibold);
+  font-size: var(--text-title-size);
+  line-height: var(--text-title-line);
+  font-weight: var(--weight-regular);
+  letter-spacing: var(--tracking-heading);
 }
 
 .crash-plot {
@@ -1349,6 +1392,7 @@ fieldset.owner-form-asks {
   color: var(--color-ink-secondary);
   font-size: var(--text-caption-size);
   line-height: var(--text-caption-line);
+  font-weight: var(--weight-regular);
 }
 
 .crash-frame {
@@ -1360,11 +1404,11 @@ fieldset.owner-form-asks {
   position: absolute;
   left: 0;
   padding: 0 var(--space-1);
-  border-radius: var(--radius-sm);
-  background: var(--color-bg-raised);
+  background: var(--color-bg-page);
   color: var(--color-ink-secondary);
   font-size: var(--text-caption-size);
   line-height: var(--text-caption-line);
+  font-weight: var(--weight-regular);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1384,6 +1428,7 @@ fieldset.owner-form-asks {
   color: var(--color-ink-secondary);
   font-size: var(--text-caption-size);
   line-height: var(--text-caption-line);
+  font-weight: var(--weight-regular);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1397,15 +1442,15 @@ fieldset.owner-form-asks {
   grid-column: 1 / -1;
 }
 
-/* The whole history, dim; over it, bright, what has played so far. */
+/* The whole history, a hairline; over it, in the ink, what has played so far. */
 .crash-line {
-  stroke: var(--color-chart-axis);
-  stroke-width: 1.5;
+  stroke: var(--color-chart-context);
+  stroke-width: 1;
 }
 
 .crash-line.is-played {
   stroke: var(--color-ink-primary);
-  stroke-width: 2;
+  stroke-width: 1.5;
 }
 
 .crash-chart .crash-area {
@@ -1423,8 +1468,9 @@ fieldset.owner-form-asks {
   opacity: 0.35;
 }
 
+/* Where the autopilot moved money: the blue. */
 .crash-mark {
-  stroke: var(--color-accent-fg);
+  stroke: var(--color-chart-subject);
   stroke-width: 2;
 }
 
@@ -1455,7 +1501,6 @@ fieldset.owner-form-asks {
   flex: 1;
   min-width: 0;
   min-height: 2.75rem;
-  accent-color: var(--color-accent-fill);
 }
 
 .crash-events {
@@ -1493,31 +1538,22 @@ fieldset.owner-form-asks {
 
 /* ---- The overview's first word when something is happening (principle 5) */
 
+/* On its tone's ground under a line of the tone, as a banner is. */
 .attention {
   grid-column: 1 / -1;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-4) var(--space-5);
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--color-border-subtle);
-  border-inline-start-width: 4px;
-}
-
-.attention.tone-warning {
-  background: var(--color-status-warning-tint);
-  border-inline-start-color: var(--color-status-warning-mark);
-}
-
-.attention.tone-critical {
-  background: var(--color-status-critical-tint);
-  border-inline-start-color: var(--color-status-critical-mark);
+  border-top: 1px solid var(--tone-fg);
+  background: var(--tone-tint);
 }
 
 .attention-title {
   font-size: var(--text-title-size);
   line-height: var(--text-title-line);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-regular);
+  letter-spacing: var(--tracking-heading);
   color: var(--color-ink-primary);
 }
 
@@ -1533,11 +1569,11 @@ fieldset.owner-form-asks {
 }
 
 .attention-action {
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 
 .attention-next {
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-regular);
 }
 
 /* A link out of the app: its icon after the words. */
@@ -1672,21 +1708,6 @@ fieldset.owner-form-asks {
   }
 }
 
-/*
- * A field to type in reads as open: the card's own surface inside its border. The sunken
- * fill that buttons use when unavailable stays for a field that is locked. (The wallet
- * check's address field keeps its look until the landing is redone.)
- */
-.field:not(.check-field) {
-  background: var(--color-bg-surface);
-}
-
-.field:disabled {
-  background: var(--color-bg-sunken);
-  color: var(--color-ink-secondary);
-  cursor: not-allowed;
-}
-
 /* On a phone the two scenarios don't fit a line: one above the other, each a full row. */
 @media (max-width: 37.49em) {
   .crash-scenarios .choice-options {
@@ -1704,12 +1725,12 @@ fieldset.owner-form-asks {
 .problem-raw {
   margin: 0;
   padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
   background: var(--color-bg-sunken);
   color: var(--color-ink-secondary);
   font-family: var(--font-mono);
-  font-size: var(--text-small-size);
+  font-size: var(--text-caption-size);
   line-height: var(--text-small-line);
+  font-weight: var(--weight-regular);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -1739,22 +1760,20 @@ fieldset.owner-form-asks {
   }
 }
 
+/* A card's place: its line, fainter than a card's own, and its lines of text in gray. */
 .skeleton-card {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   min-height: 9rem;
-  padding: var(--space-4);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-lg);
-  background: var(--color-bg-surface);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border-subtle);
 }
 
 .skeleton-line {
   display: block;
   width: 80%;
   height: 0.75rem;
-  border-radius: var(--radius-sm);
   background: var(--color-bg-sunken);
   animation: skeleton 1.6s ease-in-out infinite alternate;
 }
@@ -1798,7 +1817,7 @@ fieldset.owner-form-asks {
   min-block-size: 2.75rem;
   margin-block: calc((1.5rem - 2.75rem) / 2);
   padding-inline-end: var(--space-2);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-regular);
 }
 
 /* A heading that takes focus rings its words, not the whole width of the column. */
@@ -1934,4 +1953,12 @@ a.hedge-tag:hover {
   height: 1.25rem;
   margin-block-start: 0.125rem;
   accent-color: var(--color-accent-fill);
+}
+
+/* The program's official address on the help page, in full. */
+.help-address {
+  font-family: var(--font-mono);
+  font-size: var(--text-small-size);
+  overflow-wrap: anywhere;
+  color: var(--color-ink-primary);
 }

@@ -37,6 +37,8 @@ export const entry = {
     en: "The collateral and the loan sit on Kamino, the hedge on Phoenix. A price move pushes them opposite ways: one venue runs short just as the other gains room.",
   },
   "home.flow.move.label": { ru: "Цена крипты", en: "Crypto’s price" },
+  "home.flow.pause.button": { ru: "Пауза", en: "Pause" },
+  "home.flow.play.button": { ru: "Пуск", en: "Play" },
   "home.flow.move.fall": { ru: "Падает", en: "Falls" },
   "home.flow.move.rise": { ru: "Растёт", en: "Rises" },
   "home.flow.kamino.role": { ru: "Залог и заём", en: "Collateral and loan" },
@@ -65,9 +67,10 @@ export const entry = {
     ru: "Crossfeed занимает под залог на Kamino и добавляет маржу на Phoenix.",
     en: "Crossfeed borrows against the collateral on Kamino and adds margin on Phoenix.",
   },
-  "home.flow.alone": { ru: "Без Crossfeed", en: "Alone" },
-  "home.flow.with": { ru: "С Crossfeed", en: "With Crossfeed" },
-  "home.flow.limit": { ru: "Ликвидация", en: "Liquidation" },
+  "home.flow.flat.action": {
+    ru: "У обеих площадок есть запас. Переносить нечего.",
+    en: "Both venues have room. Nothing needs to move.",
+  },
   "home.flow.note": {
     ru: "Это схема, а не расчёт. Настоящие числа счёта показывает его обзор.",
     en: "A sketch, not a calculation. An account’s overview shows its real numbers.",

@@ -69,7 +69,7 @@ describe("tokens.css", () => {
     const root = rule(":root");
     expect(root.get("--space-4")).toBe("1rem");
     expect(root.get("--space-0-5")).toBe("0.125rem");
-    expect(root.get("--text-hero-size")).toBe("3rem");
+    expect(root.get("--text-hero-size")).toBe("4.5rem");
     expect(css).toContain("@media (min-width: 37.5em)");
   });
 

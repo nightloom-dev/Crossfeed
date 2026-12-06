@@ -20,25 +20,34 @@ export type Health = keyof typeof HEALTH_TONES;
 /**
  * Every color role, in the order the documentation lists them.
  *
- * - `bg.*`: backgrounds. `raised` is for dialogs, menus and popovers; `sunken` for
- *   inputs and table headers; `hover` for the hovered row or quiet button.
+ * - `bg.*`: backgrounds. On the light theme the page, its sections and what floats over
+ *   them are the same white: hairlines separate them, not fills. `raised` is for dialogs,
+ *   menus and popovers; `sunken` for what is locked or set apart; `hover` for the hovered
+ *   row or quiet button.
  * - `ink.*`: text and icons that carry no status. `disabled` still clears 3:1, because
  *   a disabled action always says why it is unavailable.
  * - `border.subtle` separates (cards, dividers); `border.control` outlines what can be
  *   operated (inputs, checkboxes, secondary buttons) and clears 3:1.
- * - `accent.*`: the primary action, links, selection. `fill` is the strongest neutral of
- *   its theme (near black on light, near white on dark), so the one primary action of a
- *   screen stands out by contrast and color stays free for links, data and status;
- *   `onFill` is text on `fill`; `fg` and `tint` are the blue of links and selection.
- * - `status.<tone>.mark`: a data mark showing state, such as a meter fill. Never alone:
+ * - `accent.*`: the primary action, links, selection. `fill` is the ink of its theme (near
+ *   black on light, near white on dark), and so are `fg`, the color of links and of what is
+ *   chosen, and `tint`, a neutral ground: what can be operated is told by its shape and its
+ *   underline, never by a color. `fillHover` and `fillPressed` are the blue: the primary
+ *   action takes it under the pointer. `onFill` is text on any of the three fills.
+ * - `status.<tone>.mark`: a data mark showing state, such as a meter's risky end. Never alone:
  *   a mark always sits next to the status icon and word, so it has no contrast
  *   requirement, but the marks must stay apart from each other (`requirements.ts`).
  * - `status.<tone>.fg`: the status icon, and text in the status color where a component
  *   needs it. Clears 4.5:1 on every background and on its own tint.
  * - `status.<tone>.tint`: the background of a banner or badge of that tone.
  * - `chart.*`: `subject` is what a chart is about (the portfolio with Ballast, money that
- *   earns), `context` the rest; `reference` marks thresholds and "now"; `band` shades
- *   the autopilot's band.
+ *   earns, money on its way between the venues), `context` the rest; `reference` marks
+ *   thresholds and "now"; `band` shades the autopilot's band.
+ *
+ * Blue means one thing: money in motion and what the autopilot does about it. It is the
+ * color of `chart.subject`, of the `info` tone, of the focus ring and of the primary action
+ * under the pointer, and of nothing else. "In order" (`status.good.*`) has no color: a
+ * healthy account is drawn in ink and gray, and amber, orange and red appear only when
+ * something needs attention.
  */
 export const COLOR_ROLES = [
   "bg.page",
@@ -96,26 +105,26 @@ export type ThemeName = (typeof THEMES)[number];
 export type Theme = Readonly<Record<ColorRole, PaletteName>>;
 
 const light: Theme = {
-  "bg.page": "gray-25",
+  "bg.page": "gray-0",
   "bg.surface": "gray-0",
   "bg.raised": "gray-0",
   "bg.sunken": "gray-50",
   "bg.hover": "gray-50",
-  "ink.primary": "gray-900",
+  "ink.primary": "gray-950",
   "ink.secondary": "gray-600",
   "ink.disabled": "gray-400",
   "border.subtle": "gray-100",
-  "border.control": "gray-400",
-  "accent.fill": "gray-900",
-  "accent.fillHover": "gray-800",
-  "accent.fillPressed": "gray-700",
+  "border.control": "gray-500",
+  "accent.fill": "gray-950",
+  "accent.fillHover": "blue-600",
+  "accent.fillPressed": "blue-700",
   "accent.onFill": "gray-0",
-  "accent.fg": "blue-550",
-  "accent.tint": "blue-50",
-  "focus.ring": "blue-550",
-  "status.good.mark": "green-500",
-  "status.good.fg": "green-800",
-  "status.good.tint": "green-50",
+  "accent.fg": "gray-950",
+  "accent.tint": "gray-50",
+  "focus.ring": "blue-600",
+  "status.good.mark": "gray-500",
+  "status.good.fg": "gray-950",
+  "status.good.tint": "gray-50",
   "status.warning.mark": "amber-400",
   "status.warning.fg": "amber-800",
   "status.warning.tint": "amber-50",
@@ -125,10 +134,10 @@ const light: Theme = {
   "status.critical.mark": "red-600",
   "status.critical.fg": "red-700",
   "status.critical.tint": "red-50",
-  "status.info.mark": "blue-450",
-  "status.info.fg": "blue-550",
+  "status.info.mark": "blue-600",
+  "status.info.fg": "blue-600",
   "status.info.tint": "blue-50",
-  "chart.subject": "blue-450",
+  "chart.subject": "blue-600",
   "chart.context": "gray-400",
   "chart.reference": "gray-600",
   "chart.grid": "gray-100",
@@ -137,9 +146,9 @@ const light: Theme = {
 };
 
 /**
- * Dark is chosen, not inverted: surfaces get lighter as they rise, the primary button
- * is light with dark text, and status marks stay the same (status never follows
- * the theme) while their foregrounds get lighter.
+ * Dark is chosen, not inverted: the page is the light theme's ink, surfaces get lighter as
+ * they rise, the primary button is light with dark text, and status marks stay the same
+ * (status never follows the theme) while their foregrounds get lighter.
  */
 const dark: Theme = {
   "bg.page": "gray-950",
@@ -147,21 +156,21 @@ const dark: Theme = {
   "bg.raised": "gray-875",
   "bg.sunken": "gray-950",
   "bg.hover": "gray-850",
-  "ink.primary": "gray-75",
+  "ink.primary": "gray-50",
   "ink.secondary": "gray-300",
   "ink.disabled": "gray-500",
   "border.subtle": "gray-800",
   "border.control": "gray-500",
-  "accent.fill": "gray-75",
-  "accent.fillHover": "gray-0",
-  "accent.fillPressed": "gray-200",
+  "accent.fill": "gray-50",
+  "accent.fillHover": "blue-300",
+  "accent.fillPressed": "blue-400",
   "accent.onFill": "gray-950",
-  "accent.fg": "blue-300",
-  "accent.tint": "blue-950",
+  "accent.fg": "gray-50",
+  "accent.tint": "gray-850",
   "focus.ring": "blue-300",
-  "status.good.mark": "green-500",
-  "status.good.fg": "green-300",
-  "status.good.tint": "green-950",
+  "status.good.mark": "gray-500",
+  "status.good.fg": "gray-50",
+  "status.good.tint": "gray-850",
   "status.warning.mark": "amber-400",
   "status.warning.fg": "amber-400",
   "status.warning.tint": "amber-950",
@@ -191,11 +200,11 @@ export function color(theme: ThemeName, role: ColorRole): Hex {
 
 /** Values that are not palette colors: shadows and the dialog scrim. */
 export interface Effects {
-  /** A card's edge: a soft drop on light, a lit upper edge on dark. */
+  /** A card's edge. Cards are drawn with a hairline, so there is none. */
   readonly shadowCard: string;
-  /** Cards that lift off the page: menus, popovers. */
+  /** What lifts off the page a little: the chosen part of a segmented control, a menu. */
   readonly shadowRaised: string;
-  /** Dialogs and sheets. */
+  /** Dialogs, sheets and popovers: under their own hairline, a soft drop. */
   readonly shadowOverlay: string;
   /** The layer behind a dialog. */
   readonly scrim: string;
@@ -203,15 +212,15 @@ export interface Effects {
 
 export const effects: Readonly<Record<ThemeName, Effects>> = {
   light: {
-    shadowCard: "0 1px 2px rgb(8 11 17 / 0.04), 0 1px 1px rgb(8 11 17 / 0.03)",
-    shadowRaised: "0 1px 2px rgb(0 0 0 / 0.06), 0 2px 8px rgb(0 0 0 / 0.06)",
-    shadowOverlay: "0 8px 32px rgb(0 0 0 / 0.16)",
-    scrim: "rgb(11 11 11 / 0.4)",
+    shadowCard: "none",
+    shadowRaised: "0 1px 2px rgb(13 18 32 / 0.08)",
+    shadowOverlay: "0 16px 40px -16px rgb(13 18 32 / 0.28)",
+    scrim: "rgb(13 18 32 / 0.36)",
   },
   dark: {
-    shadowCard: "inset 0 1px 0 rgb(255 255 255 / 0.04)",
+    shadowCard: "none",
     shadowRaised: "0 1px 2px rgb(0 0 0 / 0.5)",
-    shadowOverlay: "0 8px 32px rgb(0 0 0 / 0.6)",
+    shadowOverlay: "0 16px 40px -16px rgb(0 0 0 / 0.7)",
     scrim: "rgb(0 0 0 / 0.6)",
   },
 };

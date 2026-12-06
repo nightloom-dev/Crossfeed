@@ -1,6 +1,7 @@
 /*
  * The typefaces, served by the app itself: no request leaves for a font host. An app
  * imports this file next to the tokens; without it the tokens' system fonts stand in.
+ * The monospace comes with its width axis: it is set narrower than it is drawn (`app.css`).
  */
-@import "@fontsource-variable/manrope/index.css";
-@import "@fontsource-variable/jetbrains-mono/index.css";
+@import "@fontsource-variable/geologica/index.css";
+@import "@fontsource-variable/martian-mono/wdth.css";

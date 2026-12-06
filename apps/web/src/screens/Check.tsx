@@ -62,72 +62,69 @@ export function Home({ go }: { readonly go: Go }) {
 
   return (
     <div className="landing">
-      <div className="landing-backdrop" aria-hidden="true" />
       <section className="landing-hero">
         <div className="landing-pitch">
           <p className="eyebrow">{i18n.t("home.eyebrow")}</p>
           <Title className="landing-title">{i18n.t("home.title")}</Title>
           <p className="landing-lead">{i18n.t("app.tagline")}</p>
-          <form className="landing-form" onSubmit={submit} noValidate>
-            <label className="label" htmlFor={fieldId}>
-              {i18n.t("check.title")}
-            </label>
-            <div className="landing-field">
-              <input
-                id={fieldId}
-                type="text"
-                className={`field check-field${invalid ? " is-invalid" : ""}`}
-                autoComplete="off"
-                spellCheck={false}
-                placeholder={i18n.t("check.address.label")}
-                value={text}
-                aria-invalid={invalid || undefined}
-                aria-describedby={invalid ? `${errorId} ${hintId}` : hintId}
-                onChange={(event) => {
-                  setText(event.target.value);
-                  setInvalid(false);
-                }}
-              />
-              <Button variant="primary" type="submit" onClick={() => {}}>
-                {i18n.t("check.submit.button")}
-              </Button>
-            </div>
-            {invalid ? (
-              <p id={errorId} className="field-error tone-critical" role="alert">
-                {i18n.t("check.address.invalid")}
-              </p>
-            ) : null}
-            <p id={hintId} className="note">
-              {i18n.t("check.body")}
-            </p>
-            <div className="actions">
-              <Button onClick={() => go({ screen: "check", wallet: EXAMPLE })}>
-                {i18n.t("check.demo.button")}
-              </Button>
-              <Button variant="quiet" onClick={() => go({ screen: "account", account: EXAMPLE })}>
-                {i18n.t("account.demo.button")}
-              </Button>
-            </div>
-          </form>
         </div>
-        <ExampleFigure />
+        <form className="landing-form" onSubmit={submit} noValidate>
+          <label className="label" htmlFor={fieldId}>
+            {i18n.t("check.title")}
+          </label>
+          <div className="landing-field">
+            <input
+              id={fieldId}
+              type="text"
+              className={`field check-field${invalid ? " is-invalid" : ""}`}
+              autoComplete="off"
+              spellCheck={false}
+              placeholder={i18n.t("check.address.label")}
+              value={text}
+              aria-invalid={invalid || undefined}
+              aria-describedby={invalid ? `${errorId} ${hintId}` : hintId}
+              onChange={(event) => {
+                setText(event.target.value);
+                setInvalid(false);
+              }}
+            />
+            <Button variant="primary" type="submit" onClick={() => {}}>
+              {i18n.t("check.submit.button")}
+            </Button>
+          </div>
+          {invalid ? (
+            <p id={errorId} className="field-error tone-critical" role="alert">
+              {i18n.t("check.address.invalid")}
+            </p>
+          ) : null}
+          <p id={hintId} className="note">
+            {i18n.t("check.body")}
+          </p>
+          <div className="actions">
+            <Button onClick={() => go({ screen: "check", wallet: EXAMPLE })}>
+              {i18n.t("check.demo.button")}
+            </Button>
+            <Button variant="quiet" onClick={() => go({ screen: "account", account: EXAMPLE })}>
+              {i18n.t("account.demo.button")}
+            </Button>
+          </div>
+        </form>
       </section>
       <Flow />
+      <ExampleFigure />
       <section className="home-section" aria-labelledby={howId}>
         <h2 id={howId} className="section-title">
           {i18n.t("home.how.title")}
         </h2>
-        <ol className="claims">
-          {CLAIMS.map((claim, i) => (
+        {/* Three statements, in no order: a list, unnumbered. */}
+        <ul className="claims">
+          {CLAIMS.map((claim) => (
             <li key={claim} className="claim">
-              <span className="label" aria-hidden="true">
-                {String(i + 1).padStart(2, "0")}
-              </span>
               <h3 className="claim-title">{i18n.t(`home.claim.${claim}.title`)}</h3>
               <p>{i18n.t(`home.claim.${claim}.body`)}</p>
             </li>
           ))}
-        </ol>
+        </ul>
       </section>
       <Proof go={go} />
     </div>
@@ -269,9 +266,14 @@ function Proof({ go }: { readonly go: Go }) {
   );
 }
 
-/** The example account's headroom, the overview's figure in short: the product at a glance. */
+/**
+ * The example account's headroom, the overview's figure in short: the product at a glance.
+ * The two figures and what they are an example of, and beside them the same portfolio with
+ * Crossfeed and on each venue alone.
+ */
 function ExampleFigure() {
   const i18n = useI18n();
+  const titleId = useId();
   const example = useAccount(EXAMPLE);
   const state = example.status === "done" ? example.account.state : null;
   if (state === null) {
@@ -280,31 +282,34 @@ function ExampleFigure() {
   const { headroom } = state.protect.risk;
   const words = headroomWords(headroom, i18n);
   return (
-    <figure className="landing-example">
-      <Card title={i18n.t("headroom.title")} className="card-headroom">
-        <div className="headroom">
-          <p className="hero" aria-hidden="true">
-            <span className="hero-part">
-              <span className="hero-label">{i18n.t("headroom.fall.label")}</span>
-              <span className="nowrap">{words.fall}</span>
-            </span>
-            <span className="hero-part">
-              <span className="hero-label">{i18n.t("headroom.rise.label")}</span>
-              <span className="nowrap">{words.rise}</span>
-            </span>
-          </p>
-          <p className="headroom-summary">{words.summary}</p>
-          <HeadroomChart headroom={headroom} marker={null} stale={false} />
-        </div>
+    <section className="landing-example" aria-labelledby={titleId}>
+      <div className="landing-example-figure">
+        <h2 id={titleId} className="label">
+          {i18n.t("headroom.title")}
+        </h2>
+        <p className="hero" aria-hidden="true">
+          <span className="hero-part">
+            <span className="hero-label">{i18n.t("headroom.fall.label")}</span>
+            <span className="nowrap">{words.fall}</span>
+          </span>
+          <span className="hero-part">
+            <span className="hero-label">{i18n.t("headroom.rise.label")}</span>
+            <span className="nowrap">{words.rise}</span>
+          </span>
+        </p>
+        <p className="headroom-summary">{words.summary}</p>
+        <p className="note">
+          {i18n.t("home.example.caption", {
+            strategy: i18n.t("strategy.hedgedJlp.name"),
+            capital: i18n.usd(EXAMPLE_CAPITAL),
+          })}
+        </p>
+      </div>
+      <div className="landing-example-chart">
+        <HeadroomChart headroom={headroom} marker={null} stale={false} />
         <p>{words.compare}</p>
-      </Card>
-      <figcaption className="note">
-        {i18n.t("home.example.caption", {
-          strategy: i18n.t("strategy.hedgedJlp.name"),
-          capital: i18n.usd(EXAMPLE_CAPITAL),
-        })}
-      </figcaption>
-    </figure>
+      </div>
+    </section>
   );
 }
 
