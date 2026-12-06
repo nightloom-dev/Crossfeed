@@ -92,7 +92,8 @@ export function FigureCards({
                 </strong>{" "}
                 <span className="secondary">
                   {i18n.t("account.netValue.close.costs", {
-                    costs: i18n.usd(close.costs, { precision: "whole" }),
+                    // Costs round up, as on the closing screen: never less than they will be.
+                    costs: i18n.usd(close.costs, { rounding: "awayFromZero", precision: "whole" }),
                   })}
                 </span>
               </span>

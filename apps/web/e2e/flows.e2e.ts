@@ -30,6 +30,11 @@ test("the home page leads to the example account, and its sections to each other
   }
   await page.goBack();
   await expect(page.locator("#screen-title")).toHaveText("History");
+
+  // The example's way forward: an account of one's own, after a wallet.
+  await nav.getByRole("link", { name: "Overview" }).click();
+  await page.getByRole("button", { name: "Create your account" }).click();
+  await expect(page).toHaveURL(/\/connect$/u);
 });
 
 test("the autopilot's card leads to its actions in the history, each with why", async ({

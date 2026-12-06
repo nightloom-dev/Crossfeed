@@ -67,6 +67,13 @@ export function AccountOverview({ account, go }: { readonly account: Named; read
               {i18n.t("funds.withdraw.button")}
             </Button>
           </div>
+        ) : account === EXAMPLE ? (
+          // The example's way forward: an account of one's own (`/new` asks for a wallet first).
+          <div className="actions">
+            <Button variant="primary" onClick={() => go({ screen: "new" })}>
+              {i18n.t("account.demo.create.button")}
+            </Button>
+          </div>
         ) : null}
       </div>
       {account === EXAMPLE ? (
@@ -143,16 +150,7 @@ function Read({
               {i18n.t("account.netValue.close.link")}
             </RouteLink>
           }
-          since={
-            account === EXAMPLE ? null : (
-              <>
-                {i18n.t("account.netValue.since.note")}{" "}
-                <RouteLink to={{ screen: "account", account, page: "history" }} go={go}>
-                  {i18n.t("account.netValue.since.link")}
-                </RouteLink>
-              </>
-            )
-          }
+          since={null}
           rebalanceLink={
             account === EXAMPLE ? null : (
               <RouteLink

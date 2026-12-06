@@ -114,8 +114,8 @@ export const autopilot = {
   "autopilot.lastAction": { ru: "Последнее действие: {ago}", en: "Last action: {ago}" },
   "autopilot.noActions": { ru: "Пока ничего не делал", en: "No actions yet" },
   "autopilot.idle.body": {
-    ru: "Автопилоту сейчас делать нечего.",
-    en: "The autopilot has nothing to do now.",
+    ru: "Делать сейчас нечего: обе площадки в пределах его настроек.",
+    en: "Nothing to do now: both venues are within its settings.",
   },
   "autopilot.actingNow.label": { ru: "Сейчас", en: "Acting now" },
   "autopilot.manage.button": { ru: "Режим и настройки", en: "Mode and settings" },

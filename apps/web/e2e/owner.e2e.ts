@@ -231,7 +231,9 @@ test("the overview says what the autopilot does now, why, and what it changes", 
   await serve(page, chain);
   await open(page, `/account/${chain.account}`);
   const autopilot = page.locator(".card-autopilot");
-  await expect(autopilot.getByText("The autopilot has nothing to do now.")).toBeVisible();
+  await expect(
+    autopilot.getByText("Nothing to do now: both venues are within its settings."),
+  ).toBeVisible();
 
   // $700 of margin over $140 of maintenance is 500%, under the account's 600% minimum.
   await page.unrouteAll();

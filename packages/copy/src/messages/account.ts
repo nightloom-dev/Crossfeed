@@ -118,12 +118,12 @@ export const account = {
     en: "How far crypto can move while moving USDC between Kamino and Phoenix keeps both venues safe.",
   },
   "headroom.legend.cut": {
-    ru: "● — ликвидация; ○ в строке Crossfeed — место, где автопилот начинает закрывать часть хеджа: ликвидации там нет. Стрелка до края шкалы — в эту сторону ликвидации нет вовсе.",
-    en: "● marks liquidation; ○ on the Crossfeed row marks where the autopilot starts closing part of the hedge: nothing is liquidated there. An arrow to the edge of the scale: that side never liquidates.",
+    ru: "● — ликвидация; ○ в строке Crossfeed — место, где автопилот начинает закрывать часть хеджа: ликвидации там нет. Стрелка до края шкалы — в эту сторону ликвидации нет на всём пути до ±90\u00a0%.",
+    en: "● marks liquidation; ○ on the Crossfeed row marks where the autopilot starts closing part of the hedge: nothing is liquidated there. An arrow to the edge of the scale: no liquidation on that side all the way to ±90%.",
   },
   "headroom.legend": {
-    ru: "● — ликвидация; стрелка до края шкалы — в эту сторону ликвидации нет вовсе.",
-    en: "● marks liquidation; an arrow to the edge of the scale: that side never liquidates.",
+    ru: "● — ликвидация; стрелка до края шкалы — в эту сторону ликвидации нет на всём пути до ±90\u00a0%.",
+    en: "● marks liquidation; an arrow to the edge of the scale: no liquidation on that side all the way to ±90%.",
   },
   "headroom.card.summary": {
     ru: "Запас хода: {fall} при падении, {rise} при росте.",
@@ -293,14 +293,6 @@ export const account = {
     ru: "Стоимость всего на счёте за вычетом долга.",
     en: "Everything in the account minus debt.",
   },
-  "account.netValue.since.note": {
-    ru: "Изменение с открытия сайт пока не считает. Каждое пополнение и вывод есть в истории.",
-    en: "Change since you opened isn’t tracked yet. Every deposit and withdrawal is in your history.",
-  },
-  "account.netValue.since.link": {
-    ru: "Открыть историю",
-    en: "Open history",
-  },
   "attention.result.acting.body": {
     ru: "{metric} после этого: {after}.",
     en: "This brings {metric} to {after}.",
@@ -373,6 +365,7 @@ export const account = {
     ru: "Пример, а не чей-то счёт: «{strategy}» с плечом 2× на {capital}. Цены условные.",
     en: "An example, not anyone’s account: {strategy} at 2× on {capital}. Prices are illustrative.",
   },
+  "account.demo.create.button": { ru: "Создать свой счёт", en: "Create your account" },
   "account.demo.atOne.note": {
     ru: "Сейчас стратегия открывается только с плечом 1×: ≈ {atOne} годовых при тех же ставках, а не ≈ {atTwo}.",
     en: "Today the strategy opens only at 1×: ≈ {atOne} a year at the same rates, not ≈ {atTwo}.",
