@@ -157,7 +157,7 @@ test("the crash test shows the plain account liquidated in the invented rise, an
   await slider.fill(await slider.getAttribute("max").then((max) => max ?? "0"));
   const row = page.getByRole("row", { name: /Liquidations/u });
   await expect(row.getByRole("cell").nth(0)).toHaveText("1 liquidation");
-  await expect(row.getByRole("cell").nth(1)).toHaveText("None");
+  await expect(row.getByRole("cell").nth(1)).toHaveText("none");
   await expect(page.locator(".crash-verdict")).toContainText("Phoenix liquidated it");
 });
 

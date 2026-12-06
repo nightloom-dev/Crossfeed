@@ -156,7 +156,7 @@ export const entry = {
   "crashTest.guarded.title": { ru: "С хеджем и Crossfeed", en: "Hedged, with Crossfeed" },
   "crashTest.row.hedge": { ru: "Хедж", en: "Hedge" },
   "crashTest.hedge.share": { ru: "{share} крипты в JLP", en: "{share} of JLP’s crypto" },
-  "crashTest.hedge.none": { ru: "Хеджа нет", en: "No hedge" },
+  "crashTest.hedge.none": { ru: "хеджа нет", en: "no hedge" },
   "crashTest.unhedged.body": {
     ru: "После ликвидации он остался без хеджа: вернись цены к началу, у него было бы {back}. Сейчас у него {now} лишь потому, что цены продолжили расти.",
     en: "Liquidation left it without a hedge: at the starting prices it would have {back}. It has {now} only because prices kept rising.",
@@ -179,8 +179,8 @@ export const entry = {
     en: "{venue} liquidated its hedge {moment}: a {cost} penalty, and from then on it moved with crypto.",
   },
   "crashTest.closest.liquidated": {
-    ru: "Ликвидирован {moment}",
-    en: "Liquidated {moment}",
+    ru: "ликвидирован {moment}",
+    en: "liquidated {moment}",
   },
   "crashTest.verdict.same.note": {
     ru: "В этот день хватило одного хеджа, и оба счёта уцелели. Разница с автопилотом видна на движении сильнее: посмотрите смоделированный рост.",
@@ -211,7 +211,7 @@ export const entry = {
     en: "See an example account",
   },
   "crashTest.at": { ru: "в {moment}", en: "at {moment}" },
-  "crashTest.liquidations.none": { ru: "Не было", en: "None" },
+  "crashTest.liquidations.none": { ru: "не было", en: "none" },
   "crashTest.liquidations.count": {
     ru: "{count, plural, one {# ликвидация} few {# ликвидации} many {# ликвидаций} other {# ликвидации}}",
     en: "{count, plural, one {# liquidation} other {# liquidations}}",
@@ -437,8 +437,8 @@ export const entry = {
     en: "Net value after a {fall} fall",
   },
   "check.table.value.value": {
-    ru: "≈ {amount}",
-    en: "≈ {amount}",
+    ru: "≈\u00a0{amount}",
+    en: "≈\u00a0{amount}",
   },
   "check.table.value.liquidated": {
     ru: "ликвидирован",
@@ -449,12 +449,12 @@ export const entry = {
     en: "Income at example rates",
   },
   "check.table.income.value": {
-    ru: "≈ {amount} в год (−{less})",
-    en: "≈ {amount} a year (−{less})",
+    ru: "≈\u00a0{amount} в год (−{less})",
+    en: "≈\u00a0{amount} a year (−{less})",
   },
   "check.table.income.more": {
-    ru: "≈ {amount} в год (+{more})",
-    en: "≈ {amount} a year (+{more})",
+    ru: "≈\u00a0{amount} в год (+{more})",
+    en: "≈\u00a0{amount} a year (+{more})",
   },
   "check.table.income.today": {
     ru: "{amount} в год",
@@ -483,12 +483,12 @@ export const entry = {
     en: "What Crossfeed opens today with the same {capital} of your own money: Hedged JLP at 1×, at its default settings. Kamino lends only the hedge’s margin, so the account holds less JLP than your wallet does now: 2× isn’t available yet.",
   },
   "check.result.hedge.reduced": {
-    ru: "Большая часть этой безопасности — от меньшего займа: те же {capital} в JLP без займа тоже не ликвидировали бы, но они падали бы вместе с криптой, до ≈ {unhedged} при падении на {fall}. Crossfeed добавляет хедж: при том же падении на счёте остаётся ≈ {hedged}, а автопилот держит хедж живым.",
-    en: "Most of this safety comes from the smaller loan: the same {capital} of JLP with no loan wouldn’t be liquidated either, but it would fall with crypto, to ≈ {unhedged} on a {fall} fall. What Crossfeed adds is the hedge: on the same fall the account keeps ≈ {hedged}, and the autopilot keeps the hedge alive.",
+    ru: "Большая часть этой безопасности — от меньшего займа: те же {capital} в JLP без займа тоже не ликвидировали бы, но они падали бы вместе с криптой, до ≈\u00a0{unhedged} при падении на {fall}. Crossfeed добавляет хедж: при том же падении на счёте остаётся ≈\u00a0{hedged}, а автопилот держит хедж живым.",
+    en: "Most of this safety comes from the smaller loan: the same {capital} of JLP with no loan wouldn’t be liquidated either, but it would fall with crypto, to ≈\u00a0{unhedged} on a {fall} fall. What Crossfeed adds is the hedge: on the same fall the account keeps ≈\u00a0{hedged}, and the autopilot keeps the hedge alive.",
   },
   "check.result.hedge.same": {
-    ru: "Без хеджа те же {capital} в JLP падали бы вместе с криптой, до ≈ {unhedged} при падении на {fall}. С хеджем на счёте остаётся ≈ {hedged}, а автопилот держит хедж живым.",
-    en: "Unhedged, the same {capital} of JLP would fall with crypto, to ≈ {unhedged} on a {fall} fall. Hedged, the account keeps ≈ {hedged}, and the autopilot keeps the hedge alive.",
+    ru: "Без хеджа те же {capital} в JLP падали бы вместе с криптой, до ≈\u00a0{unhedged} при падении на {fall}. С хеджем на счёте остаётся ≈\u00a0{hedged}, а автопилот держит хедж живым.",
+    en: "Unhedged, the same {capital} of JLP would fall with crypto, to ≈\u00a0{unhedged} on a {fall} fall. Hedged, the account keeps ≈\u00a0{hedged}, and the autopilot keeps the hedge alive.",
   },
   "check.result.withBallast.title": {
     ru: "Портфель с Crossfeed, плечо 1×",

@@ -162,6 +162,12 @@ export interface Tick {
 /** Pixels kept clear between two tick labels. */
 export const TICK_GAP = 8;
 
+/**
+ * More room beside an end's label: aligned inward, it would otherwise sit closer to its
+ * neighbour than the other labels sit to theirs, and the scale looks crowded at its ends.
+ */
+const END_GAP = 10;
+
 /** How wide a label is drawn, in pixels. */
 export type LabelWidth = (label: string) => number;
 
@@ -193,7 +199,8 @@ export function ticksFor(
     const left = tick.at <= 0 ? x : tick.at >= 100 ? x - extent : x - extent / 2;
     const right = left + extent;
     if (taken.every(([from, to]) => right + TICK_GAP <= from || to + TICK_GAP <= left)) {
-      taken.push([left, right]);
+      const pad = tick.at <= 0 || tick.at >= 100 ? END_GAP : 0;
+      taken.push([left - pad, right + pad]);
       shown.add(tick.move);
     }
   }

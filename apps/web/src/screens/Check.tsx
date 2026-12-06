@@ -369,7 +369,7 @@ export function CheckResult({
     <>
       <Title>{i18n.t("check.result.title")}</Title>
       {wallet === EXAMPLE ? (
-        <p>
+        <p className="screen-text">
           {i18n.t("check.demo.note", {
             jlp: i18n.usd(EXAMPLE_JLP),
             debt: i18n.usd(EXAMPLE_DEBT),
@@ -381,7 +381,7 @@ export function CheckResult({
       )}
       {account === null ? null : (
         // What the account holds isn't the wallet's: the check would read it as empty.
-        <Card title={i18n.t("check.owns.title")}>
+        <Card title={i18n.t("check.owns.title")} className="screen-text">
           <p>{i18n.t("check.owns.body")}</p>
           <div className="actions">
             <Button variant="primary" onClick={() => go({ screen: "account", account })}>

@@ -269,7 +269,7 @@ test("the overview's yield is at today's rates, each named with its venue", asyn
     ),
   ).toBeVisible();
   // The loan's rate in where the money is: Kamino's, not the example's.
-  await expect(page.locator(".card-money").getByText("≈ 5.2% a year")).toBeVisible();
+  await expect(page.locator(".card-money").getByText("≈\u00a05.2% a year")).toBeVisible();
 });
 
 test("rates a venue didn't give leave the yield an example, and say so", async ({ page }) => {

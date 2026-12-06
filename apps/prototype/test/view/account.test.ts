@@ -102,7 +102,7 @@ describe("where the money is", () => {
     expect(shares).toBeGreaterThan(99.9);
     expect(shares).toBeLessThanOrEqual(100);
     expect(money.debt.amount).toMatch(/^−\$24,4/u);
-    expect(money.debt.rate).toBe("≈ 8.5% a year");
+    expect(money.debt.rate).toBe("≈\u00a08.5% a year");
     expect(money.earningShare).toMatch(
       /^\$[\d,]+ is earning yield, 201% of net value: the loan is invested too\.$/u,
     );

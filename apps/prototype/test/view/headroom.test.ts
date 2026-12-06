@@ -106,6 +106,13 @@ describe("headroom ticks", () => {
     expect(shownLabels(ticks)).toEqual(["−100%", "−50%", "0%", "+50%", "+100%"]);
   });
 
+  it("keep more room beside an end's label: crowded there, the scale goes every 50%", () => {
+    // 621 px, every 20%: "−100%" takes 0–40 px, aligned inward; "−80%" starts at 53 px, 13 px
+    // from it. Far enough for two middle labels, too close beside an end.
+    const { axis } = scaleFor(movesOf(bounds), 621, widthOf, en);
+    expect(axis).toEqual(axisFor(movesOf(bounds), NARROW_TICK));
+  });
+
   it("leave out a label that would touch its neighbour, but keep the tick", () => {
     // 254 px: "−100%" takes 0–40 px, aligned inward; "−50%", centred at 63.5 px, would start
     // at 47.5 px, closer than the gap.

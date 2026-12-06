@@ -248,6 +248,7 @@ main {
 .card-links {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2) var(--space-5);
 }
 
@@ -1278,10 +1279,11 @@ fieldset.owner-form-asks {
   color: var(--color-ink-primary);
 }
 
-/* The page shown: filled with the ink, as the chosen part of a segmented control. */
+/* The page shown: the ground of a chosen segment, not a button's fill. */
 .subnav a[aria-current="page"] {
-  background: var(--color-accent-fill);
-  color: var(--color-accent-on-fill);
+  background: var(--color-accent-tint);
+  color: var(--color-ink-primary);
+  font-weight: var(--weight-medium);
 }
 
 @media (forced-colors: active) {
@@ -1379,7 +1381,7 @@ fieldset.owner-form-asks {
 .crash-verdict {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
+  gap: var(--space-3) var(--space-8);
   margin-block: var(--space-4);
 }
 
@@ -1880,7 +1882,7 @@ fieldset.owner-form-asks {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
-    gap: var(--space-6);
+    gap: var(--space-8);
   }
 
   .screen-split > .split-main {
@@ -1952,7 +1954,8 @@ a.hedge-tag:hover {
   .card-mode .actions > :is(.button-primary, .button-danger),
   .card-settings-edit .actions > .button-primary,
   .card-strategy-step .actions > .button-primary,
-  .close-all > .actions > .button-primary {
+  .close-all > .actions > .button-primary,
+  .crash-next .actions > .button {
     flex: 1 1 100%;
   }
 }

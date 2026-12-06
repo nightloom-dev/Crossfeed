@@ -304,16 +304,16 @@ export const account = {
   },
   "account.netValue.close.label": { ru: "Если закрыть сейчас", en: "If you close now" },
   "account.netValue.close.value": {
-    ru: "≈ {net}",
-    en: "≈ {net}",
+    ru: "≈\u00a0{net}",
+    en: "≈\u00a0{net}",
   },
   "account.netValue.close.costs": {
-    ru: "(после ≈ {costs} комиссий и проскальзывания)",
-    en: "(after ≈ {costs} of fees and slippage)",
+    ru: "(после ≈\u00a0{costs} комиссий и проскальзывания)",
+    en: "(after ≈\u00a0{costs} of fees and slippage)",
   },
   "account.netValue.close.note": {
-    ru: "Чтобы закрыть, сначала отправьте с кошелька {amount} на остаток займа; затем весь {jlp} (≈ {value}) вернётся на кошелёк.",
-    en: "To close, you first send {amount} from your wallet to repay the rest of the loan; then all {jlp} (≈ {value}) comes back to your wallet.",
+    ru: "Чтобы закрыть, сначала отправьте с кошелька {amount} на остаток займа; затем весь {jlp} (≈\u00a0{value}) вернётся на кошелёк.",
+    en: "To close, you first send {amount} from your wallet to repay the rest of the loan; then all {jlp} (≈\u00a0{value}) comes back to your wallet.",
   },
   "account.netValue.close.link": { ru: "Шаги закрытия", en: "See the steps" },
   "account.yield.title": { ru: "Доход по условным ставкам", en: "Yield at example rates" },
@@ -331,10 +331,10 @@ export const account = {
     ru: "Пример по фиксированным ставкам",
     en: "An example at fixed rates",
   },
-  "account.yield.perYear": { ru: "≈ {rate} годовых", en: "≈ {rate} a year" },
+  "account.yield.perYear": { ru: "≈\u00a0{rate} годовых", en: "≈\u00a0{rate} a year" },
   "account.yield.month": {
-    ru: "≈ {amount} в месяц",
-    en: "≈ {amount} a month",
+    ru: "≈\u00a0{amount} в месяц",
+    en: "≈\u00a0{amount} a month",
   },
   "account.yield.estimate.note": {
     ru: "Условные ставки, не сегодняшние: доход JLP 15\u00a0%, процент по займу 8,5\u00a0%, фандинг 4\u00a0% годовых. Это не то, что заработал счёт.",
@@ -376,8 +376,8 @@ export const account = {
   },
   "account.demo.create.button": { ru: "Создать свой счёт", en: "Create your account" },
   "account.demo.atOne.note": {
-    ru: "Сейчас стратегия открывается только с плечом 1×: ≈ {atOne} годовых при тех же ставках, а не ≈ {atTwo}.",
-    en: "Today the strategy opens only at 1×: ≈ {atOne} a year at the same rates, not ≈ {atTwo}.",
+    ru: "Сейчас стратегия открывается только с плечом 1×: ≈\u00a0{atOne} годовых при тех же ставках, а не ≈\u00a0{atTwo}.",
+    en: "Today the strategy opens only at 1×: ≈\u00a0{atOne} a year at the same rates, not ≈\u00a0{atTwo}.",
   },
   "account.demo.button": { ru: "Посмотреть пример счёта", en: "See an example account" },
 

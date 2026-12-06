@@ -273,8 +273,8 @@ export const operations = {
     en: "The {assets} short is larger than the {assets} inside your JLP: on a rise that extra loses money. The app can’t reduce a short yet.",
   },
   "strategy.rebalance.over.fix": {
-    ru: "Сначала добавьте около {jlp} (≈ {value}) в залог Kamino: тогда один ребаланс выровняет все шорты. Или закройте всё.",
-    en: "Add about {jlp} (≈ {value}) to Kamino collateral first: then one rebalance evens out every short. Or close everything.",
+    ru: "Сначала добавьте около {jlp} (≈\u00a0{value}) в залог Kamino: тогда один ребаланс выровняет все шорты. Или закройте всё.",
+    en: "Add about {jlp} (≈\u00a0{value}) to Kamino collateral first: then one rebalance evens out every short. Or close everything.",
   },
   "strategy.rebalance.over.link": {
     ru: "Добавить {jlp}",
@@ -399,7 +399,7 @@ export const operations = {
     ru: "Можно вывести: {amount}.",
     en: "Available to withdraw: {amount}.",
   },
-  "funds.amount.worth": { ru: "≈ {amount}", en: "≈ {amount}" },
+  "funds.amount.worth": { ru: "≈\u00a0{amount}", en: "≈\u00a0{amount}" },
   "funds.amount.empty.note": { ru: "Сначала введите сумму.", en: "Enter an amount first." },
   "funds.amount.fix.note": { ru: "Сначала исправьте сумму.", en: "Fix the amount first." },
   "funds.from.holds.description": { ru: "Здесь {held}.", en: "Holds {held}." },
@@ -741,8 +741,8 @@ export const operations = {
   },
   "closeAll.estimate": { ru: "Вернётся на кошелёк: {amount}", en: "Back to your wallet: {amount}" },
   "closeAll.result.label": {
-    ru: "Останется у вас, после комиссий и проскальзывания на {costs}",
-    en: "You end up with, after {costs} of fees and slippage",
+    ru: "Останется у вас, после комиссий и проскальзывания на ≈\u00a0{costs}",
+    en: "You end up with, after ≈\u00a0{costs} of fees and slippage",
   },
   "closeAll.result.value": { ru: "≈ {amount}", en: "≈ {amount}" },
   "closeAll.back.label": { ru: "Вернётся на кошелёк", en: "Comes back to your wallet" },

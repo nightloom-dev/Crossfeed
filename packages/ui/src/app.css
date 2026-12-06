@@ -93,6 +93,19 @@ b {
   font-weight: var(--weight-medium);
 }
 
+/* No word or number left alone on a paragraph's last line; headings in even lines. */
+p,
+li,
+dd {
+  text-wrap: pretty;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
 ul,
 ol {
   padding: 0;
@@ -1316,10 +1329,12 @@ main {
   color: var(--color-ink-primary);
 }
 
+/* Chosen in a row: the same ground as a chosen stacked option, not a primary button's fill:
+   a switch beside a dark button would read as a second thing to press. */
 .choice-row .choice-option.is-checked,
 .choice-row .choice-option.is-checked:hover {
-  background: var(--color-accent-fill);
-  color: var(--color-accent-on-fill);
+  background: var(--color-accent-tint);
+  color: var(--color-ink-primary);
 }
 
 .choice-row .choice-mark {

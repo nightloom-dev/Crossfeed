@@ -172,7 +172,7 @@ function HistoryLink({
       <p className="secondary">{i18n.t("autopilot.card.history.body")}</p>
       <p className="card-links">
         <RouteLink
-          className="button button-quiet"
+          className="button button-regular"
           to={{ screen: "account", account, page: "history", show: "autopilot" }}
           go={go}
         >
