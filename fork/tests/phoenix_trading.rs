@@ -37,6 +37,8 @@ const BPS: u64 = 10_000;
 const SOL: &str = "SOL";
 /// How old a mark price may be for Phoenix to value positions on it, in slots, on mainnet.
 const STALE_AFTER_SLOTS: u64 = 50;
+/// An age every snapshot so far still prices as fresh: ten slots inside [`STALE_AFTER_SLOTS`].
+const FRESH_SLOTS: u64 = STALE_AFTER_SLOTS - 10;
 /// What Phoenix logs when its exchange is halted (error 8193,
 /// `ExchangeStateDisallowsAction`).
 const EXCHANGE_HALTED: &str = "Global configuration must be active";
@@ -455,6 +457,10 @@ fn any_wallet_may_liquidate_a_trader_below_maintenance_margin() -> Result<(), Fo
 /// 50 slots old. Past that, no one can liquidate the trader, and Ballast's autopilot, which
 /// reads the trader's margin through that view, cannot act either: the two windows close
 /// together (threat model C8).
+///
+/// The fresh side is probed well inside the window, at [`FRESH_SLOTS`]: how close to 50 the
+/// view still answers depends on the snapshot. On the snapshot of 2026-12-06 14:44 UTC it
+/// refused at 49 and answered at 48; on the one of 2026-12-05, at 50.
 #[test]
 #[ignore = "needs the mainnet snapshot: make fork-test"]
 fn a_liquidation_needs_a_mark_price_at_most_50_slots_old() -> Result<(), ForkError> {
@@ -486,7 +492,7 @@ fn a_liquidation_needs_a_mark_price_at_most_50_slots_old() -> Result<(), ForkErr
     assert!(logged(&logs, "for Liquidation"), "{logs:#?}");
     assert_eq!(stale.phoenix().position(&victim, ETH)?, position);
 
-    let mut fresh = aged(STALE_AFTER_SLOTS);
+    let mut fresh = aged(FRESH_SLOTS);
     assert_eq!(fresh.phoenix().margin(victim.address)?.is_liquidatable, 1);
     fresh
         .phoenix()

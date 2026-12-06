@@ -4,7 +4,7 @@ Read-only checks before a live run on mainnet. It signs and sends nothing.
 
 ```bash
 cd apps/preflight
-SOLANA_RPC_URL=<your mainnet RPC> pnpm run check -- --owner <wallet> --keeper <keeper URL>
+SOLANA_RPC_URL=<your mainnet RPC> pnpm run check --owner <wallet> --keeper <keeper URL>
 ```
 
 | Check | Passes when |
