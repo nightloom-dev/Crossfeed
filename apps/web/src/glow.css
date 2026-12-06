@@ -67,8 +67,8 @@ html {
   pointer-events: none;
 }
 
-.logo-mark-front {
-  stroke: #7cc0ff;
+/* The mark's shared part, the account, keeps the tokens' blue and gets the glow. */
+.logo-mark-account {
   filter: drop-shadow(0 0 4px rgb(var(--glow-blue) / 0.8));
 }
 
@@ -232,6 +232,10 @@ html {
   .display {
     -webkit-text-fill-color: currentColor;
     background: none;
+  }
+
+  .logo-mark-account {
+    filter: none;
   }
 }
 

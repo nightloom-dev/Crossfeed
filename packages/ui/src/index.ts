@@ -18,6 +18,7 @@ export * from "./components/Dialog.js";
 export * from "./components/Disclosure.js";
 export * from "./components/Freshness.js";
 export * from "./components/Icon.js";
+export * from "./components/Logo.js";
 export * from "./components/Preview.js";
 export * from "./components/Status.js";
 export * from "./components/Stepper.js";

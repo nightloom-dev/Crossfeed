@@ -13,6 +13,7 @@ import {
   headroomWords,
   Icon,
   type IconName,
+  LogoMark,
   useBarHeight,
   useI18n,
 } from "@ballast/ui";
@@ -61,16 +62,6 @@ export function RouteLink({
     >
       {children}
     </a>
-  );
-}
-
-/** Two flows that cross: money moving between two venues. */
-export function Mark() {
-  return (
-    <svg className="logo-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path className="logo-mark-back" d="M3 7h4c3 0 4 2 5 5s2 5 5 5h4m-2.5-2.5L21 17l-2.5 2.5" />
-      <path className="logo-mark-front" d="M3 17h4c3 0 4-2 5-5s2-5 5-5h4m-2.5-2.5L21 7l-2.5 2.5" />
-    </svg>
   );
 }
 
@@ -445,7 +436,7 @@ export function Shell({
           <div className="topbar-inner">
             <div className="brand">
               <RouteLink className="logo" to={{ screen: "home" }} go={go}>
-                <Mark />
+                <LogoMark />
                 <span>{PRODUCT}</span>
               </RouteLink>
               {/* Until the program is live, every page says so beside the name. */}
@@ -486,7 +477,7 @@ export function Shell({
       <footer className="site-footer">
         <div className="site-footer-inner">
           <p className="site-footer-brand">
-            <Mark />
+            <LogoMark />
             <span>{PRODUCT}</span>
           </p>
           <p className="site-footer-claim">{i18n.t("footer.claim")}</p>

@@ -543,12 +543,33 @@ main {
 }
 
 .logo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   color: var(--color-ink-primary);
   font-size: 1.125rem;
   line-height: var(--text-title-line);
   font-weight: var(--weight-semibold);
   letter-spacing: var(--tracking-heading);
   text-decoration: none;
+}
+
+/* The mark (`Logo.tsx`): the venues in the text's color, their shared part in the blue the
+   charts give the portfolio with Crossfeed. */
+.logo-mark {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.logo-mark-venue {
+  fill: none;
+  stroke: var(--color-ink-primary);
+  stroke-width: 2;
+}
+
+.logo-mark-account {
+  fill: var(--color-chart-subject);
 }
 
 .nav-top {
@@ -2678,6 +2699,15 @@ p.headroom-edges {
 
   .nav-top a[aria-current="page"] {
     border-color: CanvasText;
+  }
+
+  /* SVG keeps its own colors in a contrast theme: the mark takes the text's. */
+  .logo-mark-venue {
+    stroke: CanvasText;
+  }
+
+  .logo-mark-account {
+    fill: CanvasText;
   }
 
   .banner,

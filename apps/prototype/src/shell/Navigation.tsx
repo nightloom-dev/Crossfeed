@@ -4,7 +4,7 @@
  * one of the two bars; the hidden one is out of the accessibility tree too.
  */
 
-import { Icon, useBarHeight } from "@ballast/ui";
+import { Icon, LogoMark, useBarHeight } from "@ballast/ui";
 import { useRef } from "react";
 import { useI18n, usePrototype } from "../app/context.js";
 import { BOTTOM_NAV, NAV_ICONS, screenTitle, TOP_NAV, useHref } from "./nav.js";
@@ -38,7 +38,8 @@ export function TopBar() {
     <div className="topbar">
       <div className="topbar-inner">
         <a className="logo" href={href({ screen: "overview" })}>
-          {i18n.t("app.name")}
+          <LogoMark />
+          <span>{i18n.t("app.name")}</span>
         </a>
         <nav className="nav-top" aria-label={i18n.t("nav.main.label")}>
           <ul>

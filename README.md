@@ -1,3 +1,5 @@
+<img src="apps/web/public/favicon.svg" alt="" width="64" height="64">
+
 # Crossfeed
 
 One Solana account across Kamino and Phoenix that keeps each venue solvent while the portfolio as a whole is healthy. No shared pool, no admin key over funds, withdrawals only to the owner.

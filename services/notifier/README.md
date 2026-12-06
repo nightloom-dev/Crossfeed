@@ -24,6 +24,9 @@ beside it but `.env`.
 
 Neither the token nor the RPC's or the keeper's address is written to the log.
 
+The bot's picture is [`avatar.png`](avatar.png), Crossfeed's mark: send it to @BotFather with
+`/setuserpic`. Telegram keeps it, so the bot doesn't set it itself.
+
 What the keeper's withdrawal step reports (`queued`, `windowOpen`) is not relayed yet, and a
 wait on a pending withdrawal is rarely seen: the keeper writes both into one field
 (`ballast-tech.md`, remark B13.1).
