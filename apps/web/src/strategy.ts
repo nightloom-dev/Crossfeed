@@ -31,7 +31,7 @@ import {
 } from "@ballast/sdk/risk";
 import type { Address, Instruction } from "@solana/kit";
 import type { Funds } from "./funds.js";
-import { pinnedMarkets, type Rebalance, rebalanceOf, unpinnedIn } from "./hedge.js";
+import { lotSizes, pinnedMarkets, type Rebalance, rebalanceOf, unpinnedIn } from "./hedge.js";
 import { rpc } from "./rpc.js";
 
 /** Why a short cannot be placed now; `asset` is the market it is about. */
@@ -70,7 +70,8 @@ export interface AccountPlan extends OpeningPlan {
 
 /**
  * The strategy on `amount` JLP (in the token's millionths) for this account: without the
- * shorts it cannot place. `null` for an amount too small to open anything.
+ * shorts it cannot place, and each short in whole base lots of its market, rounded down, as
+ * the order is placed. `null` for an amount too small to open anything.
  */
 export function planFor(funds: Funds, amount: bigint): AccountPlan | null {
   const { jlp, prices } = funds.reading.positions;
@@ -85,7 +86,12 @@ export function planFor(funds: Funds, amount: bigint): AccountPlan | null {
     throw error;
   }
   const out = new Set(unpinned(funds));
-  const shorts = perAsset((asset) => (out.has(asset) ? 0n : plan.shorts[asset]));
+  const lots = lotSizes(funds.reading.positions.markets);
+  // ponytail: rounded down, so less than a lot of each asset stays unhedged; the preview's
+  // share of JLP's crypto shows it.
+  const shorts = perAsset((asset) =>
+    out.has(asset) ? 0n : (plan.shorts[asset] / lots[asset]) * lots[asset],
+  );
   return {
     ...plan,
     shorts,
@@ -93,7 +99,9 @@ export function planFor(funds: Funds, amount: bigint): AccountPlan | null {
     account: {
       ...plan.account,
       positions: perAsset((asset) =>
-        out.has(asset) ? { size: 0n, entry: 0n } : plan.account.positions[asset],
+        shorts[asset] === 0n
+          ? { size: 0n, entry: 0n }
+          : { ...plan.account.positions[asset], size: -shorts[asset] },
       ),
     },
   };
@@ -102,7 +110,7 @@ export function planFor(funds: Funds, amount: bigint): AccountPlan | null {
 /** The hedge brought back to JLP's crypto, for the assets this account can short. */
 export function rebalanceFor(funds: Funds): Rebalance {
   const { model, positions } = funds.reading;
-  return rebalanceOf(model, positions.jlp, unpinned(funds));
+  return rebalanceOf(model, positions.jlp, unpinned(funds), lotSizes(positions.markets));
 }
 
 /**

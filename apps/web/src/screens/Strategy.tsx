@@ -569,6 +569,12 @@ function Rebalancing({
   const { model, positions, address } = funds.reading;
   const plan = useMemo(() => rebalanceFor(funds), [funds]);
   const adds = useMemo(() => ASSETS.filter((asset) => plan.add[asset] > 0n), [plan]);
+  // The shorts to sign as they were when the screen opened: one signed whole leaves `adds` at
+  // the next reading, and the place in the steps mustn't shift onto the one after it.
+  const [steps] = useState(adds);
+  // What signing changes, as last shown: once the last short is signed the reading lacks
+  // nothing, and the owner should see the steps' end, not "nothing to add".
+  const shown = useRef<ReturnType<typeof stateFor>>(null);
   if (funds.kamino === null || funds.phoenix === null) {
     return (
       <Card title={i18n.t("strategy.rebalance.title")}>
@@ -603,8 +609,12 @@ function Rebalancing({
   const now = share(model);
   const list = (assets: readonly Asset[]) =>
     new Intl.ListFormat(i18n.locale, { type: "conjunction" }).format(assets.map(symbolOf));
-  const after =
+  const live =
     adds.length === 0 ? null : stateFor(funds, rebalanced(model, plan, positions.prices));
+  if (live !== null) {
+    shown.current = live;
+  }
+  const after = steps.length > 0 ? shown.current : live;
   // The JLP that would even out an oversized short: in the JLP's base units (9 places), up to
   // a whole JLP, then in the form's units (6 places).
   const toMatch =
@@ -689,7 +699,7 @@ function Rebalancing({
   };
   return (
     <Run
-      steps={adds.map((asset) => ({
+      steps={steps.map((asset) => ({
         id: asset,
         label: shortLabel(plan, asset, i18n),
         // The whole short: what Phoenix holds already is not asked for again.

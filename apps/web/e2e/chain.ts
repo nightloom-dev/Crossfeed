@@ -135,6 +135,13 @@ const reserve = (mint: Address, price: bigint): Stored => ({
  * its API: the short is 7,000 base lots of the first market the account pins. With `holds`
  * false the account is empty, its venues open: no collateral, debt, margin or position.
  */
+/** Phoenix's asset ids on mainnet, with the mark price the test's API answers. */
+const BY_ASSET_ID = new Map<number, readonly [string, number]>([
+  [0, ["SOL", 100]],
+  [1, ["BTC", 100_000]],
+  [2, ["ETH", 3_000]],
+]);
+
 export async function ownerChain(margin = 1_260n * MICRO, holds = true): Promise<Chain> {
   const opened = vectors.accounts.find((vector) => vector.case.startsWith("both venues open"));
   if (opened === undefined) {
@@ -257,9 +264,17 @@ export async function ownerChain(margin = 1_260n * MICRO, holds = true): Promise
                 {
                   subaccountIndex: 0,
                   collateral: held.toString(),
-                  positions: holds
-                    ? [{ symbol: "SOL", basePositionLots: "-7000", entryPriceUsd: "100" }]
-                    : [],
+                  // What the test holds now, as the chain's views answer it.
+                  positions: [...chain.lots]
+                    .filter(([, lots]) => lots !== 0n)
+                    .map(([assetId, lots]) => {
+                      const [symbol, price] = BY_ASSET_ID.get(assetId) ?? ["?", 0];
+                      return {
+                        symbol,
+                        basePositionLots: lots.toString(),
+                        entryPriceUsd: String(price),
+                      };
+                    }),
                 },
               ],
             },

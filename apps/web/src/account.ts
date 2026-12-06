@@ -18,6 +18,7 @@ import {
   OPENING,
   OPENING_PRICES,
   open,
+  type PerAsset,
   type Prices,
   type Rule,
   type State,
@@ -26,7 +27,7 @@ import {
 import type { I18n } from "@ballast/ui";
 import type { Address } from "@solana/kit";
 import { useEffect, useReducer, useState, useSyncExternalStore } from "react";
-import { rebalanceOf, unpinnedIn } from "./hedge.js";
+import { lotSizes, rebalanceOf, unpinnedIn } from "./hedge.js";
 import { CHAIN_ONLY, EXAMPLE, rpc } from "./rpc.js";
 
 /** What the overview shows of an account. */
@@ -111,6 +112,8 @@ interface Held {
   readonly unsupported: readonly string[];
   /** The strategy's assets the account has no market for. */
   readonly unpinned: readonly Asset[];
+  /** Billionths of each asset in one base lot of its Phoenix market (`lotSizes`). */
+  readonly lots?: PerAsset<bigint>;
 }
 
 /** What the screen shows of what an account holds. */
@@ -130,7 +133,7 @@ export function shown(held: Held, rule: Rule): AccountShown {
           minutes: 1,
         }),
     unsupported: held.unsupported,
-    hedge: hedgeShown(model, jlp, prices, held.unpinned),
+    hedge: hedgeShown(model, jlp, prices, held.unpinned, held.lots),
   };
 }
 
@@ -139,8 +142,9 @@ function hedgeShown(
   jlp: Jlp,
   prices: Prices,
   unpinned: readonly Asset[],
+  lots?: PerAsset<bigint>,
 ): HedgeShown {
-  const plan = rebalanceOf(model, jlp, unpinned);
+  const plan = rebalanceOf(model, jlp, unpinned, lots);
   const inJlp = jlpHolds(jlp, model.jlp);
   const usd = (size: bigint, asset: Asset) => (size * prices[asset]) / 1_000_000_000n;
   return {
@@ -287,6 +291,7 @@ async function read(address: Address): Promise<(Held & { readonly readAt: number
     pendingAt: account.pending === null ? null : Number(account.pending.effectiveAt) * 1_000,
     unsupported: reading.unsupported,
     unpinned: unpinnedIn(account),
+    lots: lotSizes(positions.markets),
     readAt,
   };
 }

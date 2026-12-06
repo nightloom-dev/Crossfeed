@@ -28,7 +28,7 @@ import {
   simulate,
   USDC_RESERVE_ADDRESS,
 } from "@ballast/sdk";
-import { DEFAULT_SETTINGS } from "@ballast/sdk/risk";
+import { HEDGED_JLP } from "@ballast/sdk/risk";
 import { type Address, getBase64Encoder, type Instruction } from "@solana/kit";
 import { useEffect, useState } from "react";
 import { CHAIN_ONLY, rpc } from "./rpc.js";
@@ -96,7 +96,9 @@ export async function planCreation(owner: Address): Promise<Creation> {
     });
     step = "account";
     instructions = [
-      createAccountInstruction({ owner, account, index: 0, settings: DEFAULT_SETTINGS }),
+      // The strategy's settings from the start: some of them (a lower return threshold) would
+      // otherwise wait for the settings' delay, and opening the strategy would go without them.
+      createAccountInstruction({ owner, account, index: 0, settings: HEDGED_JLP.settings }),
       openKaminoInstruction({ owner, account, kamino }),
     ];
   } else if (decodeBallastAccount(bytes(existing.data)).trading !== null) {

@@ -3,7 +3,7 @@
  * account can short at all, and what its shorts lack of the crypto its JLP holds. JLP's mix
  * changes, so the hedge drifts; the owner brings it back from the strategy's screen.
  */
-import type { BallastAccount, PhoenixMarket } from "@ballast/sdk";
+import type { BallastAccount, PhoenixMarket, PhoenixMarketInfo } from "@ballast/sdk";
 import {
   type Account,
   ASSETS,
@@ -34,6 +34,17 @@ export function unpinnedIn(account: BallastAccount): Asset[] {
 const SLACK_BPS = 50n;
 
 /**
+ * Billionths of each asset in one base lot of its Phoenix market, the least an order shorts:
+ * 1 where the market was not read.
+ */
+export function lotSizes(markets: ReadonlyMap<string, PhoenixMarketInfo>): PerAsset<bigint> {
+  return perAsset((asset) => {
+    const info = markets.get(asset.toUpperCase());
+    return info === undefined ? 1n : 10n ** BigInt(9 - info.baseLotsDecimals);
+  });
+}
+
+/**
  * The hedge brought back to JLP's crypto, for the assets the account can short: the whole
  * short each should be (in billionths of the asset), and what it lacks of that.
  */
@@ -46,7 +57,16 @@ export interface Rebalance {
   readonly unhedgeable: readonly Asset[];
 }
 
-export function rebalanceOf(model: Account, jlp: Jlp, unpinned: readonly Asset[]): Rebalance {
+/**
+ * What a short lacks of less than one base lot (`lots`, from {@link lotSizes}) can't be
+ * ordered, so the short counts as whole.
+ */
+export function rebalanceOf(
+  model: Account,
+  jlp: Jlp,
+  unpinned: readonly Asset[],
+  lots: PerAsset<bigint> = perAsset(() => 1n),
+): Rebalance {
   const held = jlpHolds(jlp, model.jlp);
   const out = new Set(unpinned);
   const slack = (size: bigint) => (size * SLACK_BPS) / 10_000n;
@@ -56,7 +76,7 @@ export function rebalanceOf(model: Account, jlp: Jlp, unpinned: readonly Asset[]
     target,
     add: perAsset((asset) => {
       const lack = target[asset] - short(asset);
-      return lack > slack(target[asset]) ? lack : 0n;
+      return lack > slack(target[asset]) && lack >= lots[asset] ? lack : 0n;
     }),
     over: ASSETS.filter(
       (asset) => !out.has(asset) && short(asset) - target[asset] > slack(target[asset]),

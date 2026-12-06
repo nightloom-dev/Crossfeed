@@ -511,6 +511,37 @@ test("the overview shows how much of JLP's crypto the hedge covers, and the owne
   expect([...drifted.lots.entries()].filter(([, lots]) => lots !== 0n)).toHaveLength(2);
 });
 
+test("rebalancing two missing shorts asks for both, even once the first leaves the list", async ({
+  page,
+}) => {
+  // 4,000 JLP and no short at all: SOL and ETH are both missing, BTC has no market here.
+  const bare = await ownerChain();
+  bare.lots.clear();
+  const served = await serve(page, bare);
+  served.afterSend = (wire) => {
+    for (const order of placed(wire, bare)) {
+      bare.lots.set(order.assetId, (bare.lots.get(order.assetId) ?? 0n) - order.baseLots);
+    }
+  };
+  await connectWallet(page, OWNER);
+  await open(page, `/account/${bare.account}/hedge`);
+  const step = page.locator(".card-strategy-step");
+  await expect(
+    step.getByRole("heading", { name: /^Short [\d,.]+\sSOL on Phoenix$/u }),
+  ).toBeVisible();
+  await step.getByRole("button", { name: "Sign step 1" }).click();
+  await sign(page);
+  // The SOL short is whole and leaves what the reading lacks; the steps stay as they were.
+  await expect(
+    step.getByRole("heading", { name: /^Short [\d,.]+\sETH on Phoenix$/u }),
+  ).toBeVisible();
+  await step.getByRole("button", { name: "Sign step 2" }).click();
+  await sign(page);
+  await expect(page.getByRole("heading", { name: "The hedge is rebalanced" })).toBeVisible();
+  expect(served.sent).toHaveLength(2);
+  expect([...bare.lots.entries()].filter(([, lots]) => lots !== 0n)).toHaveLength(2);
+});
+
 /** The transaction `wire` as the chain reads it: who signs it, and the accounts it names. */
 function read(wire: string) {
   const { messageBytes, signatures } = getTransactionDecoder().decode(
