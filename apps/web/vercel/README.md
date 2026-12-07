@@ -14,6 +14,13 @@ vercel env add SOLANA_RPC_URL production   # once, optional: your RPC's URL with
 vercel deploy --prod
 ```
 
+A push to `main` deploys by itself once CI passes: `.github/workflows/deploy-web.yml` builds the
+WebAssembly module, stages with `VITE_LIVE=1` and runs `vercel deploy --prod`. Vercel's own git
+integration cannot build the site, because the module is built from Rust and is not in git. The
+workflow needs the repository secret `VERCEL_TOKEN` and the variables `VERCEL_ORG_ID` and
+`VERCEL_PROJECT_ID` (`orgId` and `projectId` in `.vercel/project.json`). The steps above still
+work by hand.
+
 `vercel.json` serves `index.html` for every path that is not a file, so `/check/{wallet}` and
 `/account/{id}` load the app, and sends `frame-ancestors 'none'` with the other security headers.
 The page's own content security policy is in its `<meta>` tag (`vite.config.ts`).

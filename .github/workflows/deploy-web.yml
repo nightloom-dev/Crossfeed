@@ -1,0 +1,57 @@
+name: Deploy web
+
+# The web app on Vercel (apps/web/vercel/README.md), once CI passes on main. Vercel cannot build
+# it from git itself: @ballast/math embeds the decision rule compiled from Rust to WebAssembly
+# (ADR 0002), and that module is built here, not committed.
+#
+# Needs the secret VERCEL_TOKEN and the variables VERCEL_ORG_ID and VERCEL_PROJECT_ID
+# (apps/web/vercel/.vercel/project.json after `vercel link`).
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-web
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Production on Vercel
+    # Only a push to this repository's main: CI also runs on pull requests, forks included.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Install the pinned toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Enable pnpm from packageManager
+        run: corepack enable
+      - run: make install wasm
+      # The program is on mainnet: VITE_LIVE=1 drops the preview badge (apps/web/vercel/README.md).
+      - run: pnpm --filter @ballast/web run vercel:stage
+        env:
+          VITE_LIVE: "1"
+      - name: Deploy to production
+        working-directory: apps/web/vercel
+        run: npx --yes vercel@54.9.1 deploy --prod --yes --token "$VERCEL_TOKEN"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
