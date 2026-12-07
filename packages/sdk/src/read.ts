@@ -1,7 +1,7 @@
 /**
- * A Ballast account read from the chain (`ballast-plan.md`, 4.1, `account`): the account
- * itself, what it holds on both venues and in its own USDC token account, and the same as
- * the model's account (`risk`), which the screens build their state from.
+ * A Ballast account read from the chain: the account itself, what it holds on both venues
+ * and in its own USDC token account, and the same as the model's account (`risk`), which
+ * the screens build their state from.
  */
 import type { Address, GetMultipleAccountsApi, Rpc } from "@solana/kit";
 import { getBase64Encoder } from "@solana/kit";

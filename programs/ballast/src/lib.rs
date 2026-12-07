@@ -2,8 +2,8 @@
 //!
 //! One account per owner holds the owner's Kamino obligation and Phoenix trader account
 //! through its PDA. The owner moves money with owner instructions; anyone may call the
-//! protection instructions, which only reduce risk and check their result
-//! (`ballast-tech.md`, sections 2 and 5).
+//! protection instructions, which only reduce risk and check their result (invariants 3 and
+//! 4, `docs/security/audit-package.md` section 4).
 //!
 //! - [`processor`] dispatches instruction data to a handler in [`instructions`];
 //! - [`checked`] is the account-check layer every handler goes through;
@@ -44,7 +44,6 @@ pub mod token;
 pub mod transaction;
 pub mod venues;
 
-// The program's address. A placeholder until the deploy key exists: nobody holds the key of
-// this address, so nothing can be deployed there by mistake. Creating the deploy key is the
-// human's step (`ballast-plan.md` section 7); the address changes here with it.
+// The program's address on mainnet (`docs/ops/mainnet-launch.md`). The program checks it at
+// run time, so a build with another address refuses every instruction (threat model T-61).
 pinocchio_pubkey::declare_id!("HAxZYrQ5WtbvsoooEEYGDKY7q9oYLgmHpNnNcEkExXJp");

@@ -1,6 +1,6 @@
-//! The yield backtest of `ballast-plan.md`, phase 9: each strategy held over stretches of
-//! 2024–2026, earning Kamino's interest, Binance's funding and its collateral's own
-//! yield (`docs/research/yield-backtest.md`).
+//! The yield backtest: each strategy held over stretches of 2024–2026, earning Kamino's
+//! interest, Binance's funding and its collateral's own yield
+//! (`docs/research/yield-backtest.md`).
 //!
 //! Every hold runs the autopilot with the strategy's settings, checking every minute,
 //! and the venues see each minute's close: the crashes and their wicks are the scenario

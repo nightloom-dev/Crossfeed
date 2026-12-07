@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch the rates the yield backtest replays (crates/ballast-backtest, phase 9).
+"""Fetch the rates the yield backtest replays (crates/ballast-backtest).
 
 Writes into crates/ballast-backtest/data-rates/:
 
@@ -58,9 +58,9 @@ DAY = 86_400
 # Kamino's API refuses Python's default User-Agent; this one names only the tool.
 AGENT = "ballast-backtest-fetch-rates/1"
 
-# The reserves the strategies use (`ballast.md`, section 3.4). Kamino's JLP market lends
-# USDC against JLP (9.1, 9.2); its main market lends USDC against JitoSOL (9.3), whose
-# price over SOL's is the staking yield.
+# The reserves the strategies use (`src/strategies.rs`). Kamino's JLP market lends USDC
+# against JLP; its main market lends USDC against JitoSOL, whose price over SOL's is the
+# staking yield.
 JLP_MARKET = "DxXdAyU3kCjnyggvHmY5nAwg5cRbbmdyX3npfDMjjMek"
 MAIN_MARKET = "7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF"
 RESERVES = [

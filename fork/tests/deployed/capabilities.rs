@@ -9,7 +9,7 @@
 //! the program's error is Phoenix's, no event is emitted, and nothing moves on either venue or
 //! in the account's token accounts. What it lets through lands as for an active trader.
 //!
-//! The autopilot does not see a stopped trader (OD-5, ADR 0009): the rule still chooses a
+//! The autopilot does not see a stopped trader (ADR 0009): the rule still chooses a
 //! top-up for a frozen one, which Phoenix refuses, and no other remedy runs in its place. The
 //! keeper alerts on the refusal (ADR 0012).
 
@@ -329,8 +329,8 @@ fn moves_margin_unless_frozen(
 }
 
 /// A rally on a trader stopped by Phoenix. The rule chooses a top-up in both states, and not a
-/// reduction (OD-5): it lands on a reduce-only trader, and fails whole on a frozen one, with
-/// Kamino's borrow undone.
+/// reduction (ADR 0009): it lands on a reduce-only trader, and fails whole on a frozen one,
+/// with Kamino's borrow undone.
 ///
 /// Threat: T-41, T-82.
 #[test]

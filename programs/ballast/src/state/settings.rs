@@ -8,9 +8,9 @@ use crate::error::BallastError;
 
 /// How long a risk-increasing settings change waits before it can be applied: one hour.
 ///
-/// A change toward safety applies at once (invariant 7, `ballast-tech.md` section 2).
-/// The delay means a mistaken or malicious "turn protection off" cannot take effect
-/// unnoticed in the middle of a crash (`ballast.md` section 3.3).
+/// A change toward safety applies at once (invariant 7, `docs/security/audit-package.md`
+/// section 4). The delay means a mistaken or malicious "turn protection off" cannot take
+/// effect unnoticed in the middle of a crash.
 pub const SETTINGS_DELAY_SECONDS: i64 = 3_600;
 
 /// [`Settings`] in a fixed byte layout. Enumerations are stored as one byte each.
@@ -130,8 +130,8 @@ impl From<&Settings> for SettingsData {
 pub(crate) mod tests {
     use super::*;
 
-    /// Sample settings: the backtested trading band of 600 / 900 / 1500% (`ballast.md`
-    /// section 3.3) and a lending band picked for the tests.
+    /// Sample settings: the backtested trading band of 600 / 900 / 1500% (band E of
+    /// `docs/research/backtest.md`) and a lending band picked for the tests.
     pub(crate) fn sample() -> Settings {
         Settings {
             mode: Mode::Protect,

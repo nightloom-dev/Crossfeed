@@ -178,7 +178,6 @@ fn strategies(histories: &[&[Bar]]) -> Result<String, Error> {
         let lending = account.portfolio(&venues, &basket, &first.close)?.lending;
         rows.push(vec![
             format!("{} ({})", strategy.name, strategy.key),
-            strategy.item.to_owned(),
             format!(
                 "{} at {}",
                 strategy.collateral.name(),
@@ -203,7 +202,6 @@ fn strategies(histories: &[&[Bar]]) -> Result<String, Error> {
         table(
             &[
                 "Strategy",
-                "Plan",
                 "Collateral on Kamino",
                 "Positions on Phoenix",
                 "Borrowed at opening, LTV",

@@ -3,8 +3,8 @@
 //!
 //! The vectors hold the instruction data of the events this program emits and what each
 //! decodes to; data that decodes to a newer version or to an unknown event; and data that is
-//! not an event. Cases for the reader's walk over a transaction's inner instructions come
-//! with the SDK (`ballast-plan.md`, 4.1).
+//! not an event. Cases for the reader's walk over a transaction's inner instructions are the
+//! SDK's (`packages/sdk/test/events.test.ts`).
 
 use std::fmt::Write;
 

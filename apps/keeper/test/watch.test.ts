@@ -1,5 +1,5 @@
 /**
- * The watch (plan 11.2, 11.3): what it reads of the programs' deployments, of the upgrade
+ * The watch (README.md, "Watch"): what it reads of the programs' deployments, of the upgrade
  * multisig and of Phoenix's arenas, what it tells, and what it does when the chain does not answer.
  */
 import { readFileSync } from "node:fs";
@@ -290,7 +290,7 @@ describe("the watch, on the programs", () => {
     const chain = new FakeChain();
     const w = watching(chain);
     await w.watch.tick();
-    // The placeholder address before the program is deployed: said once, not every read.
+    // An address with no program yet, as before a deployment: said once, not every read.
     expect(w.said(/does not exist yet/).map(({ program }) => program)).toEqual([
       "ballast",
       ...Object.keys(WATCHED_PROGRAMS),

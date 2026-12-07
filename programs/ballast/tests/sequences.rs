@@ -1,5 +1,5 @@
-//! Random sequences of instructions on the host (plan 3.5; ADR 0011), every invariant the host
-//! can see checked after each step.
+//! Random sequences of instructions on the host (ADR 0011), every invariant the host can see
+//! checked after each step.
 //!
 //! A sequence starts from an account in a state a real one can reach, both venues open:
 //! settings in force in any mode, a risk-increasing change waiting or not, a withdrawal the

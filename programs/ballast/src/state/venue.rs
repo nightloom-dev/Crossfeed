@@ -3,9 +3,9 @@
 //!
 //! The core of the program does not know a venue's accounts. A slot holds the venue's kind
 //! and a block of configuration bytes that only that venue's adapter lays out and reads
-//! (`ballast-plan.md` section 3.1, ADR 0006). The addresses in it are pinned by the owner's
-//! signature when the venue is opened and never change afterwards (invariant 6,
-//! `ballast-tech.md` section 2).
+//! (ADR 0006). The addresses in it are pinned by the owner's signature when the venue is
+//! opened and never change afterwards (invariant 6, `docs/security/audit-package.md`
+//! section 4).
 
 use bytemuck::{Pod, Zeroable};
 

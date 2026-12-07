@@ -1,9 +1,8 @@
 # Ballast threat model
 
-- Status: draft, written as phase 2 began and brought up to date as phase 3 closes on the host, with the answers to the program's internal security review (`docs/security/review.md`).
-- Date: 2026-12-05.
-- Develops `ballast.md` §7.2 as `ballast-plan.md` §2.6 requires.
-- Program state: the owner's instructions of ADR 0008 and the autopilot's of ADR 0009 (`apply_settings` 0x40, `top_up_trading` 0x41, `repay_lending` 0x42, `return_excess` 0x43, `reduce_trading` 0x44, `finish_withdrawal` 0x45), with the events of ADR 0005, all tested on the host, one by one and in random sequences (ADR 0011). On the fork, the program's SBF build runs beside the venues' mainnet binaries, and every instruction calls them for real (`fork/tests/deployed/`, ADR 0003). The program is not deployed to any cluster.
+- Status: kept current with the program. Written before the code that moves money, and updated with it since, with the answers to the program's internal security review (`docs/security/review.md`).
+- Date: 2026-12-07.
+- Program state: the owner's instructions of ADR 0008 and the autopilot's of ADR 0009 (`apply_settings` 0x40, `top_up_trading` 0x41, `repay_lending` 0x42, `return_excess` 0x43, `reduce_trading` 0x44, `finish_withdrawal` 0x45), with the events of ADR 0005, all tested on the host, one by one and in random sequences (ADR 0011). On the fork, the program's SBF build runs beside the venues' mainnet binaries, and every instruction calls them for real (`fork/tests/deployed/`, ADR 0003). The program is on mainnet since 2026-12-06 at `HAxZYrQ5WtbvsoooEEYGDKY7q9oYLgmHpNnNcEkExXJp`, and one key the team holds can upgrade it (`docs/ops/mainnet-launch.md`).
 
 ## 1. Scope and status
 
@@ -13,28 +12,28 @@ It was written before the code that moves money; that code now exists. Each thre
 
 | Component | Covered as | Where it is specified |
 |---|---|---|
-| On-chain program (`programs/ballast/`, Pinocchio, own account-check layer, zero-copy state) | In scope: every instruction, those that exist and those the plan adds (§9.2) | `ballast-tech.md` §5; ADR 0004; ADR 0006 |
-| Risk math and decision rule (`crates/ballast-math`) | In scope: exists, with property tests | `docs/decision-rule.md`; `crates/ballast-math/src/decide.rs`, `crates/ballast-math/src/health.rs`, `crates/ballast-math/src/settings.rs` |
-| Kamino Lend (klend), Kamino Farms, Scope prices; Phoenix Eternal, Hawkeye, Ember, Flight; Jupiter Perps (JLP); SPL Token, ATA, Token-2022 | Dependencies: we trust their code to behave as researched, not their availability; their authorities are actors (§3) | `docs/research/phoenix.md`, `docs/research/kamino-jupiter.md`, journal |
-| Keeper (ours and anyone's) | In scope | `ballast-tech.md` §6; plan phase 5; ADR 0012, `apps/keeper/` |
-| SDK, web app, CLI (`scripts/close-all`) | In scope | `ballast-tech.md` §4, §7; plan phases 4, 8 |
-| Indexer, API, notifications | In scope; not on the money path | plan §3.4, phase 6 |
-| Build, CI, deploy, upgrade | In scope | plan §2.4, §2.6, phases 2.7, 10.5; ADR 0014; `docs/ops/program-upgrade.md` |
+| On-chain program (`programs/ballast/`, Pinocchio, own account-check layer, zero-copy state) | In scope: every instruction, those that exist and those §9.2 lists as not built | ADR 0004; ADR 0006; ADR 0008; ADR 0009; `docs/reference/instructions.md` |
+| Risk math and decision rule (`crates/ballast-math`) | In scope: exists, with property tests and Kani harnesses (ADR 0016) | `crates/ballast-math/src/decide.rs`, `crates/ballast-math/src/health.rs`, `crates/ballast-math/src/settings.rs` |
+| Kamino Lend (klend), Kamino Farms, Scope prices; Phoenix Eternal, Hawkeye, Ember, Flight; Jupiter Perps (JLP); SPL Token, ATA, Token-2022 | Dependencies: we trust their code to behave as researched, not their availability; their authorities are actors (§3) | `docs/research/phoenix.md`, `docs/research/kamino-jupiter.md`; the fork tests (`fork/tests/`) |
+| Keeper (ours and anyone's) | In scope | ADR 0012; `apps/keeper/` |
+| SDK, web app, CLI (`scripts/close-all`) | In scope | ADR 0007, ADR 0010, ADR 0013; `packages/sdk/`, `apps/web/`, `scripts/close-all/` |
+| Indexer, API, notifications | In scope; not on the money path | ADR 0017; `services/indexer/`, `services/notifier/` |
+| Build, CI, deploy, upgrade | In scope | ADR 0014; `.github/workflows/`; `docs/ops/mainnet-launch.md`, `docs/ops/program-upgrade.md` |
 
 Out of scope: §7.2.
 
 ### 1.2 How this file is maintained
 
-- Every phase that changes the program updates this file before the phase closes (plan §2.6; phase 3 "Готово, когда"; the rule for phases 12–16).
+- Every change to the program updates this file in the same change: a new threat, a changed mitigation, or the test that proves a row.
 - Threat IDs are stable. A threat that no longer applies keeps its ID with status "retired" and the reason. New threats take the next free number.
 - Every attack test names the threats it proves in its doc comment, for example `/// Threat: T-17, T-18.` A row leaves "test pending" only with the path and name of that test.
-- Changing an invariant is not this file's call: `ballast-plan.md` §7 forbids an agent to weaken one. Where a threat needs an invariant clarified, it is an open decision (§8).
+- Changing an invariant is not this file's call. Where a threat needs an invariant clarified, it is an open decision (§8).
 
 Status values:
 
 | Status | Meaning |
 |---|---|
-| Tested | A named test proves the mitigation. Host tests cannot run a CPI (J 2026-12-04 «Программа: фаза 2 раньше 0.4 и 1.5»), so a row that involves a venue also needs its fork test |
+| Tested | A named test proves the mitigation. Host tests cannot run a venue's CPI: the host harness checks its accounts and does nothing (`programs/ballast/tests/common/mod.rs`), so a row that involves a venue also needs its fork test |
 | Mitigated by design | The design rule makes the attack impossible or harmless. Still needs the named test where one is given |
 | Test pending | The mitigation is decided; the named test must prove it |
 | Open decision | The mitigation depends on a decision in §8 |
@@ -44,29 +43,26 @@ Status values:
 
 | Notation | Means |
 |---|---|
-| INV-n | `ballast-tech.md` §2, invariant n |
-| T§x | `ballast-tech.md` section x (for example T§5.5, postconditions) |
-| P-x.y | `ballast-plan.md`, phase task x.y: P-2.5 attack tests of owner instructions, P-3.3 keeper fee and griefing tests, P-3.4 attack tests of the autopilot, P-3.5 fuzzing of instruction sequences |
-| plan §x.y | `ballast-plan.md`, section x.y: plan §3.3 versioning, plan §3.5 emergency mode (guardian). The plan reuses 2.5, 3.3 and 3.5 for both sections and phase tasks, so this file always prefixes them |
+| INV-n | Invariant n, as `docs/security/audit-package.md` §4 lists them |
 | PX §n | `docs/research/phoenix.md`, section n |
 | KJ §n | `docs/research/kamino-jupiter.md`, section n |
-| J date «row» | A row of the journal, `ballast-tech.md` §15, cited by date and its «Что» cell as written there |
+| R-n, F-n, A-n, B-n, C-n | An item or a finding of the internal review, `docs/security/review.md` |
 | ADR n | `docs/adr/` record n |
 | `abc1234` | A commit of this repository |
 | (inferred) | A statement not read in a source |
 | proposed | A design rule this file suggests and that is not decided yet |
 
-Venue parameters (LTVs, thresholds, fees, budgets) are snapshot values with their source. The program reads them from chain (T§0, T§14). Instruction names are the program's (ADR 0008, ADR 0009). T§5.3's provisional names map to them: `protect_phoenix` is `top_up_trading`; `protect_kamino` is `repay_lending`, with `finish_withdrawal` as its second step when the withdrawal queues; `deleverage` is `reduce_trading`, and its `ReduceLending` has no instruction (OD-8); `return_excess` keeps its name.
+Venue parameters (LTVs, thresholds, fees, budgets) are snapshot values with their source; the program reads them from the chain. Instruction names are the program's (ADR 0008, ADR 0009). The rule's `ReduceLending` has no instruction (OD-8).
 
 ## 2. Assets
 
 | ID | Asset | Where it lives | Worst loss |
 |---|---|---|---|
-| A1 | Collateral and loan: JLP in Kamino's JLP market, the USDC debt | Kamino obligation owned by the account PDA | Stolen; or seized by liquidation, where the liquidator gets a bonus and Kamino keeps half of it (J 2026-12-03 «Kamino: ликвидация на JLP-рынке») |
+| A1 | Collateral and loan: JLP in Kamino's JLP market, the USDC debt | Kamino obligation owned by the account PDA | Stolen; or seized by liquidation, where the liquidator gets a bonus and Kamino keeps half of it (KJ §7) |
 | A2 | Phoenix margin and positions (the hedge) | Phoenix trader account whose authority is the PDA | Liquidated, frozen, or drained through trades |
-| A3 | Tokens in transit | The PDA's token accounts (USDC, JLP, Phoenix USDC): "transit, usually near zero, counted in health" (T§3) | Sent to someone other than the owner |
+| A3 | Tokens in transit | The PDA's token accounts (USDC, JLP, Phoenix USDC), which tokens cross on their way between the owner and the venues; usually near zero | Sent to someone other than the owner |
 | A4 | Account integrity | `BallastAccount` (`programs/ballast/src/state/account.rs`): owner, index and bump, settings in force, pending settings with their due time, the lending and trading venue slots with the pinned addresses (ADR 0006), the autopilot's queued withdrawal (`PendingWithdrawal`, ADR 0009), version | Settings changed without the delay; wrong venue accounts pinned; a queued withdrawal forgotten or replaced; state reset |
-| A5 | Intended exposure | The hedge ratio the owner chose (strategy "JLP без цены SOL", T§8) | Account left unhedged, or over-hedged, by a reduction |
+| A5 | Intended exposure | The hedge ratio the owner chose: shorts on Phoenix against the crypto in JLP | Account left unhedged, or over-hedged, by a reduction |
 | A6 | Liveness of protection and of exit | Keepers, venues, RPC, multi-step state | The liquidation Ballast exists to prevent; funds stuck mid-exit |
 | A7 | The owner's wallet and signatures | The owner's wallet | Signatures obtained by deceit |
 | A8 | Keeper SOL, and a keeper fee if one is ever paid (none in this version, ADR 0009) | Keeper key | Gas drained; fees paid for nothing |
@@ -82,22 +78,22 @@ Venue parameters (LTVs, thresholds, fees, budgets) are snapshot values with thei
 |---|---|---|---|
 | Owner | Signs owner instructions for its own account (ADR 0008). Chooses the venue accounts and markets when a venue is opened; that signature pins them for good (ADR 0006; INV-6). Signs whatever a front end puts in front of it | Trusted for its own account and nothing else. Fallible: can be phished or sign a misleading transaction | T-06, T-07, T-53 to T-58 |
 | Any signer: third-party keepers, liquidators, MEV searchers, crankers | Calls every permissionless instruction with any accounts, arguments, transaction composition and position in the block. Liquidates either venue below its threshold (KJ §8; `fork/tests/kamino_lending.rs` `a_crash_through_the_liquidation_limit_lets_anyone_liquidate_a_plain_account`; `fork/tests/phoenix_trading.rs` `any_wallet_may_liquidate_a_trader_below_maintenance_margin`). Repays any obligation's debt (`fork/tests/kamino_lending.rs` `anyone_may_repay_an_accounts_debt`). Runs Phoenix's `ConsumeWithdrawQueue` (PX §3.3). Takes top-level Kamino flash loans (KJ §4). Sends lamports or tokens to any address | Untrusted; assumed malicious and well funded | §5.2; T-13, T-18, T-45 |
-| Our keeper | The same powers as any signer. Its key pays gas only (T§6) | Untrusted by the program; relied on by us for liveness | T-65 to T-67 |
+| Our keeper | The same powers as any signer. Its key pays fees and rent only (ADR 0012; `apps/keeper/README.md`, "The key") | Untrusted by the program; relied on by us for liveness | T-65 to T-67 |
 | Kamino: klend and its upgrade authority | Upgrades klend (KJ §1). klend 1.28.1 is pending deployment and changes account optionality and refresh behaviour (KJ §0.2 B7). The composition of the upgrade authority was not researched | Trusted for correctness as researched at `686913e`; not trusted to stay compatible | T-39, T-40 |
 | Kamino: lending market owner and global config (KJ §7; `fork/accounts.toml`) | Change reserve and market configuration: LTV, thresholds, borrow limits, price checks, farms, flags such as `borrow_disabled` and `emergency_mode`. What each flag does was inferred from its name, not researched | Trusted not to steal; not trusted to keep parameters | T-43, T-44, T-48 |
 | Kamino Farms; Scope and Scope's sources | klend calls Farms on every v2 operation on a reserve with a farm (KJ §5). Scope supplies JLP's price (entry 416, MostRecentOf over four sources) and its TWAP (entry 501) (KJ §0.1 #7). The deployed commits of Scope and Farms are unknown (KJ §0.3 #6) | Trusted for correctness and liveness | T-34, T-36, T-43 |
 | Jupiter Perps | Its pool backs JLP's price. Closed source, upgradeable (KJ §0.2 B6) | Trusted | T-34, T-47 |
-| Phoenix: root and upgrade authority | A Squads v4 vault, 3 of 9, no time lock, about one upgrade a week; the same key is the exchange's root authority (PX Summary 9, §7; J 2026-12-03 «Phoenix: обновления»). Hawkeye has its own upgrade authority, whose owner is unknown (PX Unknowns) | Trusted for correctness; not trusted to stay compatible | T-39, T-40 |
+| Phoenix: root and upgrade authority | A Squads v4 vault, 3 of 9, no time lock, about one upgrade a week; the same key is the exchange's root authority (PX Summary 9, §7). Hawkeye has its own upgrade authority, whose owner is unknown (PX Unknowns) | Trusted for correctness; not trusted to stay compatible | T-39, T-40 |
 | Phoenix: risk, market and oracle authority (one key, PX §1.2) | Freezes an account or makes it reduce-only; pauses deposits; a revoked capability drops queued withdrawals with `CapabilityRevoked` (PX §2.8). Pushes prices into `PerpAssetMap` (PX §4.3) | Trusted not to steal; can stop any account | T-34, T-41, T-48 |
 | Phoenix: ADL, cancel and backstop keys; onboarder; Flight builders and admin | ADL and spot liquidation are reserved to their authorities (PX §6). A new trader account is activated only with the onboarder's co-signature through Phoenix's API or a Flight builder's onboarding key (PX Summary 4, §2.2). Flight can switch a builder off (`UpdateBuilderStatus`, PX §5) | Trusted; gatekeepers of onboarding | T-46, T-48, T-52 |
-| SPL Token, ATA, Token-2022 | SPL Token is p-token on the upgradeable loader; ATA is on BPFLoader2; Token-2022 is upgradeable (J 2026-12-03 «SPL-программы mainnet») | Trusted | T-32 |
+| SPL Token, ATA, Token-2022 | SPL Token is p-token on the upgradeable loader; ATA is on BPFLoader2; Token-2022 is upgradeable (read from mainnet into the fork's snapshot: `fork/accounts.toml`, `fork/snapshot.py`) | Trusted | T-32 |
 | Lighthouse (`L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95`) | Phantom and Solflare add its assertions to what they sign; the guard lets them run beside `finish_withdrawal` alone (ADR 0009, refinement of 2026-12-05). Its source writes only its own memory accounts, from a payer who signs. No upgrade authority since slot 302,855,061 (2024-11-22), as read on mainnet at slot 477,682,570 (2026-12-05) | Trusted as code nobody can change. Its deployed binary was not rebuilt from its source | T-86 |
 | RPC providers | Serve state and simulations to the keeper, SDK, web and CLI; can lie, lag, censor or rate-limit | Untrusted for safety; relied on for liveness | T-67, T-68 |
 | Front end, SDK, CLI and their supply chain | npm and crates.io packages, the Phoenix SDK (fast-moving: PX Summary B5), hosting, DNS, wallets | Untrusted by the program. A compromise reaches users through what they sign | T-57, T-69, T-70 |
-| Ballast upgrade authority | Replaces the program that signs for every account's venue positions. A team key at the hackathon (T§10); a multisig with a time lock in the full product (plan §3.3, P-10.5), proposed in ADR 0014 as an autonomous Squads v4 vault. The deploy key does not exist yet: the program ID is a placeholder (J 2026-12-04 «Программа: фаза 2 раньше 0.4 и 1.5») | Fully trusted today; the largest single risk | T-59 to T-62 |
-| Guardian (possible, plan §3.5) | If an ADR adopts it: pauses only risk-increasing operations at once, unpauses with a time lock, never moves money or changes settings and markets | Limited by construction | T-63 |
-| Our backend for Phoenix activation (if used) | Holds a Flight onboarding key or calls Phoenix's onboarding API (PX §2.2; T§13 q1) | Relied on for account creation only | T-46, T-74 |
-| Indexer, API, notification channels | Turn events into history and messages (plan §3.4; phase 6) | Not on the money path; relied on for accurate views | T-71 to T-73 |
+| Ballast upgrade authority | Replaces the program that signs for every account's venue positions. Since the deployment of 2026-12-06, one key the team holds, `HDfhfv1PsokDS3ZtG5gd46evJDtQGDxRQubSnxowGKog`, with no time lock (`docs/ops/mainnet-launch.md`). ADR 0014 proposes an autonomous Squads v4 vault with a time lock in its place (`docs/ops/program-upgrade.md`) | Fully trusted today; the largest single risk | T-59 to T-62 |
+| Guardian (possible, OD-2) | If an ADR adopts it: pauses only risk-increasing operations at once, unpauses with a time lock, never moves money or changes settings and markets | Limited by construction | T-63 |
+| Our backend for Phoenix activation (if used) | Holds a Flight onboarding key or calls Phoenix's onboarding API (PX §2.2) | Relied on for account creation only | T-46, T-74 |
+| Indexer, API, notification channels | Turn events into history and messages (ADR 0017; `services/indexer/`, `services/notifier/`) | Not on the money path; relied on for accurate views | T-71 to T-73 |
 | Solana leaders | Include and order transactions; can delay or reorder them (inferred) | Trusted for consensus, not for ordering | T-27, T-45 |
 
 ## 4. Trust boundaries and data flows
@@ -106,14 +102,14 @@ Venue parameters (LTVs, thresholds, fees, budgets) are snapshot values with thei
 |---|---|---|---|
 | TB1 | Owner wallet → program | Owner instructions with the owner's signature | The signer is the stored owner (`checked::Ballast::owned_by`); withdrawals go only to the owner (INV-2); risk-increasing settings wait (INV-7) |
 | TB2 | Any signer → program | Permissionless instructions. Every account, every argument, the rest of the transaction and its place in the block are chosen by the caller | Risk only goes down (INV-3); postconditions (INV-4); the program computes every amount, and a caller passes none (ADR 0009) |
-| TB3 | Program → venues | CPI signed by the account PDA; venue state and Hawkeye return data come back | Program IDs are constants and no arbitrary CPI (T§5.6); accounts match the pinned slot (ADR 0006); state is read again after each CPI (T§5.5). The PDA's signature reaches the callee's nested calls too (T§5.6) |
+| TB3 | Program → venues | CPI signed by the account PDA; venue state and Hawkeye return data come back | Program IDs are constants and no arbitrary CPI (review R9); accounts match the pinned slot (ADR 0006); state is read again after each CPI (review R11). The PDA's signature reaches the callee's nested calls too (AS-1) |
 | TB4 | Venue authorities → venues | Upgrades, parameters, freezes, prices, activation | Outside our control: detect, alert, fail safe (§5.4) |
 | TB5 | Clients ↔ RPC | State, simulations, transactions | Money does not depend on RPC honesty: the program checks everything on-chain |
 | TB6 | Our backend ↔ Phoenix onboarding | Activation request and co-signature | Liveness of account creation only; never touches funds or the account's authority |
-| TB7 | Events → indexer → history and notifications | Event data; messages to users | Events are authentic (ADR 0005); subscriptions are signed by the wallet (P-6.4) |
-| TB8 | Source → build → deploy → upgrade | Code, dependencies, bytecode, upgrade transactions | Verifiable build (P-2.7); reviewed, pinned dependencies (plan §2.6); the upgrade key (§5.6) |
+| TB7 | Events → indexer → history and notifications | Event data; messages to users | Events are authentic (ADR 0005); a subscription learns nothing the chain does not show (T-72) |
+| TB8 | Source → build → deploy → upgrade | Code, dependencies, bytecode, upgrade transactions | A verifiable build (ADR 0014; not yet, T-61); reviewed, pinned dependencies (T-69); the upgrade key (§5.6) |
 
-Money flows inside an account (T§3), with their exits:
+Money flows inside an account, with their exits:
 
 | Flow | Path | Who may start it | Exit from the account |
 |---|---|---|---|

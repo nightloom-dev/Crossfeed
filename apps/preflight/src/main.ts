@@ -40,10 +40,8 @@ import {
 import { programDataAddress, readProgramData, UPGRADEABLE_LOADER } from "./loader.js";
 import { amount, type Finding, fail, info, ok, render, usd, warn } from "./report.js";
 
-/** The address the SDK carries until the deploy key replaces it. */
-const PLACEHOLDER = "Ba11ast1111111111111111111111111111111111111";
 const PUBLIC_RPC = "https://api.mainnet-beta.solana.com";
-/** What the live run needs at least (runbook, step 8): rent, fees and one lot of each hedge. */
+/** What the live run needs at least: rent, fees and one lot of each hedge. */
 const MIN_SOL = 50_000_000n;
 const MIN_JLP_MICRO_USD = 200_000_000n;
 
@@ -63,24 +61,12 @@ async function checkRpc(rpc: Solana, url: string): Promise<Finding> {
 }
 
 async function checkProgram(rpc: Solana, program: Address): Promise<Finding[]> {
-  const found: Finding[] = [];
-  if (program === PLACEHOLDER) {
-    found.push(
-      fail(
-        "Program address",
-        "still the SDK's placeholder: set the deployed address (docs/ops/mainnet-launch.md, step 2)",
-      ),
-    );
-  }
   const { value } = await rpc.getAccountInfo(program, { encoding: "base64" }).send();
   if (value === null) {
-    return [...found, fail("Program", `nothing at ${program}`)];
+    return [fail("Program", `nothing at ${program}`)];
   }
   if (value.owner !== UPGRADEABLE_LOADER || !value.executable) {
-    return [
-      ...found,
-      fail("Program", `${program} is not an upgradeable program (owner ${value.owner})`),
-    ];
+    return [fail("Program", `${program} is not an upgradeable program (owner ${value.owner})`)];
   }
   const dataAddress = programDataAddress(bytes(value.data));
   const data =
@@ -89,29 +75,24 @@ async function checkProgram(rpc: Solana, program: Address): Promise<Finding[]> {
       : (await rpc.getAccountInfo(dataAddress, { encoding: "base64" }).send()).value;
   const read = data === null ? null : readProgramData(bytes(data.data));
   if (read === null) {
-    return [...found, fail("Program", "its program data could not be read")];
+    return [fail("Program", "its program data could not be read")];
   }
-  found.push(
+  const authority = await findEventAuthorityAddress(program);
+  return [
     ok(
       "Program",
       `${program}, ${read.size.toLocaleString("en-US")} bytes, deployed in slot ${read.slot}`,
     ),
-  );
-  found.push(
     read.authority === null
       ? warn("Upgrade authority", "none: the program is final and can never be fixed")
       : info("Upgrade authority", `${read.authority}: one key can upgrade the program (T-59)`),
-  );
-  const authority = await findEventAuthorityAddress(program);
-  found.push(
     authority === EVENT_AUTHORITY_ADDRESS
       ? ok("Event authority", authority)
       : fail(
           "Event authority",
           `the SDK has ${EVENT_AUTHORITY_ADDRESS}, the program's is ${authority}`,
         ),
-  );
-  return found;
+  ];
 }
 
 async function checkKamino(

@@ -21,7 +21,7 @@ Owned by this program, `HAxZYrQ5WtbvsoooEEYGDKY7q9oYLgmHpNnNcEkExXJp`, and 1024 
 
 | Name | Value | What it is |
 | --- | --- | --- |
-| `SEED` | `"account"` | First seed of an account's address. The full seeds are `[SEED, owner, index]`, the index as two little-endian bytes. They never change (invariant 9, `ballast-tech.md` section 2): the Phoenix trader account is bound to this address for good. |
+| `SEED` | `"account"` | First seed of an account's address. The full seeds are `[SEED, owner, index]`, the index as two little-endian bytes. They never change (invariant 9, `docs/security/audit-package.md` section 4): the Phoenix trader account is bound to this address for good. |
 | `DISCRIMINATOR` | `"BLST_ACC"`: `42 4c 53 54 5f 41 43 43` | First bytes of every Ballast account. Other account types get other discriminators. |
 | `VERSION` | 1 | Layout version this program reads and writes. |
 
@@ -96,16 +96,16 @@ pinned for it when it was opened.
 
 The core of the program does not know a venue's accounts. A slot holds the venue's kind
 and a block of configuration bytes that only that venue's adapter lays out and reads
-(`ballast-plan.md` section 3.1, ADR 0006). The addresses in it are pinned by the owner's
-signature when the venue is opened and never change afterwards (invariant 6,
-`ballast-tech.md` section 2).
+(ADR 0006). The addresses in it are pinned by the owner's signature when the venue is
+opened and never change afterwards (invariant 6, `docs/security/audit-package.md`
+section 4).
 
 ### `KaminoConfig`
 
 What the account pins when the Kamino venue is opened.
 
 Pinned, because an operation compares the accounts it is given with them and they never
-change (invariant 6, `ballast-tech.md` section 2):
+change (invariant 6, `docs/security/audit-package.md` section 4):
 - the lending market;
 - the obligation, owned by the Ballast account's PDA;
 - the reserve the collateral goes to, and the reserve the debt comes from.
@@ -113,8 +113,8 @@ change (invariant 6, `ballast-tech.md` section 2):
 Read instead of pinned, and why:
 - **A reserve's vaults, mints and token program** are read from the reserve, which is
   pinned. klend never changes them, so pinning them would add only bytes, and the JLP
-  market's reserves keep vaults other than the PDAs `klend-interface` derives (journal,
-  2026-12-03), so they cannot be derived either.
+  market's reserves keep vaults other than the PDAs `klend-interface` derives
+  (`docs/research/kamino-jupiter.md`, section 7), so they cannot be derived either.
 - **A reserve's farm and the obligation's account in it** can change: the market's owner may
   point a reserve at a new farm (klend's `UpdateFarmCollateral` and `UpdateFarmDebt` modes).
   A pinned farm would then stop every operation, the owner's exit included, for good. The

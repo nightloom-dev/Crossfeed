@@ -19,7 +19,8 @@ export function healthChanged(was: string | null | undefined, now: string | null
 const PAGE = 25;
 
 // ponytail: at most PAGE × MAX_PAGES transactions between two checks are told; the rest are
-// skipped with the cursor. An indexer that takes every event replaces this (6.1).
+// skipped with the cursor. Reading the events from the indexer, which takes every one,
+// replaces this.
 const MAX_PAGES = 4;
 
 /** Reads a page of the account's history: the SDK's `readHistory`, with its RPC and account. */

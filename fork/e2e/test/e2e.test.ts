@@ -1,8 +1,8 @@
 /**
- * Plan 0.4: the TypeScript clients against the program's SBF build on the mainnet fork,
- * through the fork's JSON-RPC (ADR 0018). The SDK builds and the owner signs every step an
- * owner takes; the keeper, run as its CLI runs it, sends the remedy a rally calls for;
- * close-all, run as its CLI runs it, takes everything back to the owner's wallet.
+ * The TypeScript clients against the program's SBF build on the mainnet fork, through the
+ * fork's JSON-RPC (ADR 0018). The SDK builds and the owner signs every step an owner takes;
+ * the keeper, run as its CLI runs it, sends the remedy a rally calls for; close-all, run as
+ * its CLI runs it, takes everything back to the owner's wallet.
  *
  * The amounts are the fork's own scenario (`FAR_FROM_THE_CAP` in
  * `fork/tests/deployed/autopilot.rs`): 10,000 JLP on Kamino, $2,000 borrowed against it and

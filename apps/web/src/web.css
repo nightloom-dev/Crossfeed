@@ -132,14 +132,6 @@ main {
   }
 }
 
-/*
- * In the column of the screen it heads: no wider than its text, and as far from what follows
- * as the screen's other blocks are from each other.
- */
-.preview-note {
-  max-width: 44rem;
-}
-
 /* The site's pages beside an account's sections: set apart by a rule. */
 .nav-top-gap {
   align-self: stretch;
@@ -1478,10 +1470,6 @@ fieldset.owner-form-asks {
   margin-top: var(--space-4);
 }
 
-.preview-note + .check-found {
-  margin-top: 0;
-}
-
 .check-verdict {
   margin-top: var(--space-2);
 }
@@ -1822,20 +1810,6 @@ fieldset.owner-form-asks {
   flex-direction: column;
   gap: var(--space-2);
   max-width: 48rem;
-}
-
-/* A transaction's signature on the test network, with its copy button and why there's no link. */
-.tx-ref {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.tx-ref p:first-child {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
 }
 
 /*

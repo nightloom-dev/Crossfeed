@@ -15,21 +15,20 @@
 //! `trace` replays one configuration from `--from` (`YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`,
 //! UTC) for `--days` days (default 30) and lists every action and liquidation with what
 //! the rule saw. The configuration is one of the study's (`--strategy 1x` or `2x` with
-//! a `--band`) or a strategy of phase 9 by its key, such as `lst`, with its default
-//! settings or another `--band`. The venues see every wick, or with `--marks closes`
-//! only each minute's close.
+//! a `--band`) or a strategy by its key, such as `lst`, with its default settings or
+//! another `--band`. The venues see every wick, or with `--marks closes` only each
+//! minute's close.
 //!
-//! `crashes` replays every strategy of phase 9 through the crashes and rallies of
-//! 2021–2026 (`docs/research/crash-scenarios.md`) and writes the report like the first
-//! form. Its episodes need the prices of 2024–2026 in `--data` and those of 2020–2023
-//! in `--history` (default: this crate's `data-history/`).
+//! `crashes` replays every strategy through the crashes and rallies of 2021–2026
+//! (`docs/research/crash-scenarios.md`) and writes the report like the first form. Its
+//! episodes need the prices of 2024–2026 in `--data` and those of 2020–2023 in
+//! `--history` (default: this crate's `data-history/`).
 //!
-//! `yields` holds every strategy of phase 9 over the days that both the prices in
-//! `--data` and the rates `fetch_rates.py` wrote to `--rates` (default: this crate's
-//! `data-rates/`) cover: once over all of them, and for `--days` days (default 90) from
-//! every `--step`th midnight (default 30), with each band of `crashes`. It writes what
-//! each hold earned, by where it came from (`docs/research/yield-backtest.md`), like the
-//! first form.
+//! `yields` holds every strategy over the days that both the prices in `--data` and the
+//! rates `fetch_rates.py` wrote to `--rates` (default: this crate's `data-rates/`) cover:
+//! once over all of them, and for `--days` days (default 90) from every `--step`th
+//! midnight (default 30), with each band of `crashes`. It writes what each hold earned, by
+//! where it came from (`docs/research/yield-backtest.md`), like the first form.
 //!
 //! `--data` is the directory `fetch_prices.py` wrote (default: this crate's `data/`).
 

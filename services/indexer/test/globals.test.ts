@@ -85,7 +85,7 @@ describe("globalMetrics", () => {
     expect(metrics.withdrawals.pending).toBe(1);
   });
 
-  it("says which metrics of ballast.md section 11 it cannot give, and why", () => {
+  it("says which of the product's metrics it cannot give, and why", () => {
     const metrics = globalMetrics("finalized", [], { slot: null, transactions: 0, events: 0 });
     expect(metrics.notComputable.map((one) => one.metric)).toEqual([
       "amountSaved",

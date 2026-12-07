@@ -2,7 +2,7 @@
   "name": "@ballast/keeper",
   "version": "0.0.0",
   "private": true,
-  "description": "Ballast's keeper (ballast-plan.md, phase 5): it asks the program, by simulation, which remedy an account needs, and sends it.",
+  "description": "Ballast's keeper (ADR 0012): it asks the program, by simulation, which remedy an account needs, and sends it.",
   "type": "module",
   "exports": {
     "./cli": {

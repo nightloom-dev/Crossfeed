@@ -2,8 +2,9 @@
  * Addresses, constants and the byte codec every other module uses.
  *
  * The values here mirror the program (`docs/reference/*.md`); the tests compare them with
- * the golden vectors in `programs/ballast/vectors/`. The program id is still the
- * placeholder: it changes when the deploy key replaces it, and so does the event authority.
+ * the golden vectors in `programs/ballast/vectors/`. The program id is the deployed
+ * program's, its `declare_id!`; `scripts/set-program.mjs` changes it and the event authority
+ * together.
  */
 import { type Address, address, getAddressDecoder, getAddressEncoder } from "@solana/kit";
 

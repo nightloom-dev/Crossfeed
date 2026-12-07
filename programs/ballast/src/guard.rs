@@ -1,4 +1,4 @@
-//! The transaction around a remedy (ADR 0009; threat model OD-6 and OD-15).
+//! The transaction around a remedy (ADR 0009).
 //!
 //! A remedy reads both venues and acts on what it read, so nothing may run around it that
 //! the program cannot see. `finish_withdrawal` reads a payout and repays with it, and runs in

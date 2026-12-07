@@ -19,9 +19,3 @@ export const CHAIN_ONLY = import.meta.env.VITE_PHOENIX === "chain";
 
 /** In place of an address in `/check/{wallet}` and `/account/{id}`: the example, which reads nothing. */
 export const EXAMPLE = "example";
-
-/**
- * Whether the program is live on the chain the page reads. Until it is, the page says it is a
- * preview (`VITE_LIVE=1` turns that off).
- */
-export const LIVE = import.meta.env.VITE_LIVE === "1";

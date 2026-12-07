@@ -1,5 +1,5 @@
 /**
- * The canary (plan 11.1; ADR 0015): what the keeper simulates of its owner's operations, each
+ * The canary (ADR 0015; docs/ops/canary.md): what the keeper simulates of its owner's operations, each
  * alone, how it reads the answers, what it counts and tells, and what it does when the canary
  * cannot be read.
  */

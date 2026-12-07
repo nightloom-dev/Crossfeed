@@ -1,7 +1,7 @@
 /**
- * «Проверь кошелёк» (`docs/ux/flows.md`, 2): what a wallet holds on Kamino's JLP market
- * and on Phoenix, where each venue liquidates it, and what Ballast's strategy would do
- * with the same capital. Read-only: nothing here needs the Ballast program.
+ * The wallet check (the site's `/check`): what a wallet holds on Kamino's JLP market and on
+ * Phoenix, where each venue liquidates it, and what Ballast's strategy would do with the
+ * same capital. Read-only: nothing here needs the Ballast program.
  */
 import type { Settings } from "@ballast/math";
 import type { Address, GetMultipleAccountsApi, GetProgramAccountsApi, Rpc } from "@solana/kit";

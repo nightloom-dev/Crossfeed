@@ -181,7 +181,7 @@ Tag `0x10`.
 A change toward safety applies at once. A change that increases risk in any respect, as
 `Settings::is_risk_increase_to` decides, waits
 [`SETTINGS_DELAY_SECONDS`](#constants) as pending settings; then anyone may apply it with
-[`apply_settings`](#apply_settings) (invariant 7, `ballast-tech.md` section 2).
+[`apply_settings`](#apply_settings) (invariant 7, `docs/security/audit-package.md` section 4).
 
 Each call replaces whatever was pending. The owner cancels a pending change by sending
 the settings in force: that is no change, so it applies at once and clears the pending one.
@@ -609,8 +609,8 @@ position or add to one (ADR 0008).
 
 The order is immediate or cancel: up to its size on its side, filled at prices no worse than
 its price limit, the rest cancelled. It has no minimum fill, so a thin book fills what it can
-and the instruction succeeds, even when nothing fills. Resting limit orders are a later
-instruction (plan 9.2).
+and the instruction succeeds, even when nothing fills. The program has no instruction for
+resting limit orders.
 
 On Phoenix: a market order on a market the venue pinned, signed by the PDA; a resting order
 of the account that it would match is cancelled. Phoenix refuses an order its initial
@@ -1026,7 +1026,7 @@ instruction refuses unless its action is `ReturnExcess`, and takes the amount fr
 margin free above the trading venue's target, up to the debt, once it reaches the settings'
 return threshold. It refuses while a withdrawal is pending.
 
-It only repays (OD-19): USDC counts for nothing as collateral in the lending venue's market,
+It only repays (ADR 0009): USDC counts for nothing as collateral in the lending venue's market,
 and the rule returns at most the debt. It runs the steps it shares with `repay_lending`
 (`repayment`):
 1. withdraws the amount from the trading venue;
@@ -1253,5 +1253,5 @@ None: the data is the tag alone.
 
 | Name | Value | What it is |
 | --- | --- | --- |
-| `SETTINGS_DELAY_SECONDS` | 3600 | How long a risk-increasing settings change waits before it can be applied: one hour. A change toward safety applies at once (invariant 7, `ballast-tech.md` section 2). The delay means a mistaken or malicious "turn protection off" cannot take effect unnoticed in the middle of a crash (`ballast.md` section 3.3). |
+| `SETTINGS_DELAY_SECONDS` | 3600 | How long a risk-increasing settings change waits before it can be applied: one hour. A change toward safety applies at once (invariant 7, `docs/security/audit-package.md` section 4). The delay means a mistaken or malicious "turn protection off" cannot take effect unnoticed in the middle of a crash. |
 | `PAYOUT_WINDOW_SLOTS` | 150 | How many slots after `finish_withdrawal` first misses the payout it may clear the record without it: about a minute. |

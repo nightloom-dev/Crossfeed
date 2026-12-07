@@ -1,8 +1,8 @@
 /**
- * Points the SDK at the deployed program (docs/ops/mainnet-launch.md, step 2): sets
+ * Points the SDK at the deployed program (docs/ops/mainnet-launch.md): sets
  * `BALLAST_PROGRAM_ADDRESS` in src/core.ts and `EVENT_AUTHORITY_ADDRESS`, the program's
  * `__event_authority` address, derived here. Checks that the program's vectors already name
- * the same program: part A regenerates them first (`make vectors`).
+ * the same program: set the id in `declare_id!` and run `make vectors` first.
  *
  *   node packages/sdk/scripts/set-program.mjs <program id> [--dry]
  */
@@ -41,7 +41,7 @@ console.log(`event authority  ${authority}`);
 const named = JSON.parse(readFileSync(vectors, "utf8")).program;
 if (named !== program) {
   console.log(
-    `! the vectors still name ${named}: part A runs \`make vectors\` with the new id first`,
+    `! the vectors still name ${named}: set the id in declare_id! and run \`make vectors\` first`,
   );
 }
 if (flag === "--dry") {

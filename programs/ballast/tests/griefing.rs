@@ -1,5 +1,5 @@
-//! Griefing the autopilot (plan 3.3; threat model T-25, T-26, T-28): calls as often as anyone
-//! likes, calls for dust, calls at the very edge of a trigger.
+//! Griefing the autopilot (threat model T-25, T-26, T-28): calls as often as anyone likes,
+//! calls for dust, calls at the very edge of a trigger.
 //!
 //! No keeper is paid in this version (ADR 0009), so a call gains its caller nothing, and costs
 //! the account only what the remedies themselves cost: a venue's fees, a reduction's slippage.

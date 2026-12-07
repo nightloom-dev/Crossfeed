@@ -1,5 +1,5 @@
 /**
- * The crash test (`ballast-tech.md`, section 9): two accounts opened alike, one left to the
+ * The crash test (the site's `/crash-test`): two accounts opened alike, one left to the
  * venues and one the autopilot protects, on one history of prices. Here the model plays
  * it, minute by minute. A recording from the fork is the same frames and events, filled
  * with what the chain did.

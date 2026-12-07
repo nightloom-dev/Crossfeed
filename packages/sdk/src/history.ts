@@ -1,6 +1,6 @@
 /**
- * An account's history, read from the chain without an indexer (`ballast-plan.md`, 3.4):
- * its latest transactions, and the events the program emitted about it in each.
+ * An account's history, read from the chain without an indexer, which the web never needs
+ * (ADR 0017): its latest transactions, and the events the program emitted about it in each.
  */
 import type {
   Address,
@@ -97,7 +97,7 @@ export async function readHistory(
   );
   const landed = listed.filter((one) => one.err === null);
   const transactions: HistoryTransaction[] = [];
-  // ponytail: a request per transaction; an indexer's API replaces this (phase 6).
+  // ponytail: a request per transaction; an indexer's API replaces this.
   for (let at = 0; at < landed.length; at += AT_ONCE) {
     const read = await Promise.all(
       landed.slice(at, at + AT_ONCE).map(async (one) => {

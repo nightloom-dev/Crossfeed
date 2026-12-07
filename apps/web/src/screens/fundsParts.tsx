@@ -1,6 +1,5 @@
 /** What adding and withdrawing funds share: the owner's account read, the amount, the transaction. */
 
-import { shortAddress } from "@ballast/copy";
 import type { State } from "@ballast/sdk/risk";
 import {
   Address as AddressText,
@@ -18,7 +17,6 @@ import type { Address } from "@solana/kit";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useAccount } from "../account.js";
 import { DECIMALS, type Funds, maxText, parseAmount, useFunds } from "../funds.js";
-import { LIVE } from "../rpc.js";
 import { ISSUES, RouteLink } from "../shell.js";
 import { problemText, reportOf, type Problem as TxProblem, type useTransaction } from "../tx.js";
 import { useWallet } from "../wallet.js";
@@ -481,16 +479,13 @@ export function Done({
   );
 }
 
-/**
- * The transaction, once it has a signature: on an explorer when the program is live; until
- * then the signature to copy, since a public explorer can't see the test network.
- */
+/** The transaction on Solscan, once it has a signature. */
 export function TxLink({ signature }: { readonly signature?: string | undefined }) {
   const i18n = useI18n();
   if (signature === undefined) {
     return null;
   }
-  return LIVE ? (
+  return (
     <p>
       <a
         className="external-link"
@@ -502,18 +497,10 @@ export function TxLink({ signature }: { readonly signature?: string | undefined 
         <Icon name="external" />
       </a>
     </p>
-  ) : (
-    <div className="tx-ref">
-      <p>
-        {i18n.t("common.signature.label")}{" "}
-        <AddressText address={signature} label={i18n.t("common.signature.label")} />
-      </p>
-      <p className="note">{i18n.t("common.testNetwork.note")}</p>
-    </div>
   );
 }
 
-/** The transactions of steps that landed, each named by its step: on Solscan, when live. */
+/** The transactions of steps that landed, each named by its step, on Solscan. */
 export function TxList({
   landed,
 }: {
@@ -527,13 +514,9 @@ export function TxList({
         <li key={index}>
           {label}
           {" · "}
-          {LIVE ? (
-            <a href={`https://solscan.io/tx/${signature}`} target="_blank" rel="noreferrer">
-              {i18n.t("common.solscan.short")}
-            </a>
-          ) : (
-            <code>{shortAddress(signature)}</code>
-          )}
+          <a href={`https://solscan.io/tx/${signature}`} target="_blank" rel="noreferrer">
+            {i18n.t("common.solscan.short")}
+          </a>
         </li>
       ))}
     </ul>

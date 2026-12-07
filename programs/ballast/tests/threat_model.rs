@@ -6,8 +6,6 @@
 //!   followed by backticked names with only commas, colons, semicolons, parentheses or "and"
 //!   between them, as in "`programs/ballast/tests/settings.rs` (`a_test`, `another`)". A name
 //!   ending in "…" cites every name it begins.
-//! - Every journal row the model cites ("J 2026-12-03 «Row»", or "«Row», «Another»" after it)
-//!   is a row of the journal, `ballast-tech.md` section 15, with that date.
 
 #![allow(
     clippy::unwrap_used,
@@ -22,7 +20,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 const MODEL: &str = "docs/security/threat-model.md";
-const JOURNAL: &str = "ballast-tech.md";
 /// Where Rust code that may name a threat lives, from the repository's root.
 const CODE: [&str; 3] = ["programs", "crates", "fork"];
 
@@ -178,28 +175,4 @@ fn every_name_the_model_cites_is_in_the_file_it_cites() {
         }
     }
     assert!(checked > 50, "only {checked} citations found");
-}
-
-#[test]
-fn every_journal_row_the_model_cites_is_in_the_journal() {
-    let model = read(MODEL);
-    let journal = read(JOURNAL);
-    let mut checked = 0;
-    for (at, _) in model.match_indices("J 20") {
-        let citation = &model[at + 2..];
-        let Some((date, rest)) = citation.split_once(' ') else {
-            continue;
-        };
-        let mut rest = rest;
-        while let Some(quoted) = rest.strip_prefix('«') {
-            let (title, after) = quoted.split_once('»').unwrap();
-            assert!(
-                journal.contains(&format!("| {date} | {title} |")),
-                "{MODEL} cites the journal row {date} «{title}»"
-            );
-            checked += 1;
-            rest = after.strip_prefix(", ").unwrap_or("");
-        }
-    }
-    assert!(checked > 20, "only {checked} journal citations found");
 }

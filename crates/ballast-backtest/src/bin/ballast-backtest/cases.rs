@@ -14,8 +14,9 @@ pub(crate) struct Band {
     pub(crate) max: u32,
 }
 
-/// The bands of the study. A is the example in `docs/decision-rule.md`; the others
-/// widen it step by step. Phoenix's initial margin is 200% of maintenance.
+/// The bands of the study. A is the example the decision rule's scenarios use
+/// (`crates/ballast-math/tests/scenarios.rs`); the others widen it step by step. Phoenix's
+/// initial margin is 200% of maintenance.
 pub(crate) static BANDS: [Band; 6] = [
     Band {
         name: "A",

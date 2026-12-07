@@ -3,8 +3,8 @@
  * hears"): its answer at `GET /accounts/{address}`, and what of it followers are told.
  *
  * A notice is given once for an episode, the time an account has needed something done: the
- * status's `outOfBandSince` (B13.4). The keeper's `reason` is an operator's text and may quote
- * an RPC's error: it is never read here.
+ * status's `outOfBandSince`. The keeper's `reason` is an operator's text and may quote an
+ * RPC's error: it is never read here.
  */
 
 /** What followers are told from the keeper's status. */
@@ -68,7 +68,7 @@ export function parseStatus(account: string, body: unknown): KeeperStatus | null
 /**
  * What followers are told of `status` at `now`; `null` for nothing: the account is in its
  * band, the status is stale, or the outcome is one the chain's events tell or the notifier
- * does not know (a new outcome is skipped, B13.3).
+ * does not know (a new outcome is skipped).
  */
 export function noticeOf(status: KeeperStatus, now: number): KeeperNotice | null {
   if (status.since === null || status.checkedAt === null || now - status.checkedAt > STALE) {
@@ -81,12 +81,13 @@ export function noticeOf(status: KeeperStatus, now: number): KeeperNotice | null
       return status.what === "uncross" ? "uncross" : null;
     case "noInstruction":
       return "noInstruction";
-    // ponytail: the withdrawal's second step writes over `waiting` within seconds (B13.1), so
-    // a poll rarely sees it; it is told reliably once the keeper keeps the two apart.
+    // ponytail: the withdrawal's second step writes over `waiting` within seconds, in the same
+    // field of the keeper's status, so a poll rarely sees it; it is told reliably once the
+    // keeper keeps the two apart.
     case "waiting":
       return held ? "waiting" : null;
     case "broken":
-      // A withdrawal's step that fails is not about the band: it waits for B13.1 too.
+      // A withdrawal's step that fails is not about the band: it waits for that change too.
       return held && status.what !== null && REMEDIES.has(status.what) ? "broken" : null;
     default:
       return null;

@@ -9,7 +9,7 @@ measures the same yields another way, year by year, from the same fetched files:
   SOL, ETH and BTC the pool held on 2026-12-03 (`Basket::JLP_WEIGHTS`), and the backtest
   hedges them. The pool is also the other side of its traders' positions, so JLP's price
   follows less of an asset than the pool holds when its traders are long it; the hedge of
-  9.1 is sized from that delta. The script regresses JLP's daily return on the daily
+  the JLP strategies is sized from that delta. The script regresses JLP's daily return on the daily
   returns of SOL, ETH and BTC, with an intercept, by ordinary least squares. Each slope
   is JLP's delta to the asset, in dollars of it per dollar of JLP; the intercept times
   365 is JLP's yield beyond its delta, a year, not compounded: the pool's fees and its

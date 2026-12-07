@@ -1,5 +1,5 @@
 //! The strategy account: a Kamino obligation, a Phoenix trader account and idle USDC,
-//! opened as one of the strategies of `ballast.md`, section 3.4.
+//! opened as one of the strategies ([`crate::strategies`]).
 
 use ballast_math::{Action, BPS_ONE, Bps, Portfolio, Rounding, Usd};
 

@@ -357,7 +357,7 @@ describe("a reduction on crossed books (T-87)", () => {
     ]);
   });
 
-  it("keeps the episode's start in the status across rounds, while `since` starts again (B13.4)", async () => {
+  it("keeps the episode's start in the status across rounds, while `since` starts again", async () => {
     const h = await harness();
     await reducing(h);
     h.chain.cross(ORDERBOOK, 40);
@@ -554,7 +554,7 @@ describe("the endpoints' state", () => {
     await h.tick();
     expect(h.keeper.health().ok).toBe(false);
     expect(h.keeper.health().reasons.join()).toMatch(/last checked/);
-    // Prometheus sees it too, though the tick could read nothing (plan 11.2).
+    // Prometheus sees it too, though the tick could read nothing.
     expect(h.metrics.healthy.get()).toBe(0);
     expect(h.metrics.oldestCheck.get()).toBeGreaterThan((2 * h.config.intervals.check) / 1_000);
   });
