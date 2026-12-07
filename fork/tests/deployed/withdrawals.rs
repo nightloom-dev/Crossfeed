@@ -229,7 +229,10 @@ fn a_payout_that_would_leave_too_little_debt_leaves_the_floor() {
     let finished: WithdrawalFinished = ballast.emitted(&receipt);
     let repaid = finished.repaid.get();
     assert_eq!(finished.unwrapped.get(), requested);
-    assert!(0 < repaid && repaid < requested, "{requested}: {finished:#?}");
+    assert!(
+        0 < repaid && repaid < requested,
+        "{requested}: {finished:#?}"
+    );
     // The floor: a dollar above what the payout would have left, in USDC near a dollar.
     let left = debt(&mut ballast);
     let would_have_left = owed - requested;
