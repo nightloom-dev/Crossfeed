@@ -66,8 +66,8 @@ export const channels = {
     en: "The bot keeps this chat’s number and the accounts you follow, nothing else. /stop deletes them.",
   },
   "notify.bot.notLive.note": {
-    ru: "Программа Crossfeed пока не в основной сети, поэтому сообщать пока не о чем.",
-    en: "Crossfeed’s program is not on mainnet yet, so there is nothing to report so far.",
+    ru: "В сети, которую читает этот бот, нет программы Crossfeed, поэтому сообщать не о чем.",
+    en: "The Crossfeed program isn’t on the network this bot reads, so there is nothing to report.",
   },
   "notify.bot.watch.done.body": {
     ru: "Вы следите за счётом {account}. Сообщение придёт после каждого действия автопилота.",
@@ -232,7 +232,7 @@ export const channels = {
   "help.risks.title": { ru: "Риски", en: "Risks" },
   "help.fees.title": { ru: "Комиссии", en: "Fees" },
   "help.glossary.title": { ru: "Словарь", en: "Glossary" },
-  "help.whatIsReal.title": { ru: "Что реально", en: "What’s real" },
+  "help.site.title": { ru: "Что показывает сайт", en: "What the site shows" },
   "help.closeWithoutUs.title": {
     ru: "Как закрыть всё без нашего сайта",
     en: "How to close everything without our website",
@@ -246,10 +246,7 @@ export const channels = {
     ru: "Никому не сообщайте секретную фразу кошелька: Crossfeed никогда её не попросит, а issue на GitHub видят все.",
     en: "Never share your wallet’s secret phrase: Crossfeed will never ask for it, and issues on GitHub are public.",
   },
-  "help.program.title": {
-    ru: "Программа и проверяемая сборка",
-    en: "Program and verifiable build",
-  },
+  "help.program.title": { ru: "Программа", en: "The program" },
 
   "help.lead.body": {
     ru: "Коротко о том, как устроен Crossfeed, чем вы рискуете и за что платите.",
@@ -300,45 +297,49 @@ export const channels = {
     ru: "При создании счёта сеть удерживает немного SOL как ренту. Экран создания показывает сумму до подписи.",
     en: "Creating the account locks some SOL as Solana rent. The creation screen shows the amount before you sign.",
   },
-  "help.whatIsReal.program.body": {
-    ru: "Программа Crossfeed ещё не развёрнута в основной сети Solana: все счета, включая ваш, пока живут в тестовой сети.",
-    en: "The Crossfeed program isn’t on Solana’s mainnet yet: every account so far, yours included, lives on a test network.",
-  },
-  "help.whatIsReal.program.live.body": {
-    ru: "The Crossfeed program runs on Solana’s mainnet. Its official address is further down this page, with the program.",
-    en: "The Crossfeed program runs on Solana’s mainnet. Its official address is further down this page, with the program.",
-  },
-  "help.whatIsReal.check.body": {
+  "help.site.check.body": {
     ru: "Проверка кошелька читает из сети ваши настоящие позиции на Kamino и Phoenix. Подпись для неё не нужна.",
     en: "The wallet check reads your real positions on Kamino and Phoenix from the chain. It needs no signature.",
   },
-  "help.whatIsReal.model.body": {
+  "help.site.model.body": {
     ru: "Пример счёта и crash test считает модель. Это не настоящие деньги.",
     en: "The example account and the crash test are a model’s calculation, not real money.",
-  },
-  "help.whatIsReal.audit.body": {
-    ru: "Внешнего аудита ещё не было. Код и его тесты открыты.",
-    en: "There has been no outside audit yet. The code and its tests are open.",
   },
   "help.closeWithoutUs.tool.body": {
     ru: "В репозитории, в папке scripts/close-all, лежит программа для командной строки. Она закрывает всё с вашего компьютера: позиции, маржу, долг и залог, и возвращает деньги на ваш кошелёк.",
     en: "The repository’s folder scripts/close-all holds a command-line tool. It closes everything from your computer: positions, margin, debt and collateral, and returns the money to your wallet.",
   },
+  "help.closeWithoutUs.commands.body": {
+    ru: "Команда plan показывает, что лежит на счёте, и ничего не отправляет. Команда run закрывает счёт и перед каждой транзакцией спрашивает подтверждение. Её можно остановить в любой момент: счёт останется целым, а следующий запуск продолжит с того же места.",
+    en: "Its plan command shows what the account holds and sends nothing. Its run command closes the account and asks before each transaction. You can stop it at any point: the account stays whole, and the next run goes on from there.",
+  },
   "help.closeWithoutUs.needs.body": {
-    ru: "Ей нужны RPC Solana и файл ключа вашего кошелька; наши серверы не участвуют. Ledger она пока не умеет, а у браузерного кошелька файла ключа нет: экспорт приватного ключа в файл рискован. Делайте это только на компьютере, которому доверяете, и удалите файл после закрытия.",
-    en: "It needs a Solana RPC and your wallet’s keypair file; no server of ours is involved. It can’t use a Ledger yet, and a browser wallet has no keypair file: exporting your private key to a file is risky. Do it only on a computer you trust, and delete the file once closing is done.",
+    ru: "Ей нужны Node.js, RPC Solana и файл ключа вашего кошелька; наши серверы не участвуют. С Ledger она не работает, а у браузерного кошелька файла ключа нет: экспорт приватного ключа в файл рискован. Делайте это только на компьютере, которому доверяете, и удалите файл после закрытия.",
+    en: "It needs Node.js, a Solana RPC and your wallet’s keypair file; no server of ours is involved. It doesn’t work with a Ledger, and a browser wallet has no keypair file: exporting your private key to a file is risky. Do it only on a computer you trust, and delete the file once closing is done.",
+  },
+  "help.program.address.body": {
+    ru: "Программа Crossfeed работает в основной сети Solana по этому адресу. Перед подписью проверьте, что кошелёк называет именно его.",
+    en: "The Crossfeed program runs on Solana’s mainnet at this address. Before you sign, check that your wallet names it.",
   },
   "help.program.solscan.link": {
     ru: "Программа на Solscan",
     en: "The program on Solscan",
   },
-  "help.program.live.body": {
-    ru: "Официальный адрес программы — ниже. Перед подписью проверьте, что кошелёк называет именно его. Её сборку для Solana проверяют на копии mainnet рядом с настоящими программами Kamino и Phoenix: от создания счёта, займа и шорта до доплаты автопилота после роста и возврата всего на кошелёк владельца. Как запустить эти тесты, сказано в коде на GitHub.",
-    en: "The program’s official address is the one below. Check that your wallet names it before you sign. Its Solana build is tested on a copy of mainnet beside Kamino’s and Phoenix’s own programs: from creating an account, borrowing and shorting, to the autopilot topping up Phoenix after a rally and everything coming back to the owner’s wallet. How to run those tests is in the code on GitHub.",
+  "help.program.upgrade.body": {
+    ru: "Обновить программу может один ключ, который хранит команда Crossfeed. Solscan показывает его в поле «Upgrade Authority».",
+    en: "One key, held by the Crossfeed team, can upgrade the program. Solscan shows it as the program’s upgrade authority.",
   },
-  "help.program.pending.body": {
-    ru: "Адрес программы и шаги, которыми сборку можно сверить с исходным кодом, появятся здесь, когда программа будет развёрнута. До этого ни один адрес не официальный.",
-    en: "The program’s address and the steps to check its build against the source will appear here when the program is deployed. Until then no address is the official one.",
+  "help.program.code.body": {
+    ru: "Программа, её тесты и этот сайт лежат в одном открытом репозитории. Внешнего аудита программы не было.",
+    en: "The program, its tests and this site are in one public repository. The program has had no outside audit.",
+  },
+  "help.program.tests.body": {
+    ru: "При каждом изменении кода сборку программы для Solana запускают на копии основной сети рядом с настоящими программами Kamino и Phoenix: от создания счёта, займа и шорта до доплаты автопилота после роста и возврата всего на кошелёк владельца.",
+    en: "On every change to the code, the program’s Solana build runs on a copy of mainnet beside Kamino’s and Phoenix’s own programs: from creating an account, borrowing and shorting, to the autopilot topping up Phoenix after a rally and everything coming back to the owner’s wallet.",
+  },
+  "help.program.nightly.body": {
+    ru: "Каждую ночь копию снимают с основной сети заново, а длинные серии случайных инструкций проверяют все инварианты программы после каждого шага. Как запустить эти тесты, сказано в репозитории.",
+    en: "Each night the copy is taken from mainnet afresh, and long runs of random instructions check every invariant of the program after each step. How to run these tests is in the repository.",
   },
 
   "disclosure.notGuaranteed": {
@@ -358,7 +359,7 @@ export const channels = {
     en: "JLP’s mix changes, so the hedge drifts over time. The overview shows how much of JLP’s crypto it covers, and Rebalance hedge adds the shorts it lacks. Crossfeed never grows the hedge on its own.",
   },
   "disclosure.upgrades": {
-    ru: "Сегодня программу может обновить один ключ команды, сразу и без задержки. Обновление может изменить то, что программа делает с вашими позициями, поэтому пока вы доверяете владельцу этого ключа.",
-    en: "Today one team key can upgrade the program at once, with no delay. An upgrade can change what the program does with your positions, so for now you trust that key’s holder.",
+    ru: "Программу может обновить один ключ команды, сразу и без задержки. Обновление может изменить то, что программа делает с вашими позициями, поэтому вы доверяете владельцу этого ключа.",
+    en: "One team key can upgrade the program at once, with no delay. An upgrade can change what the program does with your positions, so you trust that key’s holder.",
   },
 } satisfies Messages;

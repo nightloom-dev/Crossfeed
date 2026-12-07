@@ -184,8 +184,8 @@ runs again.
 ## Canary
 
 A keeper with `canary.account` also probes the canary (ADR 0015): the team's own account,
-with real money (`docs/ops/canary.md`). Every `canary.every` it reads the account,
-its venues, its obligation and its idle tokens, then simulates each of its owner's operations
+with real money (`docs/ops/canary.md`). Every `canary.every` it reads the account, its
+venues, its obligation and its idle tokens, then simulates each of its owner's operations
 alone, in a transaction of its own, as an owner sends it: the owner pays the fee, and no lookup
 table shortens it.
 

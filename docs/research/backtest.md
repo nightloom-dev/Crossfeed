@@ -1,13 +1,13 @@
 # Backtest of the decision rule on price history
 
-Date: 2026-12-04. Question (`ballast.md`, section 13, item 8): how often should the autopilot check the account, and which thresholds should it use, so that it neither pays for needless transfers nor comes too late?
+Date: 2026-12-04. Question: how often should the autopilot check the account, and which thresholds should it use, so that it neither pays for needless transfers nor comes too late?
 
-The numbers below come from `docs/research/backtest-results.md`, which `make backtest` generates. The code is `crates/ballast-backtest`. Synthetic paths with known outcomes check the engine, the venue models and the rule: `crates/ballast-backtest/tests/scenarios.rs`.
+The numbers below come from `docs/research/backtest-results.md`, which `make backtest` generates. The code is `crates/ballast-backtest`. The rule is `decide` in `crates/ballast-math/src/decide.rs`: the program runs this code, and clients run the same code compiled to WebAssembly, `@ballast/math` in `packages/math` (ADR 0002). Synthetic paths with known outcomes check the engine, the venue models and the rule: `crates/ballast-backtest/tests/scenarios.rs`.
 
 ## Answer
 
 - **Check every minute, or on every price update.** A check is free: the keeper reads the venues' accounts and runs the rule off-chain. Only an action costs a transaction. Slower checks save few actions, and the band then has to absorb larger moves between checks.
-- **Default Phoenix band: 600% / 900% / 1500% of maintenance margin** (band E below). With it, none of 144 windows of 30 days from 2024-01 to 2026-10 was liquidated, at 1× or 2× JLP, with checks from every minute to every hour. The autopilot made 8 transfers per 30 days at 1× and 10 at 2×. The example band in `docs/decision-rule.md`, 130% / 150% / 200%, was liquidated in 114 of 144 windows even with a check every minute.
+- **Default Phoenix band: 600% / 900% / 1500% of maintenance margin** (band E below). With it, none of 144 windows of 30 days from 2024-01 to 2026-10 was liquidated, at 1× or 2× JLP, with checks from every minute to every hour. The autopilot made 8 transfers per 30 days at 1× and 10 at 2×. The narrowest band tried, A at 130% / 150% / 200%, was liquidated in 114 of 144 windows even with a check every minute.
 - **How to pick the minimum for another check interval.** Let m be the largest rise of the hedge between two actions. Phoenix liquidates unless the margin ratio before the rise is at least 1 + m × (1 + 1.89%) / 1.89%, about 1 + 54 × m. Over 2024–2026 that needs 376% for one minute, 634% for 5 minutes, 793% for 15 minutes and 1014% for an hour. Set the minimum well above the value for the interval plus the time an action takes to land.
 - **Kamino band: target 70%, trigger 85% of the liquidation debt.** Borrow cap: 50% LTV at 1×, 75% at 2×.
 - **Return threshold: a dust filter, $50 per $10,000.** Immediate withdrawals from Phoenix are free; only a queued one costs $0.50. A large threshold leaves the excess on Phoenix and in effect widens the band. This matters most at 1×: there the loan is small, and a return never exceeds it.
@@ -16,7 +16,7 @@ The numbers below come from `docs/research/backtest-results.md`, which `make bac
 
 ## What was replayed
 
-**The strategy.** "JLP without SOL price" (`ballast.md`, section 3.4):
+**The strategy.** "JLP without SOL price":
 
 - $10,000 of the owner's money buys JLP at 1× or 2×. The JLP goes to Kamino's JLP market as collateral; at 2× Kamino lends the second $10,000.
 - Phoenix shorts every SOL, ETH and BTC that the JLP holds.
@@ -62,7 +62,7 @@ Mainnet parameters on 2026-12-03:
 - **Left out:**
   - interest on the loan, funding, and JLP's yield;
   - the delay of Phoenix's withdrawal queue;
-  - Kamino's price checks, which block new borrows while JLP's price is more than 10% from its TWAP (`ballast-tech.md`, section 15).
+  - Kamino's price checks, which block new borrows while JLP's price is more than 10% from its TWAP (`docs/research/kamino-jupiter.md`, §0.2, B3).
 - **Prices.** The venues do not price from Binance. Phoenix's mark is a median of its oracle, its book and an external perp, and Kamino uses Scope oracles. Both smooth one exchange's wicks. So the study runs twice:
   - with the venues seeing every Binance wick (pessimistic);
   - with them seeing only each minute's close (optimistic).
@@ -151,7 +151,7 @@ Each step from D to E to F adds $330–350 of debt at 1× and $490–670 at 2×.
 
 The threshold keeps the autopilot from moving tiny amounts. A return repays the loan, so it never exceeds the debt. At 1× the debt is only the Phoenix margin, about $1,300 with band E. A large threshold then blocks many returns and leaves the excess on Phoenix above the band's maximum, which in effect widens the band.
 
-An earlier run used $500, the example from `ballast.md`.
+An earlier run used $500.
 
 - With band E at 1× it returned less often: 2.0 withdrawals per 30 days instead of 2.5. It also kept $50 more on Phoenix on average.
 - With the narrow bands it hid their weakness. Band A at 1× with checks every minute was liquidated in 90 windows instead of 114.
