@@ -151,7 +151,7 @@ Follow [`apps/keeper/README.md`](../../apps/keeper/README.md) ("Run", "Container
 
 ## 8. The first account — the team's own money
 
-1. Open a small account from the site. One lot of each hedge needs about 200–300 dollars of JLP; one BTC lot is 0.0001 BTC (`docs/research/phoenix.md`).
+1. Open a small account from the site. One lot of each hedge needs about 200–300 dollars of JLP; one BTC lot is 0.0001 BTC (`apps/preflight/src/main.ts`, `apps/web/test/hedge.test.ts`).
 2. Read the account with close-all, which sends nothing:
    ```bash
    node scripts/close-all/dist/main.js plan --owner <wallet> --url $URL

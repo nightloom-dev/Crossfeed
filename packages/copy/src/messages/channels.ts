@@ -310,8 +310,8 @@ export const channels = {
     en: "The repository’s folder scripts/close-all holds a command-line tool. It closes everything from your computer: positions, margin, debt and collateral, and returns the money to your wallet.",
   },
   "help.closeWithoutUs.commands.body": {
-    ru: "Команда plan показывает, что лежит на счёте, и ничего не отправляет. Команда run закрывает счёт и перед каждой транзакцией спрашивает подтверждение. Её можно остановить в любой момент: счёт останется целым, а следующий запуск продолжит с того же места.",
-    en: "Its plan command shows what the account holds and sends nothing. Its run command closes the account and asks before each transaction. You can stop it at any point: the account stays whole, and the next run goes on from there.",
+    ru: "Команда plan показывает, что лежит на счёте, и ничего не отправляет. Команда run закрывает всё на счёте и перед каждой транзакцией спрашивает подтверждение. Её можно остановить в любой момент: счёт останется целым, а следующий запуск продолжит с того же места.",
+    en: "Its plan command shows what the account holds and sends nothing. Its run command closes everything on the account and asks before each transaction. You can stop it at any point: the account stays whole, and the next run goes on from there.",
   },
   "help.closeWithoutUs.needs.body": {
     ru: "Ей нужны Node.js, RPC Solana и файл ключа вашего кошелька; наши серверы не участвуют. С Ledger она не работает, а у браузерного кошелька файла ключа нет: экспорт приватного ключа в файл рискован. Делайте это только на компьютере, которому доверяете, и удалите файл после закрытия.",
@@ -338,8 +338,8 @@ export const channels = {
     en: "On every change to the code, the program’s Solana build runs on a copy of mainnet beside Kamino’s and Phoenix’s own programs: from creating an account, borrowing and shorting, to the autopilot topping up Phoenix after a rally and everything coming back to the owner’s wallet.",
   },
   "help.program.nightly.body": {
-    ru: "Каждую ночь копию снимают с основной сети заново, а длинные серии случайных инструкций проверяют все инварианты программы после каждого шага. Как запустить эти тесты, сказано в репозитории.",
-    en: "Each night the copy is taken from mainnet afresh, and long runs of random instructions check every invariant of the program after each step. How to run these tests is in the repository.",
+    ru: "Каждую ночь копию снимают с основной сети заново, а длинные серии случайных инструкций после каждого шага проверяют те инварианты программы, которые видны тесту. Как запустить эти тесты, сказано в репозитории.",
+    en: "Each night the copy is taken from mainnet afresh, and long runs of random instructions check, after each step, the program’s invariants that a test can see. How to run these tests is in the repository.",
   },
 
   "disclosure.notGuaranteed": {

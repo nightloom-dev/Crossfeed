@@ -52,3 +52,6 @@ id.json
 # Vercel: the staged build and the CLI link (apps/web/vercel/README.md)
 /apps/web/vercel/public/
 /apps/web/vercel/.vercel/
+
+# Python bytecode from the scripts.
+__pycache__/

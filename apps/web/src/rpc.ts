@@ -14,6 +14,9 @@ export const rpc = createSolanaRpc(RPC_URL);
  * Phoenix is read from the chain alone, never from its API (`VITE_PHOENIX=chain`): the RPC is
  * a fork or a local validator (`make fork-rpc`), whose state the API does not know and would
  * answer for with mainnet's. Without it the chain is read only when the API fails.
+ *
+ * Known limit: the site always names Solana mainnet and links transactions to Solscan, so
+ * against a fork or a local validator those links lead nowhere.
  */
 export const CHAIN_ONLY = import.meta.env.VITE_PHOENIX === "chain";
 
