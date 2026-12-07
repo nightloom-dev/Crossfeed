@@ -6,7 +6,7 @@ One Solana account across Kamino and Phoenix that keeps each venue solvent while
 
 The code, the packages and the documents call the project by its working name, Ballast.
 
-![The home page: what Crossfeed is, the wallet check, and a drawing of money flowing between Kamino and Phoenix](docs/screenshots/home.png)
+![The home page: what goes wrong with a hedged position and what Crossfeed does, the example's numbers without it and with it, and a drawing of money flowing between Kamino and Phoenix](docs/screenshots/home.png)
 
 Built for the Solana hackathon "Perps and Prediction Markets" (December 2026). Everything in this repository was written during it: the first commit is of 3 December 2026.
 
@@ -23,7 +23,7 @@ Whoever runs this by hand watches two venues and moves USDC between them in time
 
 Both positions belong to one program account. When a venue runs short while the other has room, the autopilot moves USDC between them: spare margin from Phoenix repays part of the Kamino loan, or a loan against the collateral tops up the margin on Phoenix. Anyone may send the autopilot's instructions, and the program itself checks that the move is due and how large it may be, so protection does not depend on a server of ours. The decision rule is one piece of Rust: the program runs it on chain and the site runs the same code as WebAssembly, so what the screen forecasts is what the program does.
 
-![How money moves: on a fall of 18% the lines run from Phoenix, which gains room, to Kamino, which runs short; a slider sets the price move](docs/screenshots/flow.png)
+![How money moves: on a fall of 18% the lines run from Phoenix, which has room, to Kamino, which runs short; a slider sets the price move](docs/screenshots/flow.png)
 
 ## Why Solana
 
@@ -41,7 +41,7 @@ One transaction touches Kamino and Phoenix from one program account, so a move b
 | Every flow end to end, with scenarios of a crash and of things going wrong | `apps/prototype` | A clickable prototype on the real decision rule; sends nothing |
 | The program, the fork of mainnet, the backtest | `programs/ballast`, `fork/`, `crates/` | See "Status" and the sections below |
 
-![The crash test: an invented 25% rise in 12 hours. The plain account's hedge is liquidated; the account with Crossfeed gets four moves from the autopilot](docs/screenshots/crash-test.png)
+![The crash test: an invented 25% rise in 12 hours and the way back. Without Crossfeed the hedge is liquidated and $16,153 is left of $20,000; with Crossfeed the autopilot moves money six times and the account keeps its $20,000](docs/screenshots/crash-test.png)
 
 ![An account's overview](docs/screenshots/account.png)
 
