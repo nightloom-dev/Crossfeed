@@ -42,7 +42,10 @@ time. From the repository's root:
 
 ```sh
 make keeper-image   # builds ballast-keeper:local, then runs it as below (test/image.test.ts)
+docker build -f apps/keeper/Dockerfile -t ballast-keeper:local .   # the build alone
 ```
+
+CI builds and runs the image the same way (the `keeper-image` job).
 
 Behind a proxy that inspects TLS, the build needs the proxy's CA: `make keeper-image
 KEEPER_BUILD_CA=proxy-ca.crt`. It is used while the dependencies are fetched, and kept in no
@@ -54,7 +57,8 @@ that mounts secrets as files serves both: Docker's and Compose's secrets, Kubern
 Secrets, the Secrets Store CSI driver (Vault, AWS, Google Cloud, Azure), Vault Agent,
 systemd's `LoadCredential=`. Each file belongs to uid 1000, readable by it alone. In
 `keeper.json`, `http.host` is `0.0.0.0`, so that the endpoints can be published, and
-`http.port` stays 9464, the port the image's health check asks.
+`http.port` stays 9464, the port the image's health check asks. Keep `keeper.json` and
+`secrets/` in `apps/keeper`, where git ignores them, and run from there:
 
 ```sh
 chown 1000:1000 secrets/* && chmod 0400 secrets/*

@@ -30,8 +30,9 @@ pnpm start                           # builds dist/main.js and runs it
 
 Exit codes: 0 stopped, 2 a command line or configuration it refused or a store of another
 version (`rebuild` replaces it), 1 anything else. Stopping is safe at any moment, even by
-`kill -9`: every write is whole or absent, and the next start goes on from what is kept. Node prints a warning that `node:sqlite` is experimental; `start` and the
-image turn it off (ADR 0017, "Storage").
+`kill -9`: every write is whole or absent, and the next start goes on from what is kept.
+Node prints a warning that `node:sqlite` is experimental; `start` and the image turn it off
+(ADR 0017, "Storage").
 
 | Variable | What it is |
 |---|---|
@@ -62,7 +63,8 @@ indexer with the reason. Every key has a default; durations are in seconds.
 ## API
 
 `openapi.json` is the contract, OpenAPI 3.1; the contract tests hold real answers to it.
-Everything is `GET` (and `HEAD`), JSON, uncached, and never logged.
+Everything is `GET` (and `HEAD`; other methods get 405), JSON but for `/metrics`,
+`cache-control: no-store`, and never logged.
 
 | Path | What it answers |
 |---|---|
@@ -93,11 +95,13 @@ The file can be deleted at any time; `rebuild` makes it again from the chain.
 ## Container
 
 `Dockerfile` makes an image of Node and `dist/main.js`, run as `node` (uid 1000), with a
-volume at `/app/data` for the store. No test or CI job builds it. From the repository's
-root:
+volume at `/app/data` for the store. No test or CI job builds it. The build runs from the
+repository's root; the rest from `services/indexer`, where git ignores `indexer.json` and
+`secrets/`:
 
 ```sh
 docker build -f services/indexer/Dockerfile -t crossfeed-indexer .
+cd services/indexer
 chown 1000:1000 secrets/rpc-urls && chmod 0400 secrets/rpc-urls
 docker run -d --name crossfeed-indexer --restart unless-stopped \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
@@ -110,7 +114,9 @@ docker run -d --name crossfeed-indexer --restart unless-stopped \
 ```
 
 In `indexer.json` there, `http.host` is `0.0.0.0` so that the API can be published, and
-`database` stays `data/indexer.sqlite`, in the volume.
+`database` stays `data/indexer.sqlite`, in the volume. `rebuild` and `rederive` run the same
+way, the running container stopped first: `--rm` in place of `-d`, `--name` and `--restart`,
+and `node main.js rebuild` (or `rederive`) after the image's name.
 
 ## Tests
 

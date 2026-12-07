@@ -1,6 +1,6 @@
 # Kamino Lend and Jupiter Perps (JLP): integration facts for Ballast
 
-Research note, 2026-12-03. It answers questions 1–11 of the Ballast Kamino/JLP brief (context: `ballast-tech.md` §0, §2, §5, §13; `ballast.md` §3.4, §6, §13). The research was read-only: no transactions were sent, and no downloaded code was built or run.
+Research note, 2026-12-03. It answers eleven questions on integrating Ballast with Kamino Lend and Jupiter's JLP, from calls by CPI and health reads to tests on a fork; §0.1 answers each in brief. The research was read-only: no transactions were sent, and no downloaded code was built or run.
 
 **Legend**
 - **Verified**: read in source at a pinned commit, in official docs, or in a mainnet account at the stated slot.
@@ -51,6 +51,7 @@ Docs are cited as URL + line of the `.md` source:
   - Nobody has executed the all-CPI variant here.
   - Fallback: top-level refresh instructions before the Ballast instruction (the GLAM pattern).
   - First task: a fork or LiteSVM test of the §3 sequence.
+  - **Settled since:** the program's SBF build deposits, withdraws, borrows and repays on the fork with every call by CPI, the refreshes included (`fork/tests/deployed/lifecycle.rs`, `collateral_and_debt_move_through_kamino`).
 - **B2. Flash loans cannot be called via CPI** (§4).
   - Flash-loan leverage loops and fast unwinds must be client-built transactions with top-level klend flash instructions around the Ballast instruction.
   - The flash-repay source needs a signer (user wallet), or an SPL delegate approval from a PDA-owned account.
@@ -72,11 +73,11 @@ Docs are cited as URL + line of the `.md` source:
   - Pin the builders to `686913e` and run a daily mainnet-fork CPI smoke test.
 - **B8. Transaction size and compute.**
   - deposit v2 (17 accounts) + borrow v2 (15 + remaining) + refreshes + farm accounts + Perps accounts will need Address Lookup Tables.
-  - Compute units were not measured.
+  - Compute units were not measured here. The program's instructions, with their Kamino calls, are measured on the fork in [`docs/reference/compute.md`](../reference/compute.md).
 
 ### 0.3 Unknowns
 
-1. Runtime behaviour of v2 deposit/borrow/repay/withdraw via CPI, with refreshes also done via CPI (B1).
+1. Runtime behaviour of v2 deposit/borrow/repay/withdraw via CPI, with refreshes also done via CPI (B1). Settled on the fork since.
 2. Whether the devnet program runs the same build. The README lists the same program ID for devnet; devnet was not queried.
 3. Jupiter Perps:
    - whether `addLiquidity2`/`removeLiquidity2` accept CPI from arbitrary programs;

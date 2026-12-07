@@ -49,9 +49,9 @@ Blockers and risks (details in section 8):
 
 | # | Issue | Status | Effect on Ballast |
 |---|---|---|---|
-| B1 | Each trader account must be activated: Phoenix's API co-signs, or a Flight builder onboarding key signs. The exchange reports `gated: true`, and only `pda_index = 0` can be activated. | V | `init_account` cannot be fully on-chain: our backend or Phoenix's API sits in account creation. PDA onboarding on mainnet is still untested. |
+| B1 | Each trader account must be activated: Phoenix's API co-signs, or a Flight builder onboarding key signs. The exchange reports `gated: true`, and only `pda_index = 0` can be activated. | V | Opening the trading venue cannot be fully on-chain: our backend or Phoenix's API sits in account creation, and `open_phoenix` only pins a trader account that Phoenix registers and activates in its own instructions. PDA onboarding on mainnet is still untested. |
 | B2 | Phoenix controls capabilities: the risk authority can freeze an account (no deposit or withdraw) or make it reduce-only. Deposits can be paused. | V | Protection moves can fail at any time, so they must fail safely. |
-| B3 | A withdrawal is not guaranteed to complete in the same transaction (budget or queue). A queued request succeeds silently, and a new request replaces it. | V, F | `protect_kamino`, `return_excess` and "close all" need a two-step path. The second step is the permissionless crank, which our keeper can run. |
+| B3 | A withdrawal is not guaranteed to complete in the same transaction (budget or queue). A queued request succeeds silently, and a new request replaces it. | V, F | `repay_lending`, `return_excess` and close-all need a two-step path. The second step is the permissionless crank, which our keeper can run, then `finish_withdrawal`. |
 | B4 | Resolved. Perp liquidation is open to any wallet, unlike ADL and spot liquidation. | V, F | The crash test liquidates the plain Phoenix account as a third party, as on mainnet. Third-party liquidators can act as soon as a trader drops below maintenance margin. |
 | B5 | Upgrades are frequent (about weekly) and go through a multisig with no time lock. Hawkeye has its own upgrade authority. The SDK changes fast (0.15.0 published 2026-12-02). | V | Pin SDK versions. Run CPI tests daily against fresh mainnet binaries. Check Hawkeye's return version. |
 | B6 | Compute: one ETH market order consumed 375,636 CU on mainnet. On the fork, market orders took 135–165k CU. The cost depends on how much of the book an order crosses. | V (1 sample), F | On the fork's numbers a composite transaction (Kamino refresh, borrow, Phoenix deposit, order) fits the 1.4M CU limit. Account count and transaction size are the tighter limits: use ALTs, and keep a split path. |
@@ -60,7 +60,7 @@ Blockers and risks (details in section 8):
 
 Not a blocker: no CPI restriction was found in the docs or in the 241 program errors, and the docs describe CPI into Eternal, Ember, Flight and Hawkeye. **V** (search found nothing)
 
-Corrections to `ballast.md` and `ballast-tech.md`:
+Assumptions this research corrects:
 
 - "The trader account cannot be closed" is wrong. `CloseTraderAccount` closes an empty, inactive account and returns its rent. The authority still cannot change, so the PDA seeds must still never change.
 - "Phoenix is upgraded about 10 times a month" is outdated. There were 24 upgrades in October 2025, the month after the first deploy (2025-09-23). Since 2026-03-01 there have been 35, about 3.9 a month, with a median gap of 7 days.
@@ -189,7 +189,7 @@ Other notes:
 - All Flight instructions.
 - The other Hawkeye views. The docs say these views "can be mirrored on-chain with the same account metas and discriminators" (`D:sdk/on-chain-programs:487-492`).
 
-Ballast already plans Pinocchio (`ballast-tech.md`), which fits.
+The program is written on Pinocchio (ADR 0004), which fits.
 
 ### 1.6 Relation to the old Phoenix spot CLOB (v1)
 
@@ -295,7 +295,7 @@ None of Eternal's 125 instructions changes a trader account's `authority`, which
 - `PlaceMarketOrderDelegated` accepts "a secondary/delegated wallet authorized by `permission_account`" (`C:ix:src/market_order.rs:96-110`).
 - Which permission bit allows trading: **U**. Only the onboarding bit is published.
 
-**For Ballast** (`ballast-tech.md` question 9):
+**For Ballast:**
 - The user's wallet set as `position_authority` could trade the PDA's account directly, including risk-increasing trades, but could not withdraw.
 - Whether phoenix.trade or Solflare can sign as a position authority on an account owned by another key: **U**.
 
@@ -435,7 +435,7 @@ Fees and limits:
 **`WithdrawToTargetLeverage(targetLeverageBps u64)`** "transfers collateral above the target leverage from an isolated child trader account to its cross-margin parent" (`IDL:Eternal`; `C:ix:src/transfer_collateral.rs:264-460`). It is **not** a withdrawal to the wallet. **V**
 
 **For Ballast (I):**
-- `protect_kamino`, `return_excess` and "close all" should first try a same-transaction withdrawal.
+- `repay_lending`, `return_excess` and close-all should first try a same-transaction withdrawal.
 - Treat a queued request as a pending state: the trader's `WithdrawRequest` is in the queue account. Finish it in a follow-up step: run the crank, which anyone may do, then unwrap through Ember. Do not resend the withdrawal, since a new request replaces the pending one. (**F** for the facts.)
 - Fees: a queued withdrawal costs the enqueueing fee (0.50 USDC today). An immediate one was free on the fork, though the docs list a 0.50 USDC fee for it. Read both fees from the queue header rather than assuming either.
 
@@ -688,7 +688,7 @@ Live ETH-PERP parameters (`API:/v1/view/exchange`). **V**
 
 1. **Activation (B1).** Each Ballast account needs an activation co-signed by Phoenix's API or by our own Flight builder onboarding key. **V**
    - The docs say a PDA authority is accepted. **V**
-   - It is untested by us. Run the first mainnet onboarding with a PDA authority as `ballast-tech.md` §13 question 1 plans.
+   - It is untested by us: the first mainnet onboarding with a PDA authority is the test.
    - Only one cross account per authority can be activated (`pda_index = 0`), so a second Phoenix account means a second Ballast PDA. **I**
 2. **Phoenix-side control (B2).** The risk authority can freeze, set reduce-only or revoke withdrawals, and deposits can be paused. Ballast's protection instructions must treat every Phoenix CPI failure as "do nothing". **V**
 3. **Withdrawals (B3).** A withdrawal is same-transaction only when there is budget and the queue is empty. A queued request is paid by a permissionless crank into the PDA's Phoenix USDC token account and still needs an Ember unwrap. **V** A queued request succeeds without paying, a new one replaces it, and only the queued path was charged a fee (the 0.50 USDC enqueueing fee). **F**
