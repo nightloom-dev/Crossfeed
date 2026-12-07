@@ -5,7 +5,7 @@
 
 ## Context
 
-Code should be model-checked (Kani or an equivalent) where it is feasible: no overflow, the key invariants. The place is `ballast-math`: pure integer code without I/O, which the program runs and the SDK ports, with outputs pinned by golden vectors both share. What checks it today:
+Code should be model-checked (Kani or an equivalent) where it is feasible: no overflow, the key invariants. The place is `ballast-math`: pure integer code without I/O, which the program runs and the SDK runs as WebAssembly (ADR 0002), with outputs pinned by golden vectors both share. What checks it today:
 
 - **Property tests** (`crates/ballast-math/tests/properties.rs`) check every action's promise against the model `simulate` on random realistic portfolios, and draw absurd values in `never_panics`; a million cases each in `make stress`. They sample: a panic is found only if the generators draw an input that reaches it.
 - **The coverage gate** (`make coverage`) requires every region to run. `tests/extremes.rs` reaches every error on purpose and runs every function at the corners of its inputs, where the unchecked arithmetic is tightest.
@@ -69,7 +69,7 @@ Facts that decide the tool:
 - **`decide` with its real reductions**, and the promises of the reductions: that closing a share restores the trading target, that selling collateral brings the lending venue to its target. The reductions' arithmetic is the intractable part; the property tests check these promises, with a slack of 10 micro-dollars for rounding.
 - **The promises of the transfers**: that a top-up or a repayment is positive, not only zero or more; that after a top-up the trading venue is not below its minimum and the lending venue keeps its limits; that after a repayment the lending venue is not above its trigger and the trading venue not below its target. Positive rests on exact rounding (below the minimum, the shortfall rounded up is at least one micro-dollar); the rest needs `decide` and `simulate` in one formula, which with 8-bit amounts and the reductions stubbed took over five minutes. The property tests check them exactly, without slack.
 - **Properties that compare two decisions**: no ping-pong, a worse market never softens the action, the mode does not change the decision, money stays inside. They need the rule twice in one formula, and a stub answers each call independently, so two calls with the same inputs could differ and fail the proof for nothing. The property tests check them.
-- **What runs on chain and in the SDK.** Kani checks the crate's Rust as its own compiler sees it, not the SBF binary Solana's tools build, nor the SDK's TypeScript port; the golden vectors tie those to this code.
+- **What runs on chain and in the SDK.** Kani checks the crate's Rust as its own compiler sees it, not the SBF binary Solana's tools build, nor the WebAssembly module the SDK runs; the golden vectors tie those to this code.
 
 ## Alternatives
 

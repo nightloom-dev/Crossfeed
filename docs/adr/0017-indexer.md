@@ -1,16 +1,16 @@
 # 0017. The indexer and its API: the program's events in one SQLite file, read only
 
-- Status: accepted. Proposed to part B: the API's contract (`services/indexer/openapi.json`), which the web may read, and the asks of the SDK below. The human may change assumptions A1 and A2, the definitions of a prevented liquidation and of the value it protected.
+- Status: accepted. The API's contract is `services/indexer/openapi.json`; the web does not read it yet. The team may change assumptions A1 and A2, the definitions of a prevented liquidation and of the value it protected.
 - Date: 2026-12-05
 
 ## Context
 
-- **What the plan asks.** 6.1: take in the program's events, decode them with their versions in mind, keep them, tell confirmed data from finalized, handle rollbacks, rebuild from nothing. 6.3: an account's history and metrics, and the global metrics of `ballast.md` §11 (liquidations prevented, sums saved, volume through Flight, the number of accounts), with an OpenAPI contract and versions. 6.6: as little data as possible, a retention policy, third-party analytics only if needed.
+- **What is asked.** Take in the program's events, decode them with their versions in mind, keep them, tell confirmed data from finalized, handle rollbacks, rebuild from nothing. Serve an account's history and metrics, and the product's global metrics (liquidations prevented, sums saved, volume through Flight, the number of accounts), with an OpenAPI contract and versions. Keep as little data as possible, with a retention policy, and third-party analytics only if needed.
 - **What the events are** (ADR 0005). Every instruction that changes an account emits events by self-CPI: an inner instruction of the program, signed by its event authority, whose data is Anchor's event tag and the event. A 65-byte header common to every type comes first: discriminator, version, account, `seq`, slot, Unix time. For one account `seq` has no gaps. The key of an event is (account, `seq`), and the finalized version wins. A newer version than the reader knows is read as far as it knows, with the rest kept; an unknown type is kept by its discriminator. Logs are never read.
-- **What the SDK gives** (`packages/sdk`, part B's). `readTransactionEvents` walks a `getTransaction` result and decodes the events with the checks of ADR 0005; `decodeEvent` decodes one; `findBallastAccountAddress` gives an owner's account. It does not decode `create_account`'s instruction, read the header of an unknown type, or give the event authority of another program address.
-- **Who reads the chain without an indexer.** The web works straight from RPC (plan 3.4). The keeper polls RPC and asks the program by simulation (ADR 0012). The notifier reads an account's transactions through the SDK (6.4). None of them waits for this service.
-- **ADR 0015 asks the indexer to watch** each account's total under the program and the accounts opened against the invitations, for alerts whose thresholds the human sets.
-- **The network here.** WebSockets do not pass the proxy; the keeper and the notifier poll (journal, 2026-12-03). The program is deployed nowhere yet: everything below is tested against fixtures built from the program's event vectors and transactions shaped like `getTransaction`'s.
+- **What the SDK gives** (`packages/sdk`). `readTransactionEvents` walks a `getTransaction` result and decodes the events with the checks of ADR 0005; `decodeEvent` decodes one; `findBallastAccountAddress` gives an owner's account. It does not decode `create_account`'s instruction, read the header of an unknown type, or give the event authority of another program address.
+- **Who reads the chain without an indexer.** The web works straight from RPC (ADR 0010). The keeper polls RPC and asks the program by simulation (ADR 0012). The notifier reads an account's transactions through the SDK (`services/notifier`). None of them waits for this service.
+- **ADR 0015 asks the indexer to watch** each account's total under the program and the accounts opened against the invitations, for alerts whose thresholds the team sets.
+- **The network.** WebSockets did not pass the development network's proxy; the keeper and the notifier poll. The program was deployed nowhere yet: everything below is tested against fixtures built from the program's event vectors and transactions shaped like `getTransaction`'s.
 - **RPC methods.** `getSignaturesForAddress` lists an address's transactions newest first, up to 1,000 at a time, between `before` and `until`, at `confirmed` or `finalized`. `getTransaction` returns one transaction. `getSignatureStatuses` answers for up to 256 signatures, from the whole history if asked. Some providers add a bulk method (kit types one, `getTransactionsForAddress`); it is not standard.
 - **Node 22.23 and `node:sqlite`.** The module is built in, unflagged since 22.13, with SQLite 3.54. Its documentation marks it Stability 1.1, "active development", and every process that loads it prints an `ExperimentalWarning`. `DatabaseSync`, `prepare`, `exec`, `run`, `all` and `setReadBigInts` (since 22.5) are what the store needs. A bigint above i64 cannot be bound.
 - **Dependencies.** Every release must be 14 days old (`minimumReleaseAge`), and zero new ones is preferred.
@@ -42,7 +42,7 @@
   4. settles what it keeps unfinalized ("Commitment and rollbacks");
   5. moves the cursor, and derives the accounts whose events changed.
 - **The cursor** is the newest listed transaction below which everything listed is kept and finalized in the slot the listing gives. A transaction a node lists but does not return holds it back, and is asked for again next tick.
-- **Polling every 10 seconds, not a subscription.** History and metrics need no second-level latency, since nothing on the safety path reads them. `logsSubscribe` would give logs, and events are not in logs (ADR 0005). `blockSubscribe` is unstable and many providers do not offer it. Geyser needs a node of our own, and a provider's webhooks give our data to one more party. None of them passes the proxy here. A provider's bulk history method can replace one `getTransaction` per transaction later, behind `chain.ts`.
+- **Polling every 10 seconds, not a subscription.** History and metrics need no second-level latency, since nothing on the safety path reads them. `logsSubscribe` would give logs, and events are not in logs (ADR 0005). `blockSubscribe` is unstable and many providers do not offer it. Geyser needs a node of our own, and a provider's webhooks give our data to one more party. None of them passed the development network's proxy. A provider's bulk history method can replace one `getTransaction` per transaction later, behind `chain.ts`.
 - **RPC.** Providers in order of preference. A request goes to each until one answers; when all fail, the round is tried again after 0.5, 2 and 5 seconds; then the tick fails and the next starts from what is kept. A provider is named by its place in logs and metrics, never by its address, which holds its key.
 
 ### Commitment and rollbacks
@@ -74,7 +74,7 @@ An account's `seq`s below its last that the indexer has no event for are counted
 
 ### Owners
 
-No event names the account's owner. The transaction that emits the creation event holds `create_account`'s instruction: tag `0x00`, 41 bytes of data, its index at bytes 1–2, the owner first among its accounts, the account second. The owner is taken from it only if `findBallastAccountAddress(owner, index)` gives the event's account: a call that names another owner names none. Read locally until the SDK decodes the instruction (asks of part B).
+No event names the account's owner. The transaction that emits the creation event holds `create_account`'s instruction: tag `0x00`, 41 bytes of data, its index at bytes 1–2, the owner first among its accounts, the account second. The owner is taken from it only if `findBallastAccountAddress(owner, index)` gives the event's account: a call that names another owner names none. Read locally until the SDK decodes the instruction (asks of the SDK, below).
 
 ### Derived data
 
@@ -85,7 +85,7 @@ Per account and view:
 - **Withdrawals** (ADR 0009). A `repay_lending` or `return_excess` that Phoenix paid at once is `paid`. One it queued is `pending`; `WithdrawalUnpaid` makes it `missed`; `WithdrawalFinished` makes it `paid` when it unwrapped something and `unpaid` when the window passed without the payout. A finish whose request is not indexed is kept without one.
 - **Flows.** The owner's collateral by mint, deposited and withdrawn; borrowing and repayments; the owner's margin, deposited, withdrawn (paid at once, and claimed) and queued; the autopilot's margin, topped up and taken back. ADR 0015's margin counter is mirrored from the events by its rule: `depositMargin` adds, a `withdrawMargin` paid at once and `claimMargin` subtract, never below zero. Summed over accounts, these are the totals ADR 0015 asks the indexer to watch, on `/metrics`.
 
-### Global metrics (`ballast.md` §11)
+### Global metrics
 
 | Metric | Given | How, or why not |
 |---|---|---|
@@ -94,9 +94,9 @@ Per account and view:
 | Value protected | yes, by assumption A2 | Exposure, not the loss avoided. |
 | Sums saved | no | What a liquidation would have cost needs the venue's penalty and close factor at that moment; no event carries them. |
 | Volume through Flight | no | `OrderSent` gives an order's size and limit, not what filled at what price. Fills are in Phoenix's events, which the SDK does not decode. |
-| Capital on accounts | no | It moves with prices, interest and profit between events. Flows give what was deposited; current capital needs the account snapshots of 6.2. |
+| Capital on accounts | no | It moves with prices, interest and profit between events. Flows give what was deposited; current capital needs snapshots of the accounts, which nothing takes yet. |
 | Share of users from Kamino's JLP market | no | That is in Kamino's history of the owner's wallet, not in the program's events. |
-| Capital that earns against idle margin | no | Needs positions and rates at a moment: the snapshots of 6.2. |
+| Capital that earns against idle margin | no | Needs positions and rates at a moment: snapshots of the accounts. |
 | Also given | | Protections by remedy, what they moved, withdrawals by status, net deposits by mint, ADR 0015's margin counter, orders by action. |
 
 Every answer of `/v1/metrics` lists the metrics it cannot give, with these reasons.
@@ -112,7 +112,7 @@ Every answer of `/v1/metrics` lists the metrics it cannot give, with these reaso
 - **Versions.** `/v1` changes only by adding fields; removing or changing one is `/v2`, served beside `/v1` until clients move. 64-bit integers are decimal strings, so a JavaScript client never loses a digit.
 - **The contract** is `services/indexer/openapi.json`, OpenAPI 3.1, in the repository. The contract tests ingest every event vector the program has, call every path, and check each answer against the schema declared for its path and status; every declared answer is produced at least once. The check is a small hand-written one for the subset of JSON Schema 2020-12 the spec uses (types, properties, required, closed objects, items, enum, const, pattern, bounds, `oneOf`, local `$ref`), and the test refuses a keyword it does not enforce, so the spec cannot lean on one unchecked. An established validator would be a dependency for about 150 lines.
 
-### Privacy (6.6)
+### Privacy
 
 - **What is kept:** the program's transactions and events and what is derived from them, all public on the chain. Nothing else.
 - **Nothing about readers.** No request is logged: no address asked for, no path, no IP, no header. No cookies, no accounts, no third-party analytics or error reporting. The log holds ingestion's work only, with the RPC addresses replaced.
@@ -121,7 +121,7 @@ Every answer of `/v1/metrics` lists the metrics it cannot give, with these reaso
 ### What the indexer never does
 
 - **It never touches money.** It holds no key and signs nothing. Its RPC client is typed with four reading methods only (`getSignaturesForAddress`, `getTransaction`, `getSlot`, `getSignatureStatuses`), and a test holds that nothing else is called.
-- **It is on no safety path.** The program decides every remedy; the keeper asks the program, the web reads the chain (3.4), the notifier reads the chain. Nothing that protects an account or builds a transaction reads the indexer, and that must stay so: the web may show its history and metrics, never decide from them. If the indexer is down, late or wrong, history and metrics are, and no one loses money.
+- **It is on no safety path.** The program decides every remedy; the keeper asks the program, the web reads the chain, the notifier reads the chain. Nothing that protects an account or builds a transaction reads the indexer, and that must stay so: the web may show its history and metrics, never decide from them. If the indexer is down, late or wrong, history and metrics are, and no one loses money.
 
 ### Operation
 
@@ -146,11 +146,15 @@ Every answer of `/v1/metrics` lists the metrics it cannot give, with these reaso
 
 - **Easier:** the store can be deleted and rebuilt at any time; derived data can change its rules without the chain; no dependency was added; the contract is checked against real answers; the web, an analyst and ADR 0015's alerts read one API.
 - **Harder:** `node:sqlite` may change under a Node upgrade (the change is in `store.ts`). The first backfill of a long history is one tick, so `/health` can fail while it runs: run `rebuild` first, or raise `staleAfter`. One `getTransaction` per transaction costs calls; a provider's bulk method is the remedy.
-- **Not tested on a chain:** the program is deployed nowhere. Fixtures follow `getTransaction`'s shapes through kit, and the events are the program's vectors. When the program is on devnet, run the indexer against it and compare one account's history with the web's.
-- **Revisit:** when the SDK answers the asks below (remove the local readings); when 6.2's snapshots exist (capital, the yielding share); when Phoenix's fills are decoded (Flight's volume); if the human changes A1 or A2 (`DERIVATION_VERSION` is raised, and the store derives again at start).
-- **Asks of part B (SDK):**
+- **Not tested on a chain:** the program was deployed nowhere when this was written. Fixtures follow `getTransaction`'s shapes through kit, and the events are the program's vectors. The program cannot run on devnet, where Kamino has no lending program (ADR 0003); it is on mainnet since 2026-12-06 (`docs/ops/mainnet-launch.md`). Running the indexer against mainnet and comparing one account's history with the web's is still to do; `make e2e` (ADR 0018) does not run the indexer.
+- **Revisit:** when the SDK answers the asks below (remove the local readings); when snapshots of the accounts exist (capital, the yielding share); when Phoenix's fills are decoded (Flight's volume); if the team changes A1 or A2 (`DERIVATION_VERSION` is raised, and the store derives again at start).
+- **Asks of the SDK:**
   1. `readTransactionEvents` to say, for each event, the instruction that emitted it (its top-level index and accounts), so that the owner and the remedy's caller come from the right instruction.
   2. A decoder for `create_account`'s instruction, or the owner in the creation event.
   3. The header (account, `seq`) of an `UnknownEvent`, read where ADR 0005 keeps it for every type.
   4. The event authority of a given program address (`findEventAuthorityAddress`), as the indexer derives it for a configured program.
   5. Phoenix's fill events decoded, for Flight's volume.
+
+## Refinements
+
+- **The SDK's answers** (Consequences, "Asks of the SDK"). The SDK now gives the first four: `readEmittedEvents`, each event with the top-level instruction that emitted it; `decodeCreateAccountData`; `readUnknownEventHeader`; `findEventAuthorityAddress`. The fifth, Phoenix's fill events, is not there. The indexer still makes its own two readings (`services/indexer/src/transaction.ts`), so removing them, as "Revisit" asks, is still to do.

@@ -280,7 +280,7 @@ The exact lists are fixed with the vectors; the fork measures them (`docs/refere
 | Option | For | Against | Verdict |
 |---|---|---|---|
 | **One `autopilot` instruction that runs whatever the rule returns** | One entry point | It must take every action's accounts at once, too many for a transaction | Rejected |
-| **The caller passes the amount, capped by the program** (`ballast-tech.md` 5.3) | The keeper can split a large action | A second source of truth for the amount; dust and repeated calls (T-25) | Rejected: the rule's amount |
+| **The caller passes the amount, capped by the program** (the first design) | The keeper can split a large action | A second source of truth for the amount; dust and repeated calls (T-25) | Rejected: the rule's amount |
 | **Per-venue names** (`protect_phoenix`, `protect_kamino`) | Matches the first sketch | Ties the instruction to a venue, against ADR 0006 and ADR 0008's naming by role | Rejected |
 | **`reduce_trading` per market** | Fewer accounts per call | A caller could reduce one hedge repeatedly and unbalance the account | Rejected |
 | **A fee now** | Third-party keepers from the start | The protocol share is a decision of its own; zero is safe and enough for the hackathon | Deferred |
