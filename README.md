@@ -15,9 +15,8 @@ The code, the packages and the documents use the project's working name, Ballast
 | Program | On Solana mainnet since 2026-12-06 at [`HAxZYrQ5WtbvsoooEEYGDKY7q9oYLgmHpNnNcEkExXJp`](https://solscan.io/account/HAxZYrQ5WtbvsoooEEYGDKY7q9oYLgmHpNnNcEkExXJp); upgraded once the same day. Record of both: [`docs/ops/mainnet-launch.md`](docs/ops/mainnet-launch.md). |
 | Upgrade authority | One key held by the team. It can replace the program at once and without notice, so today it is in effect an admin key over every account's funds (threat model T-59). The multisig with a time lock and the verifiable build are pending ([ADR 0014](docs/adr/0014-program-upgrades.md)). The deployed bytes are a local `make sbf` build, compared byte for byte with a dump of the program. |
 | Audit | No external audit. One internal review against a 25-item checklist found no critical, high or medium issue; its one low finding is fixed ([`docs/security/`](docs/security)). |
-| Deposits | Not limited. The closed beta's caps and invitations ([ADR 0015](docs/adr/0015-closed-beta.md)) are not built. |
+| Deposits | Open to any wallet; the program sets no caps. |
 | Web app | Deploys to Vercel from `main` once CI passes ([`deploy-web.yml`](.github/workflows/deploy-web.yml), [`apps/web/vercel/`](apps/web/vercel/README.md)). |
-| Not in place yet | The canary account ([`canary.md`](docs/ops/canary.md)); Prometheus alerting, an on-call rota and a status page ([`incident-response.md`](docs/ops/incident-response.md)). |
 
 ## How it works
 
@@ -45,7 +44,7 @@ Held by hand, the position needs someone to move USDC between the venues in time
 - **A permissionless keeper.** [`apps/keeper`](apps/keeper/README.md) asks the program by simulation which remedy each account needs, and sends it. The program decides, so a keeper that errs costs fees, never a wrong remedy, and anyone can run one ([ADR 0012](docs/adr/0012-keeper.md)).
 - **The owner's control.** Every owner instruction needs the owner's signature; the remedies can only move USDC between the venues and reduce positions. Tokens and lamports leave the account only to the owner. The autopilot's mode is off, warn only or protect. A settings change toward risk waits one hour; one toward safety applies at once ([ADR 0008](docs/adr/0008-owner-instructions.md)).
 - **No admin key in the program.** No global account, no fee, no admin instruction. Venue program IDs are constants, and the venues' accounts are pinned when the owner opens them. The upgrade authority is the one exception (see Status).
-- **A way out without us.** [`scripts/close-all`](scripts/close-all/README.md) closes everything into the owner's wallet with an RPC and the owner's key: no Ballast server, keeper or indexer. On the fork it takes five transactions from debt and shorts on three markets when Phoenix pays the margin at once ([ADR 0013](docs/adr/0013-close-all-cli.md), [ADR 0014](docs/adr/0014-program-upgrades.md)).
+- **A way out without us.** [`scripts/close-all`](scripts/close-all/README.md) closes the positions, repays the debt and returns the collateral, tokens and SOL to the owner's wallet, with an RPC and the owner's key: no Crossfeed server, keeper or indexer. On the fork it takes five transactions from debt and shorts on three markets when Phoenix pays the margin at once ([ADR 0013](docs/adr/0013-close-all-cli.md), [ADR 0014](docs/adr/0014-program-upgrades.md)).
 
 ![The crash test, simulated: SOL rises 25% over 12 hours and returns. Hedged without Crossfeed, Phoenix liquidates the hedge 7 hr 16 min in, with a $143 penalty, and $16,153 of $20,000 is left. Hedged with Crossfeed, the autopilot acts six times and the account keeps $20,000.](docs/screenshots/crash-test.png)
 
@@ -53,13 +52,15 @@ Held by hand, the position needs someone to move USDC between the venues in time
 
 ```mermaid
 flowchart LR
-  owner["Owner's wallet<br/>(web app, close-all)"] -->|"owner instructions"| program
-  keeper["Keeper<br/>(anyone)"] -->|"remedies, no arguments"| program
   subgraph mainnet["Solana mainnet"]
     program["Ballast program<br/>one PDA per owner<br/>runs ballast-math"]
-    program -->|"CPI signed by the PDA"| kamino["Kamino Lend<br/>JLP collateral, USDC loan"]
-    program -->|"CPI signed by the PDA"| phoenix["Phoenix perps<br/>shorts, USDC margin"]
+    kamino["Kamino Lend<br/>JLP collateral, USDC loan"]
+    phoenix["Phoenix perps<br/>shorts, USDC margin"]
+    program -->|"CPI signed by the PDA"| kamino
+    program -->|"CPI signed by the PDA"| phoenix
   end
+  owner["Owner's wallet<br/>(web app, close-all)"] -->|"owner instructions"| program
+  keeper["Keeper<br/>(anyone may run one)"] -->|"remedies, no arguments"| program
   program -->|"tokens and lamports, only to the owner"| owner
   program -.->|"events"| readers["Indexer, notifier"]
 ```
@@ -91,7 +92,7 @@ flowchart LR
 Without a wallet:
 - `/`: the home page and the wallet check, which reads any mainnet wallet's Kamino and Phoenix positions, says at what price move each venue liquidates them, and what Crossfeed would change;
 - `/crash-test`: two identical accounts on one price history, with the autopilot and without it, on the real decision rule;
-- `/account/example`: an account's screens on an example;
+- `/account/example`: the account screens, on an example account;
 - `/help`.
 
 With a wallet (any that speaks the Wallet Standard): creating an account, adding and withdrawing funds, the loan, the autopilot's mode and settings, opening the strategy, rebalancing the hedge, and closing everything. Each transaction is simulated before the wallet is asked to sign. The app reads the chain through `/rpc` on its own origin; on Vercel that is a function that passes only the app's own methods to an RPC named by a server-side variable.
@@ -104,15 +105,16 @@ With a wallet (any that speaks the Wallet Standard): creating an account, adding
 
 **Prerequisites**
 
-| Tool | Version | Pinned in |
+| Tool | Version | Notes |
 |---|---|---|
-| Rust | 1.100.1 with `wasm32-unknown-unknown`; rustup installs it on first use | [`rust-toolchain.toml`](rust-toolchain.toml) |
-| Node.js | 22 | [`.nvmrc`](.nvmrc), `engines` in [`package.json`](package.json) |
-| pnpm | 10.28.0, through `corepack enable` | `packageManager` in [`package.json`](package.json) |
-| GNU Make, Python | Python 3.11 or newer, standard library only, for the scripts | |
-| Linux x86-64 | Only for `make sbf`, `make kani` and the targets that need the SBF build | [`scripts/toolchains.py`](scripts/toolchains.py) |
-| Docker | Only for `make keeper-image` | |
-| cargo-llvm-cov, llvm-tools | Only for `make coverage` | |
+| Rust | 1.100.1, with `wasm32-unknown-unknown` | rustup installs it on first use from [`rust-toolchain.toml`](rust-toolchain.toml) |
+| Node.js | 22 | [`.nvmrc`](.nvmrc); `engines` in [`package.json`](package.json) |
+| pnpm | 10.28.0 | `packageManager` in [`package.json`](package.json); `corepack enable` provides it |
+| GNU Make | | |
+| Python | 3.11 or newer | Standard library only: the fetchers, the toolchain installer, the mutants and the coverage gate |
+| Linux x86-64 | | For `make sbf`, `make kani` and every target that needs the SBF build |
+| Docker | | For `make keeper-image` |
+| cargo-llvm-cov, llvm-tools | | For `make coverage` |
 
 **Build and check everything**
 
@@ -162,8 +164,8 @@ Counts as listed on 2026-12-07 by `cargo test --workspace -- --list`, `vitest li
 | `ballast-math`: unit, scenario, extreme-input and property tests | 74 | `make rust-check`; `make stress` runs each property on a million cases | Every pull request |
 | Coverage gate on `ballast-math` | | `make coverage` | Every pull request |
 | Kani proofs on `ballast-math`: no panic or overflow for every input, the rule's bounds ([ADR 0016](docs/adr/0016-model-checking-with-kani.md)) | 29 harnesses | `make kani` | On changes to `ballast-math` |
-| Random instruction sequences on the host, every invariant checked after each step ([ADR 0011](docs/adr/0011-fuzzing-instruction-sequences.md)) | | `make stress` (10,000), `make fuzz` (200,000 by default) | 10,000 on every pull request; 200,000 nightly |
-| Mutation testing: each of the program's checks broken in turn; the sequences must catch every one | 18 mutations | `make mutants`; `make mutants-fork` on the SBF build | No |
+| Random instruction sequences on the host, every invariant the host can see checked after each step ([ADR 0011](docs/adr/0011-fuzzing-instruction-sequences.md)) | | `make stress` (10,000), `make fuzz` (200,000 by default) | 10,000 on every pull request; 200,000 nightly |
+| Mutation testing: the program's checks that guard an invariant, each broken in turn; the sequences must catch every one | 18 mutations | `make mutants`; `make mutants-fork` on the SBF build | No |
 | Mainnet fork: the venues' own behaviour, the adapters against their mainnet programs, and every instruction through the SBF build: crash and rally scenarios, the exit, outages, compute and transaction size | 172, of which 69 on the SBF build | `make fork` (fresh snapshot) or `make fork-test` | Pull requests on the cached snapshot; nightly on a fresh one |
 | Random instruction sequences on the SBF build | | `make fork-fuzz` | Nightly |
 | End to end through the fork's JSON-RPC: the SDK, the keeper and close-all from a new account to everything back in the owner's wallet | 1 scenario, 8 steps | `make e2e` | With the fork tests |
@@ -179,7 +181,7 @@ The backtest chose the default settings. On minute prices from January 2024 to O
 
 ## Security
 
-- **Invariants**, each with the tests that hold it: per-owner funds with no shared vault, withdrawals only to the owner, permissionless instructions that only reduce risk and check their result, no oracle of our own, no admin key over money, close-all without our server ([audit package, section 4](docs/security/audit-package.md)).
+- **Invariants**, each with the tests that hold it: per-owner funds with no shared vault, withdrawals only to the owner, permissionless instructions that only reduce risk and check their result, no oracle of our own, no admin key over money in the program (the upgrade authority aside, see Status), close-all without our server ([audit package, section 4](docs/security/audit-package.md)).
 - **Threat model**: assets, trust boundaries, 87 threats with their mitigations, tests and status, accepted risks, open decisions, and an attack-test matrix per instruction ([`threat-model.md`](docs/security/threat-model.md)).
 - **Internal review**: a 25-item checklist read against every instruction's code ([`review.md`](docs/security/review.md)). It is not an external audit.
 - **For auditors**: scope, build, invariants, where to look hardest, known limits and how to run every test ([`audit-package.md`](docs/security/audit-package.md)).
