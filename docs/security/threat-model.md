@@ -370,6 +370,8 @@ Runners-up: T-50 (no permissionless path for `ReduceLending`: no instruction, th
 
 ## 8. Open decisions
 
+A threat whose mitigation waits on one of these says "Open decision (§8)"; its row here is the one that lists the threat.
+
 | Decision | Threats | What constrains it; options | Who decides, where |
 |---|---|---|---|
 | Keeper fee model | T-25, T-26, T-64 | Decided for this version by ADR 0009: no fee. The caller signs and pays the transaction fee, nothing leaves the account to it, and only our keeper runs. Open for later: a fee of a small percent of each remedy's amount, split between the caller and the protocol. A percent of the amount pays more the longer a keeper waits, and the protocol's share is a second non-owner recipient that INV-2 does not list. A fee would be computed by the program, so it adds no argument; to decide: the base (amount moved or risk removed), caps per action and per period. ADR 0005 already names the event's `caller` as "the signer, who also receives any keeper fee" | The project owner, since a protocol share touches INV-2; then an ADR amending ADR 0009 |

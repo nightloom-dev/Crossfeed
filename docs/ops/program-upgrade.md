@@ -10,9 +10,10 @@ Rehearse every step on devnet, with a devnet multisig and a short time lock, bef
 
 | Role | Who | Holds |
 |---|---|---|
+| Key holder | The person who holds the upgrade authority until the handover ([mainnet-launch.md](mainnet-launch.md)) | The key that hands the authority to the vault, once |
 | Member | Three of five people (proposed in ADR 0014; not chosen yet) | A hardware wallet, never a server or CI |
 | Deployer | Any member, or a release engineer | A hot key with SOL for the buffer's rent and nothing else |
-| Announcer | Whoever runs the status page and the notifier | The message to users |
+| Announcer | Whoever runs the notifier, and the status page once there is one | The message to users |
 
 No one person can upgrade: the threshold takes two members or more, and the time lock binds them all.
 

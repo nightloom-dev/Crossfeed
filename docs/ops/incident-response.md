@@ -12,7 +12,7 @@ Ballast has no admin key over money (INV-6, `docs/security/audit-package.md` sec
 
 **Owners can always act.** The owner's instructions that take risk away read no health, so the program blocks none of them (ADR 0008). The last steps of an exit, `withdraw_tokens`, `close_token_account` and `withdraw_lamports`, read neither the mode nor the venues (T-56). `finish_withdrawal` runs in every mode (ADR 0009). Close-all needs no server of ours: `scripts/close-all/` needs an RPC, the owner's key and this repository (ADR 0013, INV-8). Its `plan` sends nothing and shows what the next step would do.
 
-**But an owner's instruction that reaches a venue is a CPI.** If a venue's change breaks our CPI, the owner's instructions for that venue fail too, close-all's steps for it included. The positions and the debt stay where they are until our fix lands, after the time lock (ADR 0014, "Consequences"). Say so plainly to users. Never promise an exit that the chain will refuse.
+**But an owner's instruction that reaches a venue is a CPI.** If a venue's change breaks our CPI, the owner's instructions for that venue fail too, close-all's steps for it included. The positions and the debt stay where they are until our fix lands: today once the key holder upgrades the program, and under ADR 0014 only after its time lock ("Consequences"). Say so plainly to users. Never promise an exit that the chain will refuse.
 
 **Anyone can protect.** The remedies are permissionless (INV-3; `programs/ballast/tests/autopilot.rs` `anyone_may_call_a_remedy`), and `apps/keeper` is the reference keeper that anyone may run. It follows that stopping our keeper does not stop the remedies: anyone else can still call them.
 
@@ -193,7 +193,7 @@ Contacts live in a private list the lead keeps: members, venues, hosting, the DN
 ### The multisig or the program changed when nobody expected it
 
 - **Signals.** `UpgradeMultisigActive`, `BallastProgramChanged` or `BallastUpgradeAuthorityChanged` pages (`apps/keeper/README.md`, "Monitoring"); the keepers' alerts `multisig` and `programChanged` name the transaction, the slot and the authority. The multisig's alert covers a proposal, an approval, a cancellation, an execution, and a change of its members, threshold or time lock.
-- **This is SEV-1** until every member confirms, through a second channel, what they did.
+- **This is SEV-1** until every member, or while one key holds the authority the key holder, confirms through a second channel what they did.
 - **Do.**
   - A proposal nobody stands behind: the members cancel it. Compare its buffer's hash with the releases', then find whose key proposed it.
   - A deployment with no executed proposal behind it means the vault does not hold the upgrade authority. Tell everyone to leave.
@@ -202,7 +202,7 @@ Contacts live in a private list the lead keeps: members, venues, hosting, the DN
 
 ### An upgrade went wrong
 
-`docs/ops/program-upgrade.md`, "When it goes wrong". There is no rollback but another upgrade, through the same time lock.
+`docs/ops/program-upgrade.md`, "When it goes wrong". There is no rollback but another upgrade, through the same time lock once there is one.
 
 ## Messages to users
 
