@@ -2,14 +2,8 @@ import type { Messages } from "./message.js";
 
 /** What the owner does with the account: strategies, trading, funds, closing everything. */
 export const operations = {
-  "strategy.catalog.title": { ru: "Стратегии", en: "Strategies" },
-  "strategy.open.button": { ru: "Открыть", en: "Open" },
   "strategy.hedgedJlp.open.button": { ru: "Открыть «JLP без цены SOL»", en: "Open Hedged JLP" },
-  "strategy.comingSoon": { ru: "Скоро", en: "Coming soon" },
-  "strategy.for.label": { ru: "Для кого", en: "Who it’s for" },
   "strategy.inside.label": { ru: "Что внутри", en: "What’s inside" },
-  "strategy.risk.label": { ru: "Главный риск", en: "Main risk" },
-  "strategy.yield.label": { ru: "Доход по условным ставкам", en: "Yield at example rates" },
 
   "strategy.hedgedJlp.name": { ru: "JLP без цены SOL", en: "Hedged JLP" },
   "strategy.hedgedJlp.summary": {
@@ -20,38 +14,10 @@ export const operations = {
     ru: "Доход JLP с шортами на Phoenix против {hedged} внутри JLP. {unhedged} на этом счёте остаётся без хеджа: у счёта нет этого рынка на Phoenix.",
     en: "JLP yield with shorts on Phoenix against the {hedged} inside JLP. On this account {unhedged} stays unhedged: it has no such market on Phoenix.",
   },
-  "strategy.hedgedJlp.for": {
-    ru: "Держатели JLP и JLP Multiply",
-    en: "JLP and JLP Multiply holders",
-  },
-  "strategy.hedgedJlp.inside": {
-    ru: "JLP в Kamino, заём USDC, шорты SOL, ETH и BTC на Phoenix по составу JLP",
-    en: "JLP on Kamino, a USDC loan, and SOL, ETH and BTC shorts on Phoenix matching JLP’s mix",
-  },
   "strategy.hedgedJlp.risk": {
     ru: "Доход JLP может упасть ниже процента по займу и фандинга.",
     en: "JLP yield can fall below borrow interest and funding.",
   },
-  "strategy.lstBasis.name": { ru: "Доход LST без цены SOL", en: "Hedged LST yield" },
-  "strategy.lstBasis.summary": {
-    ru: "Стейкинг плюс фандинг минус процент по займу, без ставки на цену SOL.",
-    en: "Staking plus funding minus borrow interest, without a bet on the SOL price.",
-  },
-  "strategy.stocks.name": { ru: "Акции без продажи", en: "Borrow against stocks" },
-  "strategy.stocks.summary": {
-    ru: "Заём под xStocks и хедж на Phoenix на случай гэпа цены в понедельник.",
-    en: "A loan against xStocks, with a Phoenix hedge against a Monday price gap.",
-  },
-  "strategy.trading.name": { ru: "Торговый счёт", en: "Trading account" },
-  "strategy.trading.summary": {
-    ru: "Любые позиции на Phoenix и маржа из займа под залог в Kamino. Пока маржа не нужна, она приносит доход.",
-    en: "Any Phoenix positions, with margin borrowed against Kamino collateral. While margin isn’t needed, it earns.",
-  },
-
-  "strategy.wizard.params": { ru: "Параметры", en: "Parameters" },
-  "strategy.wizard.preview": { ru: "Превью", en: "Preview" },
-  "strategy.wizard.sign": { ru: "Подпись", en: "Signature" },
-  "strategy.wizard.result": { ru: "Итог", en: "Result" },
   "strategy.amount.label": { ru: "Сколько вложить", en: "How much to put in" },
   "strategy.swap.hint": {
     ru: "USDC обменяется на JLP через Jupiter.",
@@ -104,8 +70,8 @@ export const operations = {
     en: "The overview shows the account as the chain has it now.",
   },
   "strategy.hedgedJlp.once.note": {
-    ru: "Стратегия открывается на 1×: ваш JLP становится залогом, а заём идёт только на маржу хеджа. 2× пока недоступно.",
-    en: "The strategy opens at 1×: your JLP becomes the collateral, and the loan only funds the hedge’s margin. 2× isn’t available yet.",
+    ru: "Стратегия открывается на 1×: ваш JLP становится залогом, а заём идёт только на маржу хеджа.",
+    en: "The strategy opens at 1×: your JLP becomes the collateral, and the loan only funds the hedge’s margin.",
   },
   "strategy.hedgedJlp.hedgeCut.body": {
     ru: "Долгий рост цен может заставить автопилот закрыть часть хеджа. Тогда счёт растёт и падает вместе с криптой, пока вы не восстановите хедж.",
@@ -269,8 +235,8 @@ export const operations = {
     en: "After the new shorts the Phoenix margin level is {level}, below your {min} minimum, and in this mode the autopilot won’t top it up. Add margin from Funds first.",
   },
   "strategy.rebalance.over": {
-    ru: "Шорт {assets} больше, чем {assets} внутри вашего JLP: на росте этот излишек теряет деньги. Уменьшать шорт приложение пока не умеет.",
-    en: "The {assets} short is larger than the {assets} inside your JLP: on a rise that extra loses money. The app can’t reduce a short yet.",
+    ru: "Шорт {assets} больше, чем {assets} внутри вашего JLP: на росте этот излишек теряет деньги. Уменьшить шорт в приложении нельзя.",
+    en: "The {assets} short is larger than the {assets} inside your JLP: on a rise that extra loses money. The app doesn’t make a short smaller.",
   },
   "strategy.rebalance.over.fix": {
     ru: "Сначала добавьте около {jlp} (≈\u00a0{value}) в залог Kamino: тогда один ребаланс выровняет все шорты. Или закройте всё.",
@@ -379,8 +345,8 @@ export const operations = {
     en: "Available: {amount}.",
   },
   "funds.withdraw.kamino.shorts.note": {
-    ru: "Шорты на Phoenix остаются прежними, так что выведенный JLP делает их больше крипты, которую они хеджируют. Уменьшать шорт приложение пока не умеет: вернуть баланс можно, только внеся JLP обратно или закрыв всё.",
-    en: "Your Phoenix shorts stay the same size, so withdrawn JLP leaves them larger than the crypto they hedge. The app can’t reduce a short yet: the only ways back are adding the JLP again or closing everything.",
+    ru: "Шорты на Phoenix остаются прежними, так что выведенный JLP делает их больше крипты, которую они хеджируют. Уменьшить шорт в приложении нельзя: вернуть баланс можно, только внеся JLP обратно или закрыв всё.",
+    en: "Your Phoenix shorts stay the same size, so withdrawn JLP leaves them larger than the crypto they hedge. The app doesn’t make a short smaller: the ways back are adding the JLP again or closing everything.",
   },
   "funds.noJlp.note": {
     ru: "В кошельке нет JLP. Jupiter продаёт его за USDC или SOL; вернитесь, когда он будет в кошельке.",
@@ -513,8 +479,8 @@ export const operations = {
     en: "A smaller loan lowers Kamino debt load and leaves the autopilot more room to borrow for Phoenix margin when prices rise: that is why the headroom widens.",
   },
   "loan.borrow.cost.note": {
-    ru: "Процент: около {yearly} в год за эту сумму по условной ставке {rate} годовых. Сайт пока не читает живые ставки: проверьте нынешнюю ставку на Kamino.",
-    en: "Interest: about {yearly} a year on this amount at an example rate of {rate} a year. The site doesn’t read live rates yet: check Kamino’s current rate before you borrow.",
+    ru: "Процент: около {yearly} в год за эту сумму по условной ставке {rate} годовых. Нынешняя ставка Kamino не прочитана: проверьте её на Kamino перед займом.",
+    en: "Interest: about {yearly} a year on this amount at an example rate of {rate} a year. Kamino’s rate now hasn’t been read: check it on Kamino before you borrow.",
   },
   "loan.borrow.cost.live.note": {
     ru: "Процент: около {yearly} в год за эту сумму по нынешней ставке Kamino, {rate} годовых. Ставка меняется вместе с тем, сколько из резерва занято.",
@@ -908,8 +874,8 @@ export const operations = {
     en: "Repeat: each repayment lets more JLP go. Once the loan is repaid, closing asks for no USDC from your wallet.",
   },
   "closeAll.rounds.order.note": {
-    ru: "Делайте это до «Начать закрытие»: пока шорты открыты, на падении автопилот переносит их прибыль в Kamino. Каждый круг оставляет шорты чуть больше крипты в вашем JLP. Продать залог при закрытии сам Crossfeed пока не умеет.",
-    en: "Do these rounds before Start closing: while the shorts are open, the autopilot moves their gains to Kamino on a fall. Each round leaves the shorts a little larger than your JLP’s crypto. Crossfeed can’t sell the collateral for you when closing yet.",
+    ru: "Делайте это до «Начать закрытие»: пока шорты открыты, на падении автопилот переносит их прибыль в Kamino. Каждый круг оставляет шорты чуть больше крипты в вашем JLP. Сам Crossfeed при закрытии залог не продаёт.",
+    en: "Do these rounds before Start closing: while the shorts are open, the autopilot moves their gains to Kamino on a fall. Each round leaves the shorts a little larger than your JLP’s crypto. Closing doesn’t sell the collateral for you.",
   },
   "closeAll.wallet.fromAccount.link": { ru: "Вывести залог", en: "Withdraw collateral" },
   "closeAll.wallet.repay.link": {
@@ -934,7 +900,7 @@ export const operations = {
   },
   "closeAll.done.title": { ru: "Всё закрыто", en: "Everything is closed" },
   "closeAll.done.body": {
-    ru: "На ваш кошелёк вернулось {amount}. Пустой счёт остаётся вместе со своей рентой Solana: закрыть сам счёт пока нельзя.",
-    en: "{amount} has returned to your wallet. The empty account stays, with its Solana rent: closing the account itself isn’t possible yet.",
+    ru: "На ваш кошелёк вернулось {amount}. Пустой счёт остаётся вместе со своей рентой Solana: сам счёт программа не закрывает.",
+    en: "{amount} has returned to your wallet. The empty account stays, with its Solana rent: the program doesn’t close the account itself.",
   },
 } satisfies Messages;

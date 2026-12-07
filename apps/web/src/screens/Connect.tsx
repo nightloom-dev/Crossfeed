@@ -220,7 +220,7 @@ function Onward({ owner, go }: { readonly owner: SolanaAddress; readonly go: Go 
   useEffect(() => {
     let live = true;
     setFailed(false);
-    // ponytail: the owner's first account; a choice at /accounts when owners have several.
+    // Known limit: the owner's first account only. If owners have several, they need a choice.
     findOwnerAccounts(rpc, owner)
       .then(async ([account]) => ({
         account,

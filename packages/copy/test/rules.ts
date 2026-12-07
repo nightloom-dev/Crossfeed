@@ -1,7 +1,6 @@
 /**
- * The rules every message obeys, in one place: `catalog.test.ts` checks them, the
- * generated glossary page lists the phrases we never say, and `docs/ux/voice-and-tone.md`
- * explains why.
+ * The rules every message obeys, in one place: `catalog.test.ts` checks them, and each rule
+ * says why it holds.
  */
 import type { Locale } from "../src/locale.js";
 
@@ -9,7 +8,7 @@ import type { Locale } from "../src/locale.js";
 export interface Forbidden {
   /** Matches the forbidden text in what a reader sees. */
   readonly pattern: RegExp;
-  /** The forbidden text as a person would quote it, for the glossary page. */
+  /** The forbidden text as a person would quote it, for a failing test's message. */
   readonly says: string;
   /** Why not, in the locale's language. */
   readonly why: string;
@@ -184,7 +183,7 @@ export function endingOf(text: string): "sentence" | "colon" | "open" {
 /**
  * Error messages: everything under `error.`, and the bodies of errors, failures,
  * expiries and cancellations. Each says what happened, what it means for the money and
- * what to do (principle 7), so it has at least two sentences; review checks what they say.
+ * what to do, so it has at least two sentences; review checks what they say.
  */
 export const ERROR_KEY =
   /^error\.(?!title$)|\.(?:error|failed|expired|rejected)\.body$|Failed\.body$/u;

@@ -117,19 +117,10 @@ main {
   }
 }
 
-/* The name, and beside it (under it on a phone) that the program isn't live yet. */
+/* The mark and the name, which lead home. */
 .brand {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-}
-
-@media (min-width: 37.5em) {
-  .brand {
-    flex-direction: row;
-    align-items: center;
-    gap: var(--space-3);
-  }
+  align-items: center;
 }
 
 /* The site's pages beside an account's sections: set apart by a rule. */

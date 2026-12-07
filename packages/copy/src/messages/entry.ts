@@ -41,8 +41,8 @@ export const entry = {
   },
   "home.trust.code.title": { ru: "Открытый код", en: "Open code" },
   "home.trust.code.body": {
-    ru: "Программа, её тесты и этот сайт лежат в одном открытом репозитории. Внешнего аудита ещё не было.",
-    en: "The program, its tests and this site are in one public repository. There has been no outside audit yet.",
+    ru: "Программа, её тесты и этот сайт лежат в одном открытом репозитории. Внешнего аудита программы не было.",
+    en: "The program, its tests and this site are in one public repository. The program has had no outside audit.",
   },
   "home.trust.live.title": {
     ru: "В основной сети Solana",
@@ -567,8 +567,8 @@ export const entry = {
     en: "Your hedge already holds the value on a fall. Alone, Phoenix liquidates it if crypto rises {rise}, and from then on your JLP moves with crypto. The autopilot tops its margin up from Kamino instead.",
   },
   "check.result.reduced": {
-    ru: "Что Crossfeed откроет сегодня на те же {capital} ваших денег: Hedged JLP с плечом 1× и его настройками по умолчанию. Kamino даёт в долг только маржу хеджа, поэтому JLP на счёте меньше, чем у вас сейчас: 2× пока недоступно.",
-    en: "What Crossfeed opens today with the same {capital} of your own money: Hedged JLP at 1×, at its default settings. Kamino lends only the hedge’s margin, so the account holds less JLP than your wallet does now: 2× isn’t available yet.",
+    ru: "Что Crossfeed откроет сегодня на те же {capital} ваших денег: Hedged JLP с плечом 1× и его настройками по умолчанию. Kamino даёт в долг только маржу хеджа, поэтому JLP на счёте меньше, чем у вас сейчас.",
+    en: "What Crossfeed opens today with the same {capital} of your own money: Hedged JLP at 1×, at its default settings. Kamino lends only the hedge’s margin, so the account holds less JLP than your wallet does now.",
   },
   "check.result.hedge.reduced": {
     ru: "Большая часть этой безопасности — от меньшего займа: те же {capital} в JLP без займа тоже не ликвидировали бы, но они падали бы вместе с криптой, до ≈\u00a0{unhedged} при падении на {fall}. Crossfeed добавляет хедж: при том же падении на счёте остаётся ≈\u00a0{hedged}, а автопилот держит хедж живым.",
@@ -620,8 +620,8 @@ export const entry = {
   },
   "create.cost.title": { ru: "Сколько стоит этот шаг", en: "What this step costs" },
   "create.cost.rent": {
-    ru: "Рента Solana: {amount}. Она лежит на счёте, пока он существует; закрыть сам счёт пока нельзя.",
-    en: "Solana rent: {amount}. It stays locked while the account exists; closing the account itself isn’t possible yet.",
+    ru: "Рента Solana: {amount}. Она лежит на счёте, пока он существует; сам счёт программа не закрывает.",
+    en: "Solana rent: {amount}. It stays locked while the account exists; the program doesn’t close the account itself.",
   },
   "create.cost.fees": {
     ru: "Комиссия сети за этот шаг: {amount}, меньше {bound}.",

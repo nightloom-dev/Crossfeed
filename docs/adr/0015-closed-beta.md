@@ -1,13 +1,13 @@
 # 0015. The closed beta: limits on deposits, invitations, the canary
 
-- Status: proposed. The values (both limits, the number of invitations, the beta's length) and whether to hold an invitation key are the human's (plan §7, 11.4; threat model OD-20). The program's part changes the contract (one instruction's accounts, two errors, a counter in the account) and waits for part B's review before it is built.
-- Revised after an adversarial review, before part B's: the margin limit counts the owner's deposits instead of reading Hawkeye; the limits bound what owners deposit, not the total; the owner still signs `create_account`; the canary probes each operation alone.
+- Status: proposed, not built, and deferred. The program went to mainnet on 2026-12-06 without the limits and without the invitation gate (`docs/ops/mainnet-launch.md`), with one team key as its upgrade authority (ADR 0014). The launch runbook leaves the limits for later, with the multisig. Of this record, only the canary's probe is built (`apps/keeper/src/canary.ts`; runbook `docs/ops/canary.md`); no record shows the canary account created yet. The values (both limits, the number of invitations, the beta's length) and whether to hold an invitation key are still the team's to decide. The program's part changes the contract (one instruction's accounts, two errors, a counter in the account) and is reviewed with the SDK before it is built.
+- Revised after an adversarial review: the margin limit counts the owner's deposits instead of reading Hawkeye; the limits bound what owners deposit, not the total; the owner still signs `create_account`; the canary probes each operation alone.
 - Date: 2026-12-05
 
 ## Context
 
-- **What the beta asks.** Plan 11.1: limits on an account's size and on the total, invited users only, and the team's canary account with the autopilot under constant watch. Raising the limits is the human's decision, on metrics and after a period without incidents (11.4). The phase is done when the beta ran its period with no incident that lost money, each autopilot action in it was reviewed, and the runbooks were drilled.
-- **"Limits only reduce risk"** (plan 11.1). Read here as: a limit refuses only an owner's deposit beyond it.
+- **What the beta asks.** Limits on an account's size and on the total, invited users only, and the team's canary account with the autopilot under constant watch. The team raises the limits on metrics and after a period without incidents. The beta is over when it ran its period with no incident that lost money, each autopilot action in it was reviewed, and the runbooks were drilled.
+- **"Limits only reduce risk."** Read here as: a limit refuses only an owner's deposit beyond it.
   - It never refuses an exit, a withdrawal, a repayment, a reduction, a cancellation, a claim, a remedy or a settings change.
   - It never forces an action.
   - It reads no price, so a failing oracle cannot make it refuse.
@@ -45,8 +45,8 @@
 - **Only these two instructions read a limit.**
   - The envelopes bound withdrawals, borrowing and orders.
   - These never read a limit: repayments, reductions, cancellations, claims, the remedies (`top_up_trading`'s deposit of borrowed USDC among them), `finish_withdrawal`, the settings and close-all's steps.
-- **`None` means no limit.** The upgrade that ends the beta raises the limits or removes them (11.4, 11.5; ADR 0014).
-- **Tokens, not dollars.** No oracle takes part, so none can make a deposit pass or fail. The human may think in dollars: the value is converted at the day's price when it is set, and its dollar worth then moves with JLP's price.
+- **`None` means no limit.** The upgrade that ends the beta raises the limits or removes them (ADR 0014).
+- **Tokens, not dollars.** No oracle takes part, so none can make a deposit pass or fail. The values may be chosen in dollars: the value is converted at the day's price when it is set, and its dollar worth then moves with JLP's price.
 
 ### At a limit
 
@@ -59,7 +59,7 @@
   - reduce or cancel on Phoenix;
   - in `Protect`, the autopilot's top-up, which no limit reads;
   - switching to `Protect`, which applies at once.
-- The web shows them to an owner at a limit (asks of part B).
+- The web shows them to an owner at a limit (asked of the web).
 
 ### What the limits bound
 
@@ -70,7 +70,7 @@
   - the autopilot's queued withdrawal, when the owner's `claim_margin` unwraps its payout before `finish_withdrawal` does: the counter falls by what the autopilot withdrew, and the owner may deposit as much again. `finish_withdrawal` then finds no payout and, after its window, clears the record without repaying (ADR 0009);
   - tokens left in the account's token accounts: a transfer cannot be refused. The web never leaves more there than the next step needs;
   - the receipts' rate, if Kamino lets JLP be borrowed: the collateral limit in JLP then grows with the interest. Revisit if the reserve's borrow limit is raised.
-- **Watched instead.** The indexer computes each account's total under the program and alerts above a threshold the human sets (asks of part B). The human can lower the limits by an upgrade, which waits the beta's 24-hour time lock (ADR 0014).
+- **Watched instead.** The indexer computes each account's total under the program and alerts above a threshold the team sets (asked of the indexer). The team can lower the limits by an upgrade, which waits the beta's 24-hour time lock (ADR 0014).
 
 ### Invitations
 
@@ -84,14 +84,14 @@
   - the owner is the fee payer;
   - one `create_account`, for the invited owner and index;
   - nothing else touches the key, which only co-signs;
-  - one account for each invitation, up to the human's number.
+  - one account for each invitation, up to the number decided.
   A signature covers the whole message: a key that signed what others built could pay their fees, send its lamports or open several accounts.
 - **What the key can do.**
   - It moves no money. It pays rent and admits new accounts, nothing else.
   - Stolen: anyone can open accounts, as if there were no gate, until an upgrade names another key: at least the time lock, 24 hours in the beta (ADR 0014). The limits on each account still hold, and the key's few lamports are lost.
   - Lost: no account opens until an upgrade names another key. Existing accounts are untouched.
-  - It lives in a secrets manager with a small balance (plan §2.6, P-5.6).
-- **Watched:** the indexer alerts when the accounts opened exceed the invitations signed (asks of part B).
+  - It lives in a secrets manager with a small balance.
+- **Watched:** the indexer alerts when the accounts opened exceed the invitations signed (asked of the indexer).
 
 ### The canary
 
@@ -115,14 +115,14 @@
   - Every autopilot action on it is reviewed, as every action in the beta.
 - **The runbook:** `docs/ops/canary.md`.
 
-### Values proposed for the first wave (the human decides)
+### Values proposed for the first wave (the team decides)
 
 - `COLLATERAL_LIMIT`: about $10,000 of JLP when set, about 2,880 JLP at the snapshot's virtual price of $3.4720 (`docs/research/kamino-jupiter.md` §10, "Snapshot").
   - In receipts, at the reserve's rate when set. That rate is not measured yet: measure it on the fork.
   - The constant is written in base units.
 - `MARGIN_LIMIT`: 5,000 USDC of net deposits. That is what a 50% borrow cap, the 1× JLP strategies' in the yield backtest, lets such an account borrow and move to Phoenix at setup with `transfer_margin`. Later margin arrives through the autopilot's top-up, which the limit does not read.
 - 20 invitations: at most about $300,000 deposited by owners, about $200,000 of their own JLP and up to $100,000 of USDC, their own or borrowed. Profits and what the autopilot borrows come beside it.
-- The beta lasts at least four weeks. The limits rise only through 11.4.
+- The beta lasts at least four weeks. The limits rise only on the beta's metrics, after a period without incidents.
 
 ### Tests (when built)
 
@@ -150,9 +150,9 @@
   - a new version of Hawkeye would block every deposit until our upgrade lands, at least 24 hours later.
 - **A ceiling on the trading band during the beta**, to bound the autopilot's top-ups. It bounds nothing: the margin the band asks for grows with the position, and the position grows with the margin.
 - **The top-up held at the margin limit**, the rule treating margin above it as at target. It withholds protection from an account at the limit in a rally, against the reading above.
-- **No gate on-chain: invitations in the web and the SDK only.** No key and no change to `create_account`. But the program stays open to anyone who calls it, and nothing bounds the number of accounts: the team learns it from the indexer and can only lower the limits by an upgrade, a day later. Acceptable if the human wants no key at all; then the beta is "invited" only for those who use our web.
+- **No gate on-chain: invitations in the web and the SDK only.** No key and no change to `create_account`. But the program stays open to anyone who calls it, and nothing bounds the number of accounts: the team learns it from the indexer and can only lower the limits by an upgrade, a day later. Acceptable if the team wants no key at all; then the beta is "invited" only for those who use our web.
 - **A total counted on-chain**: a global account written by every deposit. That is global state (T-64), it serializes deposits, and one depositor could fill it for everyone.
-- **Phoenix's activation as the gate.** It is not ours: Phoenix's API activates any trader. A Flight builder's onboarding key (OD-11) gates only the trading leg.
+- **Phoenix's activation as the gate.** It is not ours: Phoenix's API activates any trader. A Flight builder's onboarding key (T-46) gates only the trading leg.
 - **Limits in dollars.** Every deposit would need a refreshed price, and a failed oracle would refuse a deposit, against the reading above.
 - **Limits on borrowing or positions.** The envelopes already bound both from the collateral and the margin. Capping them adds checks to the instructions that change risk, which an owner may need in a crash.
 - **Limits kept in each account, set by the owner**: they would bound nothing.
@@ -163,7 +163,7 @@
 - **Easier.** What owners deposit is bounded for each account, and the invitations bound the number of accounts. The canary meets a broken path before an owner does.
 - **Harder.**
   - A counter in the account's reserved bytes: the layout's version and its reserved-zero rule (T-62).
-  - `create_account` takes a payer: a contract change for part B.
+  - `create_account` takes a payer: a contract change for the SDK.
   - An owner at a limit sees deposits refused and must be told why, and which routes are left.
   - An invitation service is one more thing to run.
 - **Not bounded:** the autopilot's borrowed margin, profits, the owner's claim of the autopilot's payout, tokens left in token accounts and the receipts' rate ("What the limits bound"). The indexer watches the total instead.
@@ -171,14 +171,14 @@
   - ADR 0008: the payer, not the owner, pays `create_account`'s rent; deposits check a limit after them; the deposit half of `transfer_margin` counts toward the margin limit.
   - ADR 0014: the time lock's "while amounts are capped" reads "while deposits are capped"; "Nothing else is privileged" gains the invitation key, privileged over admission only.
   - Threat model: §9.2's deposits, taken "whatever the health", gain the limit; C4 gains its exception for the owner as payer.
-- **Asks of part B** (requests, not changes to the contract):
+- **Asks of the SDK, the web and the services** (requests, not changes to the contract):
   - SDK: `createAccountInstruction` takes a payer, the owner by default, and the owner still signs; the two new errors. `depositMarginInstruction` does not change.
   - Web: each limit and the room left, before a deposit; a deposit over it is not offered; at a limit, the routes left.
   - An invitation service: it checks an invitation, builds the message and co-signs `create_account` as the payer.
-  - Indexer and dashboards (11.2): each account's total under the program against a threshold, and the accounts opened against the invitations signed.
+  - Indexer and dashboards: each account's total under the program against a threshold, and the accounts opened against the invitations signed.
 - **Waiting.**
-  - Part B's review of the contract changes, then the program's part with its tests.
-  - The human's values, and the key (OD-20).
+  - A review of the contract changes with the SDK, then the program's part with its tests.
+  - The team's values, and the key.
   - The receipts' rate, measured on the fork.
-  - The program deployed to mainnet, for the beta itself: it builds for SBF and runs on the fork since 2026-12-05, and its deployment is the human's (ADR 0014).
-- **Revisit** at 11.4 with the beta's metrics, and remove the gate and the limits at the public launch (11.5).
+  - The program on mainnet, for the beta itself: there since 2026-12-06, without this record's part (Status).
+- **Revisit** with the beta's metrics, and remove the gate and the limits at the public launch.

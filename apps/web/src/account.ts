@@ -134,8 +134,9 @@ export function shown(held: Held, rule: Rule, today: LiveRates | null = null): A
     owner: held.owner,
     settings,
     pendingAt: held.pendingAt,
-    // ponytail: no history yet, so the yield counts no fees of the autopilot's past actions.
-    // The events' reader (`readTransactionEvents`) gives them once the account screen has a history.
+    // Known limit: the yield counts no fees of the autopilot's past actions. The account's
+    // history holds them (`readTransactionEvents`, which the history screen reads); the
+    // overview does not read it.
     state: holdsNothing(model)
       ? null
       : stateOf(

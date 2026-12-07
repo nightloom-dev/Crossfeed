@@ -426,8 +426,8 @@ function Opening({
             : depositInstructions(latest.current, wallet, "phoenix", left, true);
         },
       },
-      // ponytail: a short a transaction; pack them (the close-all tool's `pack`) if three
-      // signatures prove a burden.
+      // Known limit: one transaction for each short. If three signatures prove a burden, pack
+      // them as the close-all tool's `pack` does.
       ...ASSETS.filter((asset) => plan.shorts[asset] > 0n).map((asset) => ({
         id: asset,
         label: i18n.t("strategy.step.short.label", {

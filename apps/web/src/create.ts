@@ -99,7 +99,7 @@ const bytes = (data: readonly [string, string]) => getBase64Encoder().encode(dat
 
 /** Reads what is left of creating `owner`'s account, and the transaction of its next step. */
 export async function planCreation(owner: Address): Promise<Creation> {
-  // ponytail: account number 0 only; a free number when the web lets an owner have several.
+  // Known limit: account number 0 only. If an owner may have several, this needs a free number.
   const { address: account } = await findBallastAccountAddress(owner, 0);
   const trader = await phoenixTraderAddress(account);
   const [stored, lifetime, balance] = await Promise.all([

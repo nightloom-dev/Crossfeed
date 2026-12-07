@@ -91,8 +91,8 @@ export function planFor(funds: Funds, amount: bigint): AccountPlan | null {
   }
   const out = new Set(unpinned(funds));
   const lots = lotSizes(funds.reading.positions.markets);
-  // ponytail: rounded down, so less than a lot of each asset stays unhedged; the preview's
-  // share of JLP's crypto shows it.
+  // Known limit: each short is rounded down to whole lots, so less than a lot of each asset
+  // stays unhedged; the preview's share of JLP's crypto shows it.
   const shorts = perAsset((asset) =>
     out.has(asset) ? 0n : (plan.shorts[asset] / lots[asset]) * lots[asset],
   );
