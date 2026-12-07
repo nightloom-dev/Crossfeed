@@ -124,31 +124,11 @@ main {
   align-items: flex-start;
 }
 
-/* A small label in the monospace, as over a figure: it names the state of the whole site. */
-.preview-badge {
-  display: inline-flex;
-  align-items: center;
-  color: var(--color-ink-secondary);
-  font-family: var(--font-mono);
-  font-size: var(--text-caption-size);
-  line-height: var(--text-caption-line);
-  font-weight: var(--weight-regular);
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
 @media (min-width: 37.5em) {
   .brand {
     flex-direction: row;
     align-items: center;
     gap: var(--space-3);
-  }
-
-  /* Beside the name, set off by a hairline as the sections are from each other. */
-  .preview-badge {
-    padding-inline-start: var(--space-3);
-    border-inline-start: 1px solid var(--color-border-subtle);
   }
 }
 
@@ -284,8 +264,10 @@ main {
   font-size: var(--text-small-size);
 }
 
+/* The page's foot, in the header's own voice: the name, the site's map under small labels,
+   and where the program runs. Nothing here is a box. */
 .site-footer {
-  padding-block: var(--space-8) calc(var(--bottom-bar-height) + var(--space-6));
+  padding-block: var(--space-12) calc(var(--bottom-bar-height) + var(--space-8));
   border-top: 1px solid var(--color-border-subtle);
   color: var(--color-ink-secondary);
   font-size: var(--text-small-size);
@@ -294,14 +276,20 @@ main {
 }
 
 .site-footer-inner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-6);
+  display: grid;
+  gap: var(--space-10);
   width: 100%;
   max-width: var(--layout-max-content);
   margin-inline: auto;
   padding-inline: var(--layout-gutter);
+}
+
+.site-footer-about {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 24rem;
+  text-wrap: pretty;
 }
 
 .site-footer-brand {
@@ -309,48 +297,93 @@ main {
   align-items: center;
   gap: var(--space-2);
   color: var(--color-ink-primary);
-  font-size: var(--text-body-size);
+  font-size: var(--text-title-size);
+  line-height: var(--text-title-line);
   font-weight: var(--weight-regular);
   letter-spacing: var(--tracking-heading);
 }
 
-.site-footer-claim {
-  flex: 1 1 16rem;
-}
-
-/* The site's pages, from any page: two columns on a phone, one line on a wide screen. */
+/* The site's pages in two groups, and beside them where the program runs: two columns on a
+   phone with the network under them, three in a row from a tablet up. */
+.site-footer-links,
 .site-footer-nav {
-  flex: 1 1 100%;
-}
-
-.site-footer-nav ul {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 var(--space-4);
+  gap: var(--space-8) var(--space-6);
+}
+
+.site-footer-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.site-footer-nav,
+.site-footer-links > .site-footer-group {
+  grid-column: 1 / -1;
+}
+
+.site-footer-group > .label:not(:first-child) {
+  margin-top: var(--space-3);
+}
+
+.site-footer-group ul {
   list-style: none;
 }
 
-.site-footer-nav a {
+/* A link of the map is told by its place under a label, as in the header: the line comes
+   under the pointer. */
+.site-footer-group a {
   display: inline-flex;
   align-items: center;
+  gap: var(--space-1);
   min-height: 2.75rem;
+  color: var(--color-ink-primary);
+  text-decoration: none;
+}
+
+.site-footer-group a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+.site-footer-fact {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--color-ink-primary);
 }
 
 @media (min-width: 37.5em) {
-  .site-footer-nav ul {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 var(--space-6);
+  .site-footer-links {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .site-footer-nav a {
+  .site-footer-nav {
+    grid-column: span 2;
+  }
+
+  .site-footer-links > .site-footer-group {
+    grid-column: auto;
+  }
+
+  .site-footer-group a,
+  .site-footer-fact {
     min-height: 2rem;
   }
 }
 
+/* Beside the name on a wide screen, on the columns of the page's own sections. */
 @media (min-width: 60em) {
   .site-footer {
-    padding-bottom: var(--space-8);
+    padding-block: var(--space-16) var(--space-10);
+  }
+
+  .site-footer-inner {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: var(--space-12) var(--space-16);
   }
 }
 
@@ -363,7 +396,8 @@ main {
   padding-block: var(--space-2) var(--space-8);
 }
 
-/* The first screen: what Crossfeed is, and beside it (under it on a phone) the wallet check. */
+/* The first screen: what goes wrong and what Crossfeed does, and beside it (under it on a
+   phone) the example's numbers without it and with it, and the ways on. */
 .landing-hero {
   display: grid;
   gap: var(--space-8);
@@ -398,24 +432,73 @@ main {
   content: "";
 }
 
-/* The largest type of the site, and as light as the lines under it. It takes two lines at
-   most where the wallet check stands beside it, so the drawing under it is on the first
-   screen whole. */
+/* The largest type of the site, and as light as the lines under it. Two sentences, so a
+   step smaller than a title of a few words would be: three lines beside the numbers, and
+   the drawing under it is on the first screen whole. */
 .landing-title {
-  max-width: 24ch;
-  font-size: clamp(2.5rem, 1.1rem + 5vw, 3.5rem);
-  line-height: 1.04;
+  max-width: 30ch;
+  font-size: clamp(2rem, 1.2rem + 3.6vw, 2.75rem);
+  line-height: 1.08;
   font-weight: var(--weight-light);
   letter-spacing: var(--tracking-figure);
   text-wrap: balance;
 }
 
+/* The answer to the title's first sentence: the same type, a step back in color. */
+.landing-answer {
+  color: var(--color-ink-secondary);
+}
+
 .landing-lead {
   max-width: 40rem;
   color: var(--color-ink-secondary);
+  text-wrap: pretty;
+}
+
+/* The example without Crossfeed and with it: three rows of two figures. The figures with it
+   are in the ink, the ones without a step back, so the eye lands on what changes. */
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.facts-table tbody th {
+  color: var(--color-ink-secondary);
+  vertical-align: bottom;
+}
+
+.facts-table tbody td {
+  color: var(--color-ink-secondary);
   font-size: var(--text-title-size);
   line-height: var(--text-title-line);
-  text-wrap: pretty;
+  font-weight: var(--weight-light);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  vertical-align: bottom;
+}
+
+.facts-table tbody td.is-with {
+  color: var(--color-ink-primary);
+}
+
+/* On a phone three columns share 288 px: closer together, and a figure of two words may
+   break between them. */
+.facts-table :is(th, td) {
+  padding-inline: var(--space-2);
+}
+
+@media (min-width: 37.5em) {
+  .facts-table :is(th, td) {
+    padding-inline: var(--space-3);
+  }
+
+  .facts-table tbody td {
+    font-size: var(--text-heading-size);
+    line-height: var(--text-heading-line);
+    white-space: nowrap;
+  }
 }
 
 .landing-form {
@@ -442,7 +525,8 @@ main {
   min-height: var(--target-touch);
 }
 
-.landing-form .actions {
+.landing-form .actions,
+.landing-pitch .actions {
   margin-top: var(--space-3);
   column-gap: var(--space-3);
 }
@@ -463,13 +547,12 @@ main {
 
   .landing-hero {
     grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-    align-items: end;
+    align-items: start;
     gap: var(--space-16);
   }
 
-  /* As large as two lines of it fit the column, from the narrowest two columns up. */
   .landing-title {
-    font-size: clamp(2.5rem, 5.2vw - 0.4rem, 3.5rem);
+    font-size: clamp(2.25rem, 3.4vw - 0.25rem, 2.75rem);
   }
 }
 
@@ -496,15 +579,22 @@ main {
   gap: var(--space-1);
 }
 
-/* The drawing runs out to the page's edges and fades into the paper there. It stands right
-   under the hero, the landing's own gap taken back: on a laptop the first screen holds it
-   whole, with the slider that moves it. A drag across it sets the price; up and down, a
-   finger still scrolls the page. */
+/* The drawing and the words that say what Crossfeed does at this move. It stands right under
+   the hero, the landing's own gap taken back: on a laptop the first screen holds it whole. */
+.flow-scene {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: calc(-1 * var(--space-16));
+}
+
+/* The drawing runs out to the page's edges and fades into the paper there. A drag across it
+   sets the price; up and down, a finger still scrolls the page. */
 .flow-stage {
   position: relative;
-  height: clamp(15rem, 29vw, 22rem);
+  height: clamp(17rem, 29vw, 22rem);
   margin-inline: calc(-1 * var(--layout-gutter));
-  margin-top: calc(-1 * var(--space-16));
   cursor: ew-resize;
   touch-action: pan-y;
   user-select: none;
@@ -574,16 +664,56 @@ main {
   border-color: var(--color-chart-subject);
 }
 
+/* Under the circle: the venue, what it holds, and how it stands at this move. Each line on
+   the paper's color, so the field's lines pass behind the words. */
 .flow-pole-name {
   position: absolute;
   top: 1.375rem;
   left: 0;
-  padding: var(--space-0-5) var(--space-3);
-  border-radius: var(--radius-full);
-  background: var(--color-bg-page);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   font-weight: var(--weight-regular);
   white-space: nowrap;
   transform: translateX(-50%);
+}
+
+.flow-pole-name > span {
+  padding: 0 var(--space-2);
+  background: var(--color-bg-page);
+}
+
+.flow-pole-role,
+.flow-pole-state {
+  color: var(--color-ink-secondary);
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-line);
+}
+
+/* On a phone a venue stands a few words from the screen's edge: what it holds is said in
+   the words under the drawing, and the price beside its slider. */
+.flow-pole-role,
+.flow-caption .label {
+  display: none;
+}
+
+@media (min-width: 37.5em) {
+  .flow-pole-role {
+    display: inline;
+  }
+}
+
+/* The venue that runs short says so in the color of the money on its way to it. */
+.flow-pole.is-short .flow-pole-state {
+  color: var(--color-chart-subject);
+}
+
+/* The price and what Crossfeed does at it. Under the drawing on a phone; over its top where
+   there is room, and a drag goes through the words to the drawing. */
+.flow-caption {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
 }
 
 /* Under the drawing, what moves it and what Crossfeed does at that move; under those, the
@@ -704,10 +834,10 @@ main {
   text-wrap: pretty;
 }
 
-/* Room for its longest wording on a phone, three lines: the price moves by itself, and what
+/* Room for its longest wording on a phone, four lines: the price moves by itself, and what
    is under these words must not move with it. */
 .flow-action {
-  min-height: calc(3 * var(--text-title-line));
+  min-height: calc(4 * var(--text-title-line));
   font-size: var(--text-title-size);
   line-height: var(--text-title-line);
   font-weight: var(--weight-regular);
@@ -730,11 +860,44 @@ main {
 }
 
 @media (min-width: 60em) {
-  .flow-stage {
+  .flow-scene {
     margin-top: calc(-1 * (var(--space-16) + var(--space-8)));
   }
 
-  /* Two rows of two: the slider and what Crossfeed does, then the heading and the venues. */
+  /* Over the drawing's top, between the venues, where the field's lines are gray and thin. */
+  .flow-caption {
+    position: absolute;
+    top: 3%;
+    left: 50%;
+    align-items: center;
+    width: min(34rem, 44%);
+    text-align: center;
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+
+  /* The paper's color around each letter, fading out: the field's lines stop short of the
+     words, and no box shows around them. */
+  .flow-caption > * {
+    text-shadow:
+      0 0 0.25rem var(--color-bg-page),
+      0 0 0.25rem var(--color-bg-page),
+      0 0 0.5rem var(--color-bg-page),
+      0 0 0.5rem var(--color-bg-page),
+      0 0 0.875rem var(--color-bg-page),
+      0 0 0.875rem var(--color-bg-page);
+  }
+
+  .flow-caption .label {
+    display: block;
+  }
+
+  .flow-caption .flow-action {
+    min-height: 0;
+    text-wrap: balance;
+  }
+
+  /* The heading with the slider under it, and beside them the venues. */
   .flow-panel {
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
     align-items: start;
@@ -752,6 +915,7 @@ main {
 /* ---- An example portfolio's headroom */
 
 .landing-example,
+.landing-check,
 .proof {
   display: grid;
   gap: var(--space-8);
@@ -777,13 +941,14 @@ main {
 
 @media (min-width: 60em) {
   .landing-example,
+  .landing-check,
   .proof {
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
     gap: var(--space-16);
   }
 }
 
-/* ---- What you get: three statements under one line each, not three boxes */
+/* ---- How it is used, and what there is to trust: statements under one line each, not boxes */
 
 .claims {
   display: grid;
@@ -805,11 +970,11 @@ main {
   letter-spacing: var(--tracking-heading);
 }
 
-/* Three in a row once each has room for a paragraph; none left alone on a second row. */
-@media (min-width: 52em) {
+/* Three in a row, or four where the program's address is among them. */
+@media (min-width: 60em) {
   .claims {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-10);
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: var(--space-12);
   }
 }
 
@@ -1321,6 +1486,12 @@ fieldset.owner-form-asks {
   margin-top: var(--space-2);
 }
 
+/* The check in two lines, before its cards. */
+.check-short {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-ink-primary);
+}
+
 .crash-chart {
   display: block;
   width: 100%;
@@ -1385,10 +1556,16 @@ fieldset.owner-form-asks {
   margin-block: var(--space-4);
 }
 
-/* Two accounts, two columns, whatever spans under them. */
+/* Two accounts, two columns, whatever spans under them. Each has room for its longest
+   outcome, so the chart under them stays where it is while the test plays. */
 @media (min-width: 36em) {
   .crash-verdict {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-8);
+  }
+
+  .crash-verdict-side {
+    min-height: 9rem;
   }
 }
 
@@ -1400,11 +1577,34 @@ fieldset.owner-form-asks {
   border-top: 1px solid var(--color-ink-primary);
 }
 
+/* Whose it is, and at the line's other end what it is worth now: the score as it plays. */
 .crash-verdict-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-4);
   font-size: var(--text-title-size);
   line-height: var(--text-title-line);
   font-weight: var(--weight-regular);
   letter-spacing: var(--tracking-heading);
+}
+
+.crash-verdict-value {
+  font-size: var(--text-heading-size);
+  line-height: var(--text-heading-line);
+  font-weight: var(--weight-light);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* As wide with either word on it, so the title beside it stays where it is. */
+.crash-play {
+  min-width: 5rem;
+}
+
+.crash-assumptions {
+  max-width: 48rem;
 }
 
 .crash-plot {
@@ -1730,14 +1930,6 @@ fieldset.owner-form-asks {
   .overview-split .card-money,
   .overview-split .card-venues {
     align-self: stretch;
-  }
-}
-
-/* On a phone the two scenarios don't fit a line: one above the other, each a full row. */
-@media (max-width: 37.49em) {
-  .crash-scenarios .choice-options {
-    flex-direction: column;
-    width: 100%;
   }
 }
 

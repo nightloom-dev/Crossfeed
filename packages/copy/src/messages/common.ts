@@ -3,10 +3,6 @@ import type { Messages } from "./message.js";
 /** Words shared by every screen: buttons, navigation, generic states, transactions, errors. */
 export const common = {
   "app.name": { ru: "Crossfeed", en: "Crossfeed" },
-  "app.tagline": {
-    ru: "Kamino держит ваш JLP и заём, Phoenix — хедж, и площадки не видят друг друга: рост цен ликвидирует хедж, когда у займа ещё полно запаса. Автопилот Crossfeed вовремя переносит USDC между ними.",
-    en: "Kamino holds your JLP and its loan, Phoenix holds your hedge, and neither sees the other: a rally can liquidate the hedge while the loan has room to spare. Crossfeed’s autopilot moves USDC between them in time.",
-  },
 
   "common.back.button": { ru: "Назад", en: "Back" },
   "common.cancel.button": { ru: "Отмена", en: "Cancel" },

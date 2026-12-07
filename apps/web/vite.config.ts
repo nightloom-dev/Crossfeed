@@ -63,9 +63,43 @@ function contentSecurityPolicy(rpc: string | undefined): Plugin {
   };
 }
 
+/** A string literal of the catalog's sources: double quotes, on one line. */
+const TEXT = String.raw`"(?:[^"\\]|\\.)*"`;
+
+/**
+ * The site speaks English alone (`src/main.tsx`), so it carries no Russian either: the build
+ * leaves out what `@ballast/copy` holds in Russian for the prototype and the notifications.
+ * That is each message's `ru` text, and in the glossary's rules the Russian words to avoid
+ * and the notes, which only the generated glossary page reads. A browser check finds no
+ * Cyrillic letter in the scripts the site serves (`e2e/flows.e2e.ts`).
+ */
+function englishOnly(): Plugin {
+  const russianText = new RegExp(String.raw`\bru: ${TEXT},\s*`, "gu");
+  const russianWords = /\bru: \[[^\]]*\],?\s*/gu;
+  const note = new RegExp(String.raw`\bnote:\s*${TEXT},?\s*`, "gu");
+  return {
+    name: "ballast-english-only",
+    enforce: "pre",
+    transform(code, id) {
+      const [file = ""] = id.split("?");
+      if (/\/packages\/copy\/src\/messages\/[^/]+\.ts$/u.test(file)) {
+        return { code: code.replace(russianText, ""), map: null };
+      }
+      if (file.endsWith("/packages/copy/src/glossary.ts")) {
+        return { code: code.replace(russianWords, "").replace(note, ""), map: null };
+      }
+      return null;
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => ({
-  // biome-ignore lint/complexity/useLiteralKeys: noPropertyAccessFromIndexSignature needs brackets.
-  plugins: [react(), contentSecurityPolicy(loadEnv(mode, process.cwd(), "VITE_")["VITE_RPC_URL"])],
+  plugins: [
+    react(),
+    englishOnly(),
+    // biome-ignore lint/complexity/useLiteralKeys: noPropertyAccessFromIndexSignature needs brackets.
+    contentSecurityPolicy(loadEnv(mode, process.cwd(), "VITE_")["VITE_RPC_URL"]),
+  ],
   resolve: { conditions },
   // Every font is a file: one inlined as a `data:` address would need the policy to allow those.
   build: { target: "es2023", assetsInlineLimit: 0 },

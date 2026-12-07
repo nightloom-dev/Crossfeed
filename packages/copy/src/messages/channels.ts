@@ -43,8 +43,8 @@ export const channels = {
     en: "Crossfeed’s Telegram bot writes to you after each action of the autopilot on this account. It takes no signature: the bot learns only the account’s address.",
   },
   "notify.telegram.example.body": {
-    ru: "Бот пришлёт сообщения, которые получил бы владелец счёта 5–6 февраля 2026 года: каждое действие автопилота из crash test.",
-    en: "The bot sends the messages an owner would have got on February 5–6, 2026: each action of the autopilot in the crash test.",
+    ru: "Бот пришлёт сообщения, которые получил бы владелец счёта 5–6 февраля 2026 года: каждое действие автопилота в тот день.",
+    en: "The bot sends the messages an owner would have got on February 5–6, 2026: each action of the autopilot on those days.",
   },
   "notify.telegram.button": { ru: "Открыть в Telegram", en: "Open in Telegram" },
   "notify.telegram.status.note": {

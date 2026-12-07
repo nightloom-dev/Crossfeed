@@ -1,6 +1,7 @@
 /**
  * `/crash-test` (`docs/ux/information-architecture.md`, «Crash test»): two accounts opened
- * alike on one history of prices, played minute by minute. The model plays it here; a
+ * alike on one history of prices, played minute by minute. It starts playing as it opens, so
+ * a visitor sees the two part without finding the button first. The model plays it here; a
  * recording from the fork will fill the same frames.
  */
 import { loadBallastMath } from "@ballast/math";
@@ -8,7 +9,6 @@ import {
   type Account,
   type CrashEvent,
   type CrashFrame,
-  type CrashScenario,
   type CrashTest,
   crashTest,
   hedgeRatio,
@@ -17,7 +17,7 @@ import {
   portfolio,
   type Rule,
 } from "@ballast/sdk/risk";
-import { Button, Card, Choice, type I18n, StatusLine, useI18n } from "@ballast/ui";
+import { Button, Card, type I18n, StatusLine, useI18n } from "@ballast/ui";
 import { useEffect, useId, useMemo, useState } from "react";
 import { EXAMPLE } from "../rpc.js";
 import { RouteLink } from "../shell.js";
@@ -29,8 +29,6 @@ const TICK = 100;
 
 export function CrashTestScreen({ go }: { readonly go: Go }) {
   const i18n = useI18n();
-  // The invented rise first: it is where the two accounts part.
-  const [scenario, setScenario] = useState<CrashScenario>("rally");
   const [rule, setRule] = useState<Rule | "failed" | null>(null);
   const [attempt, setAttempt] = useState(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a retry loads again.
@@ -45,23 +43,15 @@ export function CrashTestScreen({ go }: { readonly go: Go }) {
     };
   }, [attempt]);
   const test = useMemo(
-    () => (rule === null || rule === "failed" ? null : crashTest(scenario, rule)),
-    [scenario, rule],
+    // The invented move alone: it is where the two accounts part.
+    () => (rule === null || rule === "failed" ? null : crashTest("rally", rule)),
+    [rule],
   );
   return (
     <>
       <Title>{i18n.t("crashTest.title")}</Title>
       <p>{i18n.t("crashTest.lead")}</p>
-      <Choice
-        legend={i18n.t("crashTest.scenario.label")}
-        className="crash-scenarios"
-        options={(["rally", "feb2026"] as const).map((value) => ({
-          value,
-          label: i18n.t(`crashTest.choice.${value}`),
-        }))}
-        value={scenario}
-        onChange={setScenario}
-      />
+      <p className="label">{i18n.t("crashTest.choice.rally")}</p>
       {rule === "failed" ? (
         <ReadError
           retry={() => {
@@ -72,8 +62,10 @@ export function CrashTestScreen({ go }: { readonly go: Go }) {
       ) : test === null ? (
         <Reading>{i18n.t("crashTest.loading")}</Reading>
       ) : (
-        <Playback key={scenario} test={test} />
+        <Playback test={test} />
       )}
+      {/* What the two accounts are, for whoever checks the numbers: after them, not before. */}
+      <p className="note crash-assumptions">{i18n.t("crashTest.assumptions.note")}</p>
       <Card title={i18n.t("crashTest.next.title")} className="crash-next">
         <p>{i18n.t("crashTest.next.body")}</p>
         <div className="actions">
@@ -96,9 +88,14 @@ export function CrashTestScreen({ go }: { readonly go: Go }) {
 function Playback({ test }: { readonly test: CrashTest }) {
   const i18n = useI18n();
   const last = test.frames.length - 1;
-  // Opened at its end, where the outcome is; playing starts it over.
-  const [minute, setMinute] = useState(last);
-  const [playing, setPlaying] = useState(false);
+  // It plays from the start as it opens. Where less motion is asked for it opens at its end,
+  // where the outcome is, and playing starts it over.
+  const [still] = useState(
+    () =>
+      typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+  const [minute, setMinute] = useState(still ? last : 0);
+  const [playing, setPlaying] = useState(!still);
   const sliderId = useId();
 
   useEffect(() => {
@@ -131,14 +128,11 @@ function Playback({ test }: { readonly test: CrashTest }) {
             ? i18n.t("crashTest.start.title")
             : i18n.t("crashTest.moment.title", { moment })
         }
-      >
-        {/* What the test is about first, then the prices it ran on. */}
-        <Verdict test={test} minute={minute} events={events} />
-        <Chart test={test} minute={minute} />
-        <Legend alerts={test.events.some((event) => event.event.kind === "alert")} />
-        <div className="crash-controls">
+        // Beside the moment it stops and starts, where the eye already is.
+        action={
           <Button
             variant="primary"
+            className="button-small crash-play"
             onClick={() => {
               if (!playing && minute >= last) {
                 setMinute(0);
@@ -148,6 +142,13 @@ function Playback({ test }: { readonly test: CrashTest }) {
           >
             {i18n.t(playing ? "crashTest.pause.button" : "crashTest.play.button")}
           </Button>
+        }
+      >
+        {/* What the test is about first, then the prices it ran on. */}
+        <Verdict test={test} minute={minute} events={events} />
+        <Chart test={test} minute={minute} />
+        <Legend alerts={test.events.some((event) => event.event.kind === "alert")} />
+        <div className="crash-controls">
           <label htmlFor={sliderId} className="visually-hidden">
             {i18n.t("crashTest.time.label")}
           </label>
@@ -440,20 +441,36 @@ function Verdict({
     sides.every((side) => side.tone === "good");
   return (
     <section className="crash-verdict" aria-label={i18n.t("crashTest.verdict.title")}>
-      {sides.map(({ name, tone, text, unhedged: bare }) => (
-        <div key={name} className="crash-verdict-side">
-          <p className="crash-verdict-title">{i18n.t(`crashTest.account.${name}`)}</p>
-          <StatusLine tone={tone}>{text}</StatusLine>
-          {bare ? (
-            <p>
-              {i18n.t("crashTest.unhedged.body", {
-                now: i18n.usd(netValue(frame[name], test.jlp, frame.prices)),
-                back: i18n.usd(netValue(frame[name], test.jlp, opening(test))),
-              })}
+      {sides.map(({ name, tone, text, unhedged: bare }) => {
+        const now = netValue(frame[name], test.jlp, frame.prices);
+        const back = netValue(frame[name], test.jlp, opening(test));
+        return (
+          <div key={name} className="crash-verdict-side">
+            {/* Whose it is, and what it is worth at this moment: the score as it plays. */}
+            <p className="crash-verdict-title">
+              <span>{i18n.t(`crashTest.account.${name}`)}</span>
+              <span className="crash-verdict-value number">
+                <span className="visually-hidden">{i18n.t("account.netValue.title")} </span>
+                {i18n.usd(now, { precision: "whole" })}
+              </span>
             </p>
-          ) : null}
-        </div>
-      ))}
+            <StatusLine tone={tone}>{text}</StatusLine>
+            {bare ? (
+              <p>
+                {/* Above the start it is richer by luck; back at the start, by what it lost. */}
+                {now > back
+                  ? i18n.t("crashTest.unhedged.body", { now: i18n.usd(now), back: i18n.usd(back) })
+                  : i18n.t("crashTest.unhedged.lost.body", {
+                      now: i18n.usd(now),
+                      start: i18n.usd(
+                        netValue((test.frames[0] as CrashFrame)[name], test.jlp, opening(test)),
+                      ),
+                    })}
+              </p>
+            ) : null}
+          </div>
+        );
+      })}
       {draw ? <p className="crash-verdict-note">{i18n.t("crashTest.verdict.same.note")}</p> : null}
     </section>
   );

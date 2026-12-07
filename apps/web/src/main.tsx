@@ -13,7 +13,8 @@ if (root === null) {
   throw new Error("index.html has no #root");
 }
 watchWallets();
-// The site speaks English to everyone; the Russian texts stay in `@ballast/copy`.
+// The site speaks English to everyone, and its build carries no other language: the Russian
+// texts of `@ballast/copy` are left out of it (`vite.config.ts`, `englishOnly`).
 const i18n = createI18n("en");
 document.documentElement.lang = i18n.locale;
 createRoot(root).render(

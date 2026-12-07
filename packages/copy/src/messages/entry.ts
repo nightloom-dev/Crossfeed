@@ -2,50 +2,104 @@ import type { Messages } from "./message.js";
 
 /** The way in: the home page, the wallet check, connecting a wallet, creating an account. */
 export const entry = {
-  "home.title": {
-    ru: "Ни одна площадка не должна ликвидировать здоровый портфель",
-    en: "No venue should liquidate a healthy portfolio",
+  "home.problem": {
+    ru: "Позицию с хеджем всё равно ликвидируют.",
+    en: "Hedged positions still get liquidated.",
   },
-  "home.claim.yield.title": { ru: "Доход JLP с хеджем", en: "JLP’s yield, hedged" },
-  "home.claim.yield.body": {
-    ru: "JLP зарабатывает на комиссиях Jupiter. Шорты на Phoenix уравновешивают SOL, ETH и BTC внутри него, и цены почти не двигают счёт. На ценах 2026 года стратегия с плечом 1× дала по медиане 6,6\u00a0% годовых; прошлое ничего не обещает.",
-    en: "JLP earns from Jupiter’s fees. Shorts on Phoenix offset the SOL, ETH and BTC inside it, so prices move the account little. On 2026’s prices the strategy at 1× earned a median of 6.6% a year; the past promises nothing.",
+  "home.answer": {
+    ru: "Crossfeed вовремя переносит деньги.",
+    en: "Crossfeed moves the money in time.",
   },
-  "home.claim.protect.title": { ru: "Защищает каждую площадку", en: "Protects each venue" },
-  "home.claim.protect.body": {
-    ru: "Когда одной площадке не хватает денег, а портфель в целом здоров, Crossfeed переносит их туда, где они нужны.",
-    en: "When one venue runs short while the portfolio as a whole is healthy, Crossfeed moves money to where it’s needed.",
+  "home.lead": {
+    ru: "Залог лежит на Kamino, хедж на Phoenix: движение цены даёт одной стороне то, что отнимает у другой, но каждый протокол видит только свою половину. Автопилот Crossfeed, записанный в программе Solana, переносит USDC между ними одной транзакцией, чтобы ни одна площадка не ликвидировала вас, пока здоров весь портфель.",
+    en: "Collateral on Kamino, hedge on Phoenix: a price move gives one side what it takes from the other, but each protocol sees only its half. Crossfeed’s on-chain autopilot moves USDC between them in one transaction, so neither liquidates you while the whole portfolio is healthy.",
+  },
+  "home.facts.caption": {
+    ru: "Портфель из примера без Crossfeed и с ним",
+    en: "The example portfolio without Crossfeed and with it",
+  },
+  "home.facts.rise.label": { ru: "Выдерживает рост на", en: "Withstands a rise of" },
+  "home.facts.fall.label": { ru: "Выдерживает падение на", en: "Withstands a fall of" },
+  "home.facts.left.label": {
+    ru: "{capital} после скачка на 25\u00a0% и возврата",
+    en: "{capital} after a 25% spike and back",
+  },
+  "home.facts.note": {
+    ru: "Пример: стратегия «{strategy}» с плечом 2× на {capital}.",
+    en: "An example: the “{strategy}” strategy at 2× on {capital}.",
   },
   "home.claim.noPool.title": { ru: "Свой счёт у каждого", en: "Your own account" },
   "home.claim.noPool.body": {
     ru: "У каждого свой счёт. Вывести деньги можно только на кошелёк владельца.",
     en: "Everyone has their own account. Money can only be withdrawn to the owner’s wallet.",
   },
-  "home.claim.exit.title": { ru: "Выйти можно самому", en: "Exit on your own" },
-  "home.claim.exit.body": {
-    ru: "«Закрыть всё» закрывает шорты, гасит заём и возвращает JLP на кошелёк, по подписи на шаг. Программа для командной строки в коде делает то же без нашего сайта.",
-    en: "“Close everything” closes the shorts, repays the loan and returns your JLP to your wallet, a signature a step. A command-line tool in the code does the same without our website.",
+  "home.trust.title": { ru: "Хранение, комиссии и код", en: "Custody, fees and code" },
+  "home.trust.fee.title": { ru: "Без своей комиссии", en: "No fee of its own" },
+  "home.trust.fee.body": {
+    ru: "Программа Crossfeed ничего не берёт. Вы платите комиссию сети Solana и то, что берут Kamino и Phoenix.",
+    en: "The Crossfeed program charges nothing. You pay Solana’s network fee and what Kamino and Phoenix charge.",
+  },
+  "home.trust.code.title": { ru: "Открытый код", en: "Open code" },
+  "home.trust.code.body": {
+    ru: "Программа, её тесты и этот сайт лежат в одном открытом репозитории. Внешнего аудита ещё не было.",
+    en: "The program, its tests and this site are in one public repository. There has been no outside audit yet.",
+  },
+  "home.trust.live.title": {
+    ru: "В основной сети Solana",
+    en: "Live on Solana mainnet",
+  },
+  "home.trust.live.body": {
+    ru: "Программа работает в основной сети Solana. Перед подписью сверяйте её адрес с тем, что показывает кошелёк.",
+    en: "The program runs on Solana’s mainnet. Compare its address with what your wallet shows before you sign.",
+  },
+  "home.step.deposit.title": { ru: "Внесите JLP", en: "Bring your JLP" },
+  "home.step.deposit.body": {
+    ru: "Один счёт кладёт его в залог на Kamino и открывает на Phoenix шорты на SOL, ETH и BTC, которые в нём лежат. Маржу для шортов он занимает под этот залог.",
+    en: "One account puts it on Kamino as collateral and shorts the SOL, ETH and BTC inside it on Phoenix. The margin for the shorts is borrowed against that collateral.",
+  },
+  "home.step.autopilot.title": {
+    ru: "Автопилот следит за обеими площадками",
+    en: "The autopilot watches both sides",
+  },
+  "home.step.autopilot.body": {
+    ru: "Когда Kamino или Phoenix не хватает денег, а у другой площадки есть запас, он переносит USDC между ними одной транзакцией. Правило записано в программе: запустить его может любой бот, а вывести деньги не может ни один.",
+    en: "When Kamino or Phoenix runs short and the other has room, it moves USDC between them in one transaction. The rule is in the program: any bot can trigger it, and none can take money out.",
+  },
+  "home.step.exit.title": { ru: "Выход одной кнопкой", en: "Leave with one button" },
+  "home.step.exit.body": {
+    ru: "«Закрыть всё» возвращает деньги на ваш кошелёк и работает даже без нашего сайта.",
+    en: "“Close everything” returns the money to your wallet, and works even without our website.",
+  },
+  "home.check.title": {
+    ru: "Уже есть позиции на Kamino или Phoenix?",
+    en: "Already on Kamino or Phoenix?",
   },
   "home.crashTest.button": { ru: "Посмотреть crash test", en: "Watch the crash test" },
   "home.eyebrow": {
-    ru: "Для держателей JLP · Kamino и Phoenix на одном счёте",
-    en: "For JLP holders · Kamino and Phoenix in one account",
+    ru: "Защита хеджа от ликвидации · Kamino + Phoenix",
+    en: "Liquidation protection for hedged positions · Kamino + Phoenix",
   },
   "home.example.caption": {
     ru: "Пример: стратегия «{strategy}» на {capital}. Тот же портфель с Crossfeed и без него.",
     en: "An example: the “{strategy}” strategy on {capital}. The same portfolio with Crossfeed and without it.",
   },
-  "home.how.title": { ru: "Что это даёт", en: "What you get" },
+  "home.how.title": { ru: "Как этим пользоваться", en: "How you use it" },
+  "home.example.title": {
+    ru: "Насколько может сдвинуться цена",
+    en: "How far crypto can move",
+  },
   "home.flow.title": { ru: "Как Crossfeed переносит деньги", en: "How Crossfeed moves money" },
   "home.flow.lead": {
-    ru: "Залог и заём лежат на Kamino, хедж на Phoenix. Цена сдвигает их в разные стороны: одной площадке не хватает денег как раз тогда, когда у другой появляется запас.",
-    en: "The collateral and the loan sit on Kamino, the hedge on Phoenix. A price move pushes them opposite ways: one venue runs short just as the other gains room.",
+    ru: "Залог и заём лежат на Kamino, хедж на Phoenix. Цена сдвигает их в разные стороны: одной стороне не хватает денег как раз тогда, когда у другой появляется запас.",
+    en: "The collateral and the loan sit on Kamino, the hedge on Phoenix. A price move pushes them opposite ways: one side runs short just as the other gains room.",
   },
   "home.flow.move.label": { ru: "Цена крипты", en: "Crypto’s price" },
   "home.flow.pause.button": { ru: "Пауза", en: "Pause" },
   "home.flow.play.button": { ru: "Пуск", en: "Play" },
   "home.flow.move.fall": { ru: "Падает", en: "Falls" },
   "home.flow.move.rise": { ru: "Растёт", en: "Rises" },
+  "home.flow.short.label": { ru: "Не хватает", en: "Runs short" },
+  "home.flow.spare.label": { ru: "Есть запас", en: "Has room" },
   "home.flow.kamino.role": { ru: "Залог и заём", en: "Collateral and loan" },
   "home.flow.phoenix.role": { ru: "Хедж", en: "Hedge" },
   "home.flow.fall.kamino": {
@@ -89,39 +143,40 @@ export const entry = {
     en: "Hedge liquidated after {period}",
   },
   "home.proof.kept": { ru: "Ликвидаций нет", en: "No liquidations" },
-  "home.proof.back": {
-    ru: "{value} из {capital}, если цены вернутся к началу.",
-    en: "{value} of {capital} if prices return to the start.",
-  },
+  "home.proof.left": { ru: "Осталось {left} из {start}", en: "{left} left of {start}" },
   "home.proof.moves": {
     ru: "{count, plural, one {# перенос} few {# переноса} many {# переносов} other {# переноса}} автопилота",
     en: "{count, plural, one {# autopilot move} other {# autopilot moves}}",
   },
-  "footer.claim": {
-    ru: "Вывод — только на кошелёк владельца. Код открыт, внешнего аудита пока не было; ключ команды пока может обновить программу.",
-    en: "Withdrawals go only to the owner’s wallet. The code is open, with no outside audit yet; a team key can still upgrade the program.",
+  "footer.about.body": {
+    ru: "Один счёт на Kamino и Phoenix и автопилот в программе Solana: он переносит USDC туда, где их не хватает.",
+    en: "One account across Kamino and Phoenix, with an on-chain autopilot that moves USDC to the side that runs short.",
   },
+  "footer.product.label": { ru: "Продукт", en: "Product" },
+  "footer.resources.label": { ru: "Материалы", en: "Resources" },
+  "footer.network.label": { ru: "Сеть", en: "Network" },
+  "footer.network.mainnet": { ru: "Основная сеть Solana", en: "Solana mainnet" },
+  "footer.program.label": { ru: "Программа", en: "Program" },
   "footer.code": { ru: "Код на GitHub", en: "Code on GitHub" },
   "footer.report": { ru: "Сообщить о проблеме", en: "Report a problem" },
 
   "crashTest.title": { ru: "Crash test", en: "Crash test" },
   "crashTest.lead": {
-    ru: "Два одинаковых счёта на одной истории цен, оба с хеджем на Phoenix: один без автопилота, другой с Crossfeed. Оба — это пример счёта: 20 000 $ своих денег с плечом 2× и настройками примера. Сегодня стратегия открывается только с плечом 1×. Цены роста смоделированы, цены февраля реальные; решения принимает код самой программы.",
-    en: "Two identical accounts on one price history, both hedged on Phoenix: one with no autopilot, one with Crossfeed. Both are the example account: $20,000 of the owner’s money at 2×, with the example’s settings. Today the strategy opens only at 1×. The rally’s prices are simulated and February’s are real; the decisions are the program’s own code.",
+    ru: "Одинаковые позиции, одна история цен: разница только в автопилоте. Это расчёт по модели, а не запись сделок.",
+    en: "Same positions, same prices: the only difference is the autopilot. A model’s calculation, not a record of trades.",
+  },
+  "crashTest.assumptions.note": {
+    ru: "Оба счёта — это пример счёта: 20\u00a0000\u00a0$ своих денег с плечом 2×, с хеджем на Phoenix и настройками примера. Сегодня стратегия открывается только с плечом 1×.",
+    en: "Both accounts are the example account: $20,000 of the owner’s money at 2×, hedged on Phoenix, with the example’s settings. Today the strategy opens only at 1×.",
   },
   "crashTest.loading": { ru: "Считаем сценарий…", en: "Running the scenario…" },
-  "crashTest.scenario.label": { ru: "Сценарий", en: "Scenario" },
   "crashTest.scenario.rally": {
-    ru: "Смоделированный рост на 25\u00a0% за 12 часов",
-    en: "A simulated 25% rise in 12 hours",
+    ru: "Смоделированный рост на 25\u00a0% и возврат обратно",
+    en: "A simulated 25% rise, and all the way back",
   },
   "crashTest.choice.rally": {
-    ru: "Смоделировано: рост на 25\u00a0% за 12 часов",
-    en: "Simulated: a 25% rise in 12 hours",
-  },
-  "crashTest.choice.feb2026": {
-    ru: "Реальные цены: 5–6 февраля 2026",
-    en: "Real prices: February 5–6, 2026",
+    ru: "Смоделировано: рост на 25\u00a0% и возврат",
+    en: "Simulated: a 25% rise and back",
   },
   "crashTest.time.label": { ru: "Момент сценария", en: "Moment of the scenario" },
   "crashTest.moment.title": { ru: "Момент: {moment}", en: "At {moment}" },
@@ -158,8 +213,12 @@ export const entry = {
   "crashTest.hedge.share": { ru: "{share} крипты в JLP", en: "{share} of JLP’s crypto" },
   "crashTest.hedge.none": { ru: "хеджа нет", en: "no hedge" },
   "crashTest.unhedged.body": {
-    ru: "После ликвидации он остался без хеджа: вернись цены к началу, у него было бы {back}. Сейчас у него {now} лишь потому, что цены продолжили расти.",
-    en: "Liquidation left it without a hedge: at the starting prices it would have {back}. It has {now} only because prices kept rising.",
+    ru: "После ликвидации он остался без хеджа: вернись цены к началу, у него было бы {back}. Сейчас у него {now} лишь потому, что цены выше начальных.",
+    en: "Liquidation left it without a hedge: at the starting prices it would have {back}. It has {now} only because prices are above the start.",
+  },
+  "crashTest.unhedged.lost.body": {
+    ru: "После ликвидации он остался без хеджа и упал вместе с криптой: от {start} осталось {now}.",
+    en: "Liquidation left it without a hedge, so it fell with crypto: {now} is left of {start}.",
   },
   "crashTest.row.back": { ru: "Если цены вернутся к началу", en: "If prices return to the start" },
   "crashTest.row.liquidations": { ru: "Ликвидации", en: "Liquidations" },
@@ -345,8 +404,8 @@ export const entry = {
   "walletCheck.example.link": { ru: "Проверить пример кошелька", en: "Check an example wallet" },
   "check.demo.button": { ru: "Проверить пример кошелька", en: "Check an example wallet" },
   "check.demo.note": {
-    ru: "Это пример, а не чей-то кошелёк: JLP на {jlp} в Kamino под заём {debt}, то есть {own} своих денег. Цены условные.",
-    en: "This is an example, not anyone’s wallet: {jlp} of JLP on Kamino against a loan of {debt}, so {own} of the owner’s own money. The prices are illustrative.",
+    ru: "Это пример, а не чей-то кошелёк: JLP на {jlp} в Kamino, а крипта в нём закрыта шортами на Phoenix вручную. Цены условные.",
+    en: "This is an example, not anyone’s wallet: {jlp} of JLP on Kamino, the crypto inside it shorted on Phoenix by hand. The prices are illustrative.",
   },
   "check.loading": {
     ru: "Читаем позиции в Kamino и Phoenix…",
@@ -366,6 +425,19 @@ export const entry = {
   "check.kamino.load.note": {
     ru: "Загрузка займа: насколько заём близок к ликвидации, которая начинается на 100\u00a0%. Автопилот Crossfeed действует выше {trigger}.",
     en: "Debt load: how close the loan is to liquidation, which starts at 100%. Crossfeed’s autopilot acts above {trigger}.",
+  },
+  "check.verdict.label": { ru: "Коротко", en: "In short" },
+  "check.verdict.fall": {
+    ru: "Ликвидация, если крипта упадёт на {move}",
+    en: "Liquidation if crypto falls {move}",
+  },
+  "check.verdict.rise": {
+    ru: "Ликвидация, если крипта вырастет на {move}",
+    en: "Liquidation if crypto rises {move}",
+  },
+  "check.verdict.none": {
+    ru: "Ликвидации нет в пределах {limit} в обе стороны",
+    en: "No liquidation within {limit} either way",
   },
   "check.yours.button": { ru: "Проверить свой кошелёк", en: "Check your wallet" },
   "check.another.button": { ru: "Проверить другой кошелёк", en: "Check another wallet" },
@@ -456,6 +528,10 @@ export const entry = {
     ru: "≈\u00a0{amount} в год (+{more})",
     en: "≈\u00a0{amount} a year (+{more})",
   },
+  "check.table.income.same": {
+    ru: "≈ {amount} в год",
+    en: "≈ {amount} a year",
+  },
   "check.table.income.today": {
     ru: "{amount} в год",
     en: "{amount} a year",
@@ -463,6 +539,10 @@ export const entry = {
   "check.table.income.note": {
     ru: "Примерные ставки: JLP приносит {jlpRate} годовых, заём стоит {borrowRate}, шорты хеджа получают фандинг {fundingRate} — те же, что на примере счёта.",
     en: "Example rates: JLP earns {jlpRate} a year, the loan costs {borrowRate}, and the hedge’s shorts receive {fundingRate} in funding — the same as on the example account.",
+  },
+  "check.today.none": {
+    ru: "ликвидации нет в пределах {limit}",
+    en: "no liquidation within {limit}",
   },
   "check.kamino.today.label": { ru: "Ваша позиция сейчас", en: "Your position today" },
   "check.kamino.today.fall": {
@@ -477,6 +557,14 @@ export const entry = {
   "check.result.same": {
     ru: "Тот же капитал, {capital}, и столько же JLP, {jlp}. Хедж на Phoenix, автопилот включён.",
     en: "The same capital, {capital}, and the same {jlp} of JLP. Hedged on Phoenix, autopilot on.",
+  },
+  "check.result.hedged": {
+    ru: "Те же JLP на {jlp} и тот же хедж на Phoenix, на одном счёте. Меняется одно: автопилот переносит USDC между площадками.",
+    en: "The same {jlp} of JLP and the same hedge on Phoenix, in one account. What changes is the autopilot, which moves USDC between the two.",
+  },
+  "check.result.hedge.kept": {
+    ru: "Ваш хедж уже держит стоимость при падении. Но сам по себе он ликвидируется на Phoenix, если крипта вырастет на {rise}, и дальше JLP движется вместе с криптой. Автопилот вместо этого доливает маржу с Kamino.",
+    en: "Your hedge already holds the value on a fall. Alone, Phoenix liquidates it if crypto rises {rise}, and from then on your JLP moves with crypto. The autopilot tops its margin up from Kamino instead.",
   },
   "check.result.reduced": {
     ru: "Что Crossfeed откроет сегодня на те же {capital} ваших денег: Hedged JLP с плечом 1× и его настройками по умолчанию. Kamino даёт в долг только маржу хеджа, поэтому JLP на счёте меньше, чем у вас сейчас: 2× пока недоступно.",

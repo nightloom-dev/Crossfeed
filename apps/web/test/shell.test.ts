@@ -14,9 +14,9 @@ const current = (route: Parameters<typeof sections>[0]) =>
 describe("the sections the bars show", () => {
   it("are the site's away from an account, with the wallet check for its result too", () => {
     expect(sections({ screen: "home" }).map((section) => section.label)).toEqual([
-      "nav.check",
       "nav.crashTest",
       "nav.example",
+      "nav.check",
       "nav.help",
     ]);
     expect(current({ screen: "check", wallet: ACCOUNT })).toEqual(["nav.check"]);

@@ -4,35 +4,67 @@
  */
 import { loadBallastMath } from "@ballast/math";
 import { checkWallet, readWallet, type WalletCheck, type WalletPositions } from "@ballast/sdk";
-import { JLP_PRICE, jlpBasket, NANO, OPENING_PRICES } from "@ballast/sdk/risk";
+import {
+  ASSETS,
+  aloneHeadroom,
+  HEDGED_JLP,
+  jlpBasket,
+  movePrices,
+  OPENING_PRICES,
+  open,
+} from "@ballast/sdk/risk";
 import { type Address, address } from "@solana/kit";
 import { useEffect, useState } from "react";
 import { CHAIN_ONLY, EXAMPLE, rpc } from "./rpc.js";
 
-/** The example's JLP on Kamino and the loan against it, in micro-dollars. */
+/** The example's JLP on Kamino, in micro-dollars: all of it its owner's own money. */
 export const EXAMPLE_JLP = 20_000_000_000n;
-export const EXAMPLE_DEBT = 15_000_000_000n;
+
+const SYMBOLS = { sol: "SOL", eth: "ETH", btc: "BTC" } as const;
 
 /**
- * The example: made up, at the model's round prices, so it shows the same result whatever
- * the market and the network do. Its addresses are a placeholder nothing displays.
+ * The example: the position Crossfeed is for, held by hand. JLP on Kamino, its crypto shorted
+ * on Phoenix, the margin borrowed against the JLP, as Hedged JLP opens it, so that the check
+ * differs from it by the autopilot alone. Made up, at the model's round prices, so it shows
+ * the same result whatever the market and the network do. Its addresses are a placeholder
+ * nothing displays.
  */
 function examplePositions(): WalletPositions {
   const nobody = address("11111111111111111111111111111111");
+  const jlp = jlpBasket(OPENING_PRICES);
+  const held = open({ ...HEDGED_JLP.opening, capital: EXAMPLE_JLP }, jlp, OPENING_PRICES);
+  // Phoenix liquidates the account as a whole: each short's price where it does, if crypto
+  // moves together.
+  const rise = aloneHeadroom(held, jlp, OPENING_PRICES).phoenix;
+  const liquidation = rise === null ? null : movePrices(OPENING_PRICES, rise);
   return {
     wallet: nobody,
-    kamino: [
-      {
-        address: nobody,
-        jlp: (EXAMPLE_JLP * NANO) / JLP_PRICE,
-        collateralValue: EXAMPLE_JLP,
-        debt: EXAMPLE_DEBT,
-      },
-    ],
-    phoenix: { slot: 0n, subaccounts: [] },
-    markets: new Map(),
+    kamino: [{ address: nobody, jlp: held.jlp, collateralValue: EXAMPLE_JLP, debt: held.debt }],
+    phoenix: {
+      slot: 0n,
+      subaccounts: [
+        {
+          index: 0,
+          collateral: held.margin,
+          margin: null,
+          positions: ASSETS.map((asset) => ({
+            symbol: SYMBOLS[asset],
+            baseLots: held.positions[asset].size,
+            entryPrice: OPENING_PRICES[asset],
+            liquidationPrice: liquidation?.[asset] ?? null,
+          })),
+        },
+      ],
+    },
+    // The model's sizes are in billionths of a token: a lot of the example is one.
+    markets: new Map(
+      ASSETS.map((asset) => [
+        SYMBOLS[asset],
+        { symbol: SYMBOLS[asset], baseLotsDecimals: 9, markPrice: OPENING_PRICES[asset] },
+      ]),
+    ),
     prices: OPENING_PRICES,
-    jlp: jlpBasket(OPENING_PRICES),
+    jlp,
   };
 }
 

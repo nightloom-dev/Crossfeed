@@ -1,10 +1,11 @@
 /**
  * How money moves between the two venues, on the home page: a field of streamlines a visitor
  * operates (docs/ux/design-system.md, «Поле линий»). A price move pushes the venues opposite
- * ways; the lines run from the venue that gains room to the venue that runs short, and the
- * words under them say the same. Until a visitor takes the price it moves by itself, from a
- * fall to a rise and back, so the drawing shows both before anything is touched. A drawing,
- * not numbers of any account.
+ * ways; the lines run from the venue that gains room to the venue that runs short. Each venue
+ * says what it holds and which of the two it is now, and the words over the drawing say what
+ * Crossfeed does, so the first screen explains itself. Until a visitor takes the price it
+ * moves by itself, from a fall to a rise and back, so the drawing shows both before anything
+ * is touched. A drawing, not numbers of any account.
  */
 import { Button, moveValueText, useI18n } from "@ballast/ui";
 import { type PointerEvent, type RefObject, useEffect, useId, useRef, useState } from "react";
@@ -56,41 +57,64 @@ export function Flow() {
 
   return (
     <section className="flow" aria-labelledby={titleId}>
-      {/* The drawing says what the words under it say: hidden from a screen reader. The
+      <div className="flow-scene">
+        {/* The drawing says what the words beside it say: hidden from a screen reader. The
           slider under it does all a drag does. */}
-      <div
-        className="flow-stage"
-        aria-hidden="true"
-        onPointerDown={(event) => {
-          if (event.button !== 0) {
-            return;
-          }
-          const touch = event.pointerType === "touch";
-          grip.current = { x: event.clientX, holds: !touch };
-          event.currentTarget.setPointerCapture(event.pointerId);
-          if (!touch) {
+        <div
+          className="flow-stage"
+          aria-hidden="true"
+          onPointerDown={(event) => {
+            if (event.button !== 0) {
+              return;
+            }
+            const touch = event.pointerType === "touch";
+            grip.current = { x: event.clientX, holds: !touch };
+            event.currentTarget.setPointerCapture(event.pointerId);
+            if (!touch) {
+              follow(event);
+            }
+          }}
+          onPointerMove={(event) => {
+            const held = grip.current;
+            if (held === null || (!held.holds && Math.abs(event.clientX - held.x) < DRAG_SLACK)) {
+              return;
+            }
+            held.holds = true;
             follow(event);
-          }
-        }}
-        onPointerMove={(event) => {
-          const held = grip.current;
-          if (held === null || (!held.holds && Math.abs(event.clientX - held.x) < DRAG_SLACK)) {
-            return;
-          }
-          held.holds = true;
-          follow(event);
-        }}
-        onPointerUp={release}
-        onPointerCancel={release}
-      >
-        <canvas ref={canvas} className="flow-canvas" />
-        {/* Each venue is a small circle with its name; the one money flows to is in the blue. */}
-        {VENUES.map((venue) => (
-          <p key={venue} className={`flow-pole is-${venue}${short === venue ? " is-short" : ""}`}>
-            <span className="flow-pole-mark" />
-            <span className="flow-pole-name">{NAMES[venue]}</span>
+          }}
+          onPointerUp={release}
+          onPointerCancel={release}
+        >
+          <canvas ref={canvas} className="flow-canvas" />
+          {/* Each venue is a small circle with its name, what it holds and how it stands at this
+            move; the one money flows to is in the blue. */}
+          {VENUES.map((venue) => (
+            <p key={venue} className={`flow-pole is-${venue}${short === venue ? " is-short" : ""}`}>
+              <span className="flow-pole-mark" />
+              <span className="flow-pole-name">
+                <span>{NAMES[venue]}</span>
+                <span className="flow-pole-role">{i18n.t(`home.flow.${venue}.role`)}</span>
+                {short === null ? null : (
+                  <span className="flow-pole-state">
+                    {i18n.t(short === venue ? "home.flow.short.label" : "home.flow.spare.label")}
+                  </span>
+                )}
+              </span>
+            </p>
+          ))}
+        </div>
+        {/* What Crossfeed does at this move: over the drawing where there is room, under it on
+          a phone. A drag goes through it to the drawing. */}
+        <div className="flow-caption">
+          <p className="label" aria-hidden="true">
+            {i18n.t("home.flow.move.label")}{" "}
+            <span className="number">{i18n.move(percent * 100)}</span>
           </p>
-        ))}
+          {/* Said when a visitor's move changes its direction, not while the price moves by itself. */}
+          <p className="flow-action" aria-live={live && free ? "off" : "polite"}>
+            {i18n.t(move === null ? "home.flow.flat.action" : `home.flow.${move}.action`)}
+          </p>
+        </div>
       </div>
       <div className="flow-panel">
         {/* The title first, for a phone and a screen reader: what the slider under it moves.
@@ -146,10 +170,6 @@ export function Flow() {
           </div>
         </div>
         <div className="flow-side">
-          {/* Said when a visitor's move changes its direction, not while the price moves by itself. */}
-          <p className="flow-action" aria-live={live && free ? "off" : "polite"}>
-            {i18n.t(move === null ? "home.flow.flat.action" : `home.flow.${move}.action`)}
-          </p>
           <div className="flow-detail">
             <div className="flow-venues">
               {VENUES.map((venue) => (

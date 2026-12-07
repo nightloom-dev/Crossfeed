@@ -4,6 +4,7 @@
  * sections on a wide screen, the account's header, the bottom bar on a phone, the footer.
  */
 import type { MessageKey } from "@ballast/copy";
+import { BALLAST_PROGRAM_ADDRESS } from "@ballast/sdk";
 import {
   Address,
   AutopilotActing,
@@ -18,7 +19,7 @@ import {
   useI18n,
 } from "@ballast/ui";
 import { isAddress, type Address as SolanaAddress } from "@solana/kit";
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useId, useRef } from "react";
 import { type AccountState, hedgeWarns, isStale, useAccount, useNow } from "./account.js";
 import { useOwnership } from "./mine.js";
 import { type AccountPage, formatRoute, type Route } from "./route.js";
@@ -104,13 +105,7 @@ export function sections(route: Route, whose: Whose = {}): readonly Section[] {
               current: false,
             } as const,
           ]),
-      {
-        label: "nav.check",
-        tab: "nav.checkTab",
-        icon: "search",
-        to: { screen: "wallet-check" },
-        current: route.screen === "wallet-check" || route.screen === "check",
-      },
+      // In the order a visitor takes them: see it work, see an account, then check their own.
       {
         label: "nav.crashTest",
         icon: "trade",
@@ -123,6 +118,13 @@ export function sections(route: Route, whose: Whose = {}): readonly Section[] {
         icon: "strategies",
         to: { screen: "account", account: EXAMPLE },
         current: false,
+      },
+      {
+        label: "nav.check",
+        tab: "nav.checkTab",
+        icon: "search",
+        to: { screen: "wallet-check" },
+        current: route.screen === "wallet-check" || route.screen === "check",
       },
       { label: "nav.help", icon: "info", to: { screen: "help" }, current: route.screen === "help" },
     ];
@@ -388,6 +390,95 @@ function TopLink({ section, go }: { readonly section: Section; readonly go: Go }
   );
 }
 
+/** A link to another site, marked as one. */
+function OutLink({ href, children }: { readonly href: string; readonly children: ReactNode }) {
+  return (
+    <a href={href} rel="noreferrer">
+      <span>{children}</span>
+      <Icon name="external" size={16} />
+    </a>
+  );
+}
+
+/**
+ * The page's foot: what Crossfeed is in a sentence, the site's map in two groups named alike
+ * with the header's sections, and where the program runs.
+ */
+function SiteFooter({ go, site }: { readonly go: Go; readonly site: readonly Section[] }) {
+  const i18n = useI18n();
+  const productId = useId();
+  const resourcesId = useId();
+  const help = site.filter((section) => section.label === "nav.help");
+  const group = (id: string, links: readonly Section[], more?: ReactNode) => (
+    <ul aria-labelledby={id}>
+      {links.map((section) => (
+        <li key={section.label}>
+          <RouteLink to={section.to} go={go}>
+            {i18n.t(section.label)}
+          </RouteLink>
+        </li>
+      ))}
+      {more}
+    </ul>
+  );
+  return (
+    <footer className="site-footer">
+      <div className="site-footer-inner">
+        <div className="site-footer-about">
+          <p className="site-footer-brand">
+            <LogoMark />
+            <span>{PRODUCT}</span>
+          </p>
+          <p>{i18n.t("footer.about.body")}</p>
+        </div>
+        <div className="site-footer-links">
+          <nav className="site-footer-nav" aria-label={i18n.t("nav.siteMap.label")}>
+            <div className="site-footer-group">
+              <p className="label" id={productId}>
+                {i18n.t("footer.product.label")}
+              </p>
+              {group(
+                productId,
+                site.filter((section) => section.label !== "nav.help"),
+              )}
+            </div>
+            <div className="site-footer-group">
+              <p className="label" id={resourcesId}>
+                {i18n.t("footer.resources.label")}
+              </p>
+              {group(
+                resourcesId,
+                help,
+                <>
+                  <li>
+                    <OutLink href={REPOSITORY}>{i18n.t("footer.code")}</OutLink>
+                  </li>
+                  <li>
+                    <OutLink href={ISSUES}>{i18n.t("footer.report")}</OutLink>
+                  </li>
+                </>,
+              )}
+            </div>
+          </nav>
+          {/* Where the program runs: its address once it is live, to compare with the wallet's. */}
+          <div className="site-footer-group">
+            <p className="label">{i18n.t("footer.network.label")}</p>
+            {LIVE ? (
+              <>
+                <p className="site-footer-fact">{i18n.t("footer.network.mainnet")}</p>
+                <p className="label">{i18n.t("footer.program.label")}</p>
+                <p className="help-address">{BALLAST_PROGRAM_ADDRESS}</p>
+              </>
+            ) : (
+              <p className="site-footer-fact">{i18n.t("previewMode.label")}</p>
+            )}
+          </div>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
 export function Shell({
   route,
   go,
@@ -440,13 +531,6 @@ export function Shell({
                 <LogoMark />
                 <span>{PRODUCT}</span>
               </RouteLink>
-              {/* Until the program is live, every page says so beside the name. */}
-              {LIVE ? null : (
-                <p className="preview-badge" title={i18n.t("previewMode.body")}>
-                  <span aria-hidden="true">{i18n.t("previewMode.title")}</span>
-                  <span className="visually-hidden">{i18n.t("previewMode.label")}</span>
-                </p>
-              )}
             </div>
             <nav className="nav-top" aria-label={label}>
               <ul>
@@ -475,37 +559,7 @@ export function Shell({
       <main id="main" tabIndex={-1}>
         {children}
       </main>
-      <footer className="site-footer">
-        <div className="site-footer-inner">
-          <p className="site-footer-brand">
-            <LogoMark />
-            <span>{PRODUCT}</span>
-          </p>
-          <p className="site-footer-claim">{i18n.t("footer.claim")}</p>
-          {/* The header's sections are named alike: the footer's list is the site's map. */}
-          <nav className="site-footer-nav" aria-label={i18n.t("nav.siteMap.label")}>
-            <ul>
-              {site.map((section) => (
-                <li key={section.label}>
-                  <RouteLink to={section.to} go={go}>
-                    {i18n.t(section.label)}
-                  </RouteLink>
-                </li>
-              ))}
-              <li>
-                <a href={REPOSITORY} rel="noreferrer">
-                  {i18n.t("footer.code")}
-                </a>
-              </li>
-              <li>
-                <a href={ISSUES} rel="noreferrer">
-                  {i18n.t("footer.report")}
-                </a>
-              </li>
-            </ul>
-          </nav>
-        </div>
-      </footer>
+      <SiteFooter go={go} site={site} />
       <nav className="nav-bottom" aria-label={label} ref={bottom}>
         <ul style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
           {tabs.map((section) => (

@@ -128,14 +128,13 @@ test.describe("when the chain does not answer", () => {
   });
 });
 
-test("the crash test plays, pauses, and moves by the keyboard", async ({ page }) => {
+test("the crash test plays as it opens, pauses, and moves by the keyboard", async ({ page }) => {
   await open(page, "/crash-test");
   const slider = page.getByRole("slider");
-  // It opens at the end, where the outcome is; playing starts it over.
+  // It plays from the start as it opens: nothing to find first.
   const max = (await slider.getAttribute("max")) ?? "";
-  await expect(slider).toHaveValue(max);
-  await page.getByRole("button", { name: "Play" }).click();
   await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+  await expect(slider).not.toHaveValue("0");
   await expect(slider).not.toHaveValue(max);
   await page.getByRole("button", { name: "Pause" }).click();
   const paused = await slider.inputValue();
@@ -148,17 +147,63 @@ test("the crash test plays, pauses, and moves by the keyboard", async ({ page })
   await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
 });
 
+test.describe("where less motion is asked for", () => {
+  test.use({ reducedMotion: "reduce" });
+
+  test("the crash test opens at its end, and plays when asked", async ({ page }) => {
+    await open(page, "/crash-test");
+    const slider = page.getByRole("slider");
+    const max = (await slider.getAttribute("max")) ?? "";
+    await expect(slider).toHaveValue(max);
+    await page.getByRole("button", { name: "Play" }).click();
+    await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+    await expect(slider).not.toHaveValue(max);
+  });
+});
+
 test("the crash test shows the plain account liquidated in the invented rise, and the guarded one not", async ({
   page,
 }) => {
   await open(page, "/crash-test");
-  await page.getByRole("radio", { name: "Simulated: a 25% rise in 12 hours" }).check();
   const slider = page.getByRole("slider");
   await slider.fill(await slider.getAttribute("max").then((max) => max ?? "0"));
   const row = page.getByRole("row", { name: /Liquidations/u });
   await expect(row.getByRole("cell").nth(0)).toHaveText("1 liquidation");
   await expect(row.getByRole("cell").nth(1)).toHaveText("none");
-  await expect(page.locator(".crash-verdict")).toContainText("Phoenix liquidated it");
+  const verdict = page.locator(".crash-verdict");
+  await expect(verdict).toContainText("Phoenix liquidated it");
+  // Prices are back where they began: what each account is worth is what it kept.
+  await expect(verdict.locator(".crash-verdict-value")).toHaveText([/\$16,153$/u, /\$20,000$/u]);
+});
+
+test("the home page says what the example keeps without Crossfeed and with it, and leads to the crash test", async ({
+  page,
+}) => {
+  await open(page, "/");
+  const facts = page.getByRole("table", {
+    name: "The example portfolio without Crossfeed and with it",
+  });
+  await expect(
+    facts.getByRole("row", { name: /Withstands a rise of/u }).getByRole("cell"),
+  ).toHaveText(["14%", "62%"]);
+  await expect(facts.getByRole("row", { name: /spike and back/u }).getByRole("cell")).toHaveText([
+    "$16,153",
+    "$20,000",
+  ]);
+  await page.getByRole("button", { name: "Watch the crash test" }).first().click();
+  await expect(page).toHaveURL(/\/crash-test$/u);
+  await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+});
+
+test("the example's check is a hedge held by hand: the autopilot is what changes", async ({
+  page,
+}) => {
+  await open(page, "/check/example");
+  const short = page.getByRole("region", { name: "In short" });
+  await expect(short).toContainText("Liquidation if crypto rises 14%");
+  await expect(short).toContainText("No liquidation within 90% either way");
+  const row = page.getByRole("row", { name: /Liquidation on a rise/u });
+  await expect(row.getByRole("cell")).toHaveText(["+14%", "no liquidation up to beyond +90%"]);
 });
 
 test("the example's autopilot shows the mode in force and links the bot with the example", async ({
@@ -249,25 +294,34 @@ test.describe("the built page's content security policy", () => {
   });
 });
 
-test("the first screen stays within its budget of code", async ({ page }) => {
+test("the first screen stays within its budget of code, and carries no Russian", async ({
+  page,
+}) => {
   const sizes = { script: 0, style: 0 };
+  const cyrillic: string[] = [];
   page.on("response", async (response) => {
     const kind = response.request().resourceType();
     if (kind === "script" || kind === "stylesheet") {
-      const size = gzipSync(await response.body()).length;
-      sizes[kind === "script" ? "script" : "style"] += size;
+      const body = await response.body();
+      sizes[kind === "script" ? "script" : "style"] += gzipSync(body).length;
+      // The site speaks English alone: the build leaves the catalog's Russian out
+      // (`vite.config.ts`, `englishOnly`). The catalog is among what the home page fetches.
+      if (/\p{Script=Cyrillic}/u.test(body.toString("utf8"))) {
+        cyrillic.push(new URL(response.url()).pathname);
+      }
     }
   });
   await open(page, "/");
   await page.waitForLoadState("networkidle");
+  expect(cyrillic, "files with Cyrillic letters").toEqual([]);
   // Compressed, in kB: what a visitor's browser fetches before the home page works. The UI
-  // text of both languages is part of it, and so is the home page's field of lines
+  // text is part of it, in English alone, and so is the home page's field of lines
   // (`flowField.ts`, `flowPaint.ts`), the last 4 kB: the graphics card draws it, and the
   // price moves it by itself until a visitor takes it; and 3 kB read today's rates
   // (`rates.ts`) and say what an owner must do or meets: a drifted hedge, an unfinished
   // account, an opening to resume, a trade's cost; 1 kB more for a wrong wallet named while
-  // closing, and results that take focus.
-  expect(Math.round(sizes.script / 1_000)).toBeLessThanOrEqual(253);
+  // closing, and results that take focus; 1 kB more for the home page's numbers and footer.
+  expect(Math.round(sizes.script / 1_000)).toBeLessThanOrEqual(254);
   expect(Math.round(sizes.style / 1_000)).toBeLessThanOrEqual(20);
   expect(sizes.script).toBeGreaterThan(0);
 });

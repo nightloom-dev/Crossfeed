@@ -86,7 +86,7 @@ export function AccountOverview({ account, go }: { readonly account: Named; read
           {state.status === "done" &&
           state.account.atOne !== undefined &&
           state.account.state !== null ? (
-            <StatusLine tone="info">
+            <p className="note">
               {i18n.t("account.demo.atOne.note", {
                 atOne: i18n.bps(Math.round(state.account.atOne / 100) * 100, {
                   fractionDigits: 0,
@@ -95,7 +95,7 @@ export function AccountOverview({ account, go }: { readonly account: Named; read
                   fractionDigits: 0,
                 }),
               })}
-            </StatusLine>
+            </p>
           ) : null}
         </div>
       ) : null}
