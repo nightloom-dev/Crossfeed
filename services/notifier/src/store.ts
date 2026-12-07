@@ -53,7 +53,7 @@ export class Store {
     }
   }
 
-  // ponytail: one JSON file rewritten whole on every change; a database when the indexer brings one.
+  // Known limit: one JSON file rewritten whole on every change; a database when the indexer brings one.
   private save(): void {
     if (this.path === null) {
       return;

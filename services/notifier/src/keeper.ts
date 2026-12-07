@@ -81,7 +81,7 @@ export function noticeOf(status: KeeperStatus, now: number): KeeperNotice | null
       return status.what === "uncross" ? "uncross" : null;
     case "noInstruction":
       return "noInstruction";
-    // ponytail: the withdrawal's second step writes over `waiting` within seconds, in the same
+    // Known limit: the withdrawal's second step writes over `waiting` within seconds, in the same
     // field of the keeper's status, so a poll rarely sees it; it is told reliably once the
     // keeper keeps the two apart.
     case "waiting":

@@ -97,7 +97,7 @@ export async function readHistory(
   );
   const landed = listed.filter((one) => one.err === null);
   const transactions: HistoryTransaction[] = [];
-  // ponytail: a request per transaction; an indexer's API replaces this.
+  // Known limit: a request per transaction; an indexer's API replaces this.
   for (let at = 0; at < landed.length; at += AT_ONCE) {
     const read = await Promise.all(
       landed.slice(at, at + AT_ONCE).map(async (one) => {
