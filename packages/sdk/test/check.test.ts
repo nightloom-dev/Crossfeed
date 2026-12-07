@@ -17,7 +17,15 @@ import {
   type WalletPositions,
 } from "../src/index.js";
 import { FEB_2026_LEVELS } from "../src/risk/feb2026.generated.js";
-import { JLP_PRICE, jlpBasket, NANO, OPENING_PRICES } from "../src/risk/index.js";
+import {
+  ASSETS,
+  HEDGED_JLP,
+  JLP_PRICE,
+  jlpBasket,
+  NANO,
+  OPENING_PRICES,
+  open,
+} from "../src/risk/index.js";
 
 const WALLET = address("4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi");
 const SF = 1n << 60n;
@@ -218,6 +226,60 @@ describe("checkWallet", () => {
       (20_000_000_000n * 15n) / 100n - (10_000_000_000n * 85n) / 1000n,
     );
     expect(two?.income.withBallast).toBeGreaterThan(((two?.capital ?? 0n) * 15n) / 100n);
+  });
+
+  it("counts a hedge held by hand as the wallet's own: what changes is the autopilot alone", () => {
+    const capital = 20_000_000_000n;
+    const opened = open({ ...HEDGED_JLP.opening, capital }, jlp, prices);
+    const symbols = { sol: "SOL", eth: "ETH", btc: "BTC" } as const;
+    const lots = (asset: (typeof ASSETS)[number]) =>
+      opened.positions[asset].size /
+      10n ** BigInt(9 - (markets.get(symbols[asset])?.baseLotsDecimals ?? 0));
+    const hedged = (positions: PhoenixTrader["subaccounts"][number]["positions"]) =>
+      checkWallet(
+        wallet({
+          kamino: [
+            { address: WALLET, jlp: opened.jlp, collateralValue: capital, debt: opened.debt },
+          ],
+          phoenix: {
+            slot: 0n,
+            subaccounts: [{ index: 0, collateral: opened.margin, margin: null, positions }],
+          },
+        }),
+        math,
+      );
+    const shorts = ASSETS.map((asset) => ({
+      symbol: symbols[asset],
+      baseLots: lots(asset),
+      entryPrice: prices[asset],
+      liquidationPrice: null,
+    }));
+    const check = hedged(shorts);
+    // Alone, Phoenix liquidates the hedge on a rise that Kamino's collateral would cover.
+    expect(check.phoenixAlone).toBeGreaterThan(1_000);
+    expect(check.phoenixAlone).toBeLessThan(2_000);
+    expect(check.withBallast).toMatchObject({
+      capital,
+      hedged: true,
+      reduced: false,
+      walletDebt: opened.debt,
+      walletMargin: opened.margin,
+    });
+    const estimate = check.withBallast;
+    expect(estimate?.risk.headroom.up ?? 10_000).toBeGreaterThan(check.phoenixAlone ?? 0);
+    // The same JLP, loan and shorts either way: about the same income, and the fall held.
+    const income = estimate?.income ?? { today: 0n, withBallast: 1n };
+    expect(Number(income.today - income.withBallast)).toBeCloseTo(0, -7);
+    expect(estimate?.fall.today).toBeGreaterThan((capital * 95n) / 100n);
+
+    // A long among them is a trade, not a hedge: the wallet's Kamino side alone, as before.
+    const [first, ...rest] = shorts;
+    const traded = hedged([{ ...first, baseLots: 100n } as (typeof shorts)[number], ...rest]);
+    expect(traded.withBallast).toMatchObject({
+      capital: capital - opened.debt,
+      hedged: false,
+      walletMargin: 0n,
+    });
   });
 
   it("replays 5 and 6 February 2026 on the wallet's JLP and on the strategy", () => {

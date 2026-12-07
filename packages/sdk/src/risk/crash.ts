@@ -19,21 +19,74 @@ import {
 } from "./market.js";
 import { type Rule, replay, type TimedEvent } from "./run.js";
 
-/** `feb2026`: 5 and 6 February 2026 as they were. `rally`: an invented rise of 25% in 12 hours. */
+/**
+ * `feb2026`: 5 and 6 February 2026 as they were. `rally`: an invented rise of 25% in 12 hours
+ * and the way back in 12 more, so that where it ends shows what each account kept, not where
+ * prices happened to stop. It strays from the straight path as a price does, by the same
+ * turns on every run.
+ */
 export type CrashScenario = "feb2026" | "rally";
 
 const RALLY_MINUTES = 12 * 60;
 const RALLY_TOP = 250_000;
+
+/**
+ * How the invented price strays from its straight path: broken lines through turns a fixed
+ * time apart, each reaching so many millionths either way. A slow swell, quick turns on it,
+ * and a tremble on those.
+ */
+const STRAY = [
+  { every: 90, reach: 16_000 },
+  { every: 12, reach: 7_000 },
+  { every: 4, reach: 2_500 },
+] as const;
+
+/**
+ * The same numbers in [-1, 1) on every run and in every engine: integers alone (mulberry32),
+ * so the page and the tests play one scenario.
+ */
+function sequence(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 2 ** 31 - 1;
+  };
+}
+
+/**
+ * The invented move, minute by minute. It strays most halfway up and halfway down, and not
+ * at all at the start, the top and the end: the rise is a quarter and the price comes back to
+ * where it began, exactly. The strays are too small to take it past either.
+ */
+function rallyLine(): readonly number[] {
+  const total = 2 * RALLY_MINUTES;
+  const next = sequence(2026);
+  const lines = STRAY.map(({ every, reach }) => ({
+    every,
+    reach,
+    turns: Array.from({ length: Math.ceil(total / every) + 2 }, next),
+  }));
+  return Array.from({ length: total + 1 }, (_, minute) => {
+    // How far along its leg the price is: 0 at the start and the end, 1 at the top.
+    const leg = Math.min(minute, total - minute) / RALLY_MINUTES;
+    const stray = lines.reduce((sum, { every, reach, turns }) => {
+      const at = minute / every;
+      const from = Math.floor(at);
+      const here = turns[from] ?? 0;
+      return sum + reach * (here + ((turns[from + 1] ?? 0) - here) * (at - from));
+    }, 0);
+    return 1_000_000 + Math.round(RALLY_TOP * leg + 4 * leg * (1 - leg) * stray);
+  });
+}
 
 /** A scenario's prices: each asset's level at each minute, in millionths of its opening price. */
 export function crashLevels(scenario: CrashScenario): PerAsset<readonly number[]> {
   if (scenario === "feb2026") {
     return FEB_2026_LEVELS;
   }
-  const line = Array.from(
-    { length: RALLY_MINUTES + 1 },
-    (_, minute) => 1_000_000 + Math.round((RALLY_TOP * minute) / RALLY_MINUTES),
-  );
+  const line = rallyLine();
   return perAsset(() => line);
 }
 

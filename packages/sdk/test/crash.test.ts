@@ -7,6 +7,7 @@ import {
   crashLevels,
   crashTest,
   hasPositions,
+  netValue,
 } from "../src/risk/index.js";
 
 const math = await loadBallastMath();
@@ -31,32 +32,57 @@ describe("the invented rally", () => {
     return found;
   };
 
-  it("rises by a quarter in twelve hours, every asset alike", () => {
+  it("rises by a quarter in twelve hours and comes back in twelve more, every asset alike", () => {
     const { sol, btc } = crashLevels("rally");
-    expect(sol).toHaveLength(721);
-    expect([sol[0], sol[360], sol[720]]).toEqual([1_000_000, 1_125_000, 1_250_000]);
+    expect(sol).toHaveLength(1441);
+    expect([sol[0], sol[720], sol[1440]]).toEqual([1_000_000, 1_250_000, 1_000_000]);
+    // Never past the start or the top, which it touches once each.
+    expect(sol.filter((level) => level <= 1_000_000 || level >= 1_250_000)).toHaveLength(3);
     expect(btc).toEqual(sol);
     expect(test.start).toBeNull();
   });
 
+  it("strays from the straight path as a price does, by the same turns on every run", () => {
+    const { sol } = crashLevels("rally");
+    const falls = sol.slice(1, 721).filter((level, minute) => level < (sol[minute] ?? 0));
+    // A broken line: on the way up it falls back one minute in five.
+    expect(falls.length).toBeGreaterThan(100);
+    expect(crashLevels("rally").sol).toEqual(sol);
+    // Within 2.6% of the straight line, as the reaches of its turns add up to.
+    for (const [minute, level] of sol.entries()) {
+      const straight = 1_000_000 + (250_000 * Math.min(minute, 1440 - minute)) / 720;
+      expect(Math.abs(level - straight)).toBeLessThanOrEqual(25_500);
+    }
+  });
+
   it("starts both accounts alike, a frame per minute", () => {
-    expect(test.frames).toHaveLength(721);
+    expect(test.frames).toHaveLength(1441);
     expect(test.frames[0]?.plain).toEqual(test.frames[0]?.guarded);
     expect(test.frames[720]?.prices.sol).toBe(225_000_000n);
+    expect(test.frames[1440]?.prices).toEqual(test.frames[0]?.prices);
   });
 
   it("has Phoenix liquidate the plain account's hedge, and only that", () => {
     expect(tally(test, "plain")).toEqual({ phoenixLiquidation: 1 });
     const liquidation = test.events.find((one) => one.account === "plain");
     // A rise of 14.9%: the hedge's margin is gone while Kamino holds collateral to spare.
-    expect(liquidation?.minute).toBe(428);
-    expect(hasPositions(frame(427).plain)).toBe(true);
-    expect(hasPositions(frame(428).plain)).toBe(false);
+    expect(liquidation?.minute).toBe(436);
+    expect(hasPositions(frame(435).plain)).toBe(true);
+    expect(hasPositions(frame(436).plain)).toBe(false);
   });
 
-  it("has the autopilot top the margin up instead, and keep the hedge", () => {
-    expect(tally(test, "guarded")).toEqual({ topUpTrading: 4 });
-    expect(hasPositions(frame(720).guarded)).toBe(true);
+  it("has the autopilot top the margin up instead, return it on the way back, and keep the hedge", () => {
+    expect(tally(test, "guarded")).toEqual({ topUpTrading: 4, returnExcess: 2 });
+    expect(hasPositions(frame(1440).guarded)).toBe(true);
+  });
+
+  it("ends where it began: the plain account a fifth poorer, the guarded one whole", () => {
+    const worth = (name: CrashEvent["account"], minute: number) =>
+      netValue(frame(minute)[name], test.jlp, frame(minute).prices);
+    // Unhedged from the liquidation on, it rose with crypto and fell with it from higher up.
+    expect(worth("plain", 720)).toBeGreaterThan(worth("plain", 0));
+    expect(worth("plain", 1440)).toBe(16_152_744_503n);
+    expect(worth("guarded", 1440)).toBe(worth("guarded", 0));
   });
 });
 

@@ -9,6 +9,7 @@ import { getBase64Encoder } from "@solana/kit";
 import { FEB_2026_LEVELS } from "./risk/feb2026.generated.js";
 import {
   type Account,
+  ASSETS,
   type Asset,
   aloneHeadroom,
   bpsOf,
@@ -19,11 +20,13 @@ import {
   jlpPrice,
   min,
   movePrices,
+  netValue,
   open,
   type PerAsset,
   type Position,
   type Prices,
   perAsset,
+  positionPnl,
   RATES,
   type RiskMap,
   type Rule,
@@ -197,10 +200,25 @@ function holding(
  * ETH and BTC shorted on Phoenix, the autopilot on with default settings.
  */
 export interface BallastEstimate {
-  /** The wallet's own money in its JLP obligations: collateral less debt, in micro-dollars. */
+  /**
+   * The wallet's own money, in micro-dollars: its JLP obligations' collateral less their debt,
+   * and what its hedge on Phoenix holds ({@link walletMargin}).
+   */
   readonly capital: bigint;
   /** The JLP the wallet holds as collateral, in micro-dollars. */
   readonly walletJlp: bigint;
+  /** What the wallet owes Kamino against that JLP, in micro-dollars. */
+  readonly walletDebt: bigint;
+  /**
+   * The wallet's margin on Phoenix with its positions' profit or loss, in micro-dollars, where
+   * it hedges JLP's crypto by hand ({@link hedged}); zero otherwise.
+   */
+  readonly walletMargin: bigint;
+  /**
+   * The wallet already shorts JLP's crypto on Phoenix and holds nothing else there: the
+   * strategy's hedge is not new to it, the autopilot is.
+   */
+  readonly hedged: boolean;
   /** The JLP the strategy holds at 1×, in micro-dollars: the capital, no more than the wallet's. */
   readonly jlp: bigint;
   /** The strategy holds less JLP than the wallet: the wallet borrows for JLP, and 1× doesn't. */
@@ -211,8 +229,8 @@ export interface BallastEstimate {
   readonly risk: RiskMap;
   /**
    * A year's income at the example rates ({@link RATES}), in micro-dollars: the wallet's
-   * JLP less its loan's interest today; the strategy's as the account's yield counts it,
-   * its hedge's funding and loan included.
+   * JLP less its loan's interest today, with its hedge's funding where it has one; the
+   * strategy's as the account's yield counts it, its hedge's funding and loan included.
    */
   readonly income: { readonly today: bigint; readonly withBallast: bigint };
   /**
@@ -231,9 +249,9 @@ export interface BallastEstimate {
 /** The fall the check values each portfolio at, in basis points: −30%. */
 export const FALL = -3_000;
 
-/** What 5 and 6 February 2026 would do to the wallet's leveraged JLP as it is today. */
+/** What 5 and 6 February 2026 would do to the wallet's JLP, and its hedge if it has one, as they are today. */
 export interface CrashReplay {
-  /** Kamino would liquidate the wallet's JLP obligations, taken together. */
+  /** A venue would liquidate the wallet: Kamino its JLP obligations, taken together, or Phoenix its hedge. */
   readonly alone: boolean;
   /** A venue would liquidate {@link BallastEstimate}'s strategy. */
   readonly withBallast: boolean;
@@ -327,8 +345,23 @@ export function checkWallet(positions: WalletPositions, rule: Rule): WalletCheck
         ? aloneHeadroom({ ...empty, ...trading }, jlp, prices).phoenix
         : null,
     unsupported,
-    withBallast: merged === null || merged.debt === 0n ? null : estimate(merged, jlp, prices, rule),
+    withBallast:
+      merged === null || merged.debt === 0n
+        ? null
+        : estimate(
+            merged,
+            unsupported.length === 0 && hedges(trading) ? trading : null,
+            jlp,
+            prices,
+            rule,
+          ),
   };
+}
+
+/** Whether the Phoenix side is a hedge alone: shorts of JLP's assets, and no long. */
+function hedges(trading: ModelPositions["trading"]): boolean {
+  const sizes = ASSETS.map((asset) => trading.positions[asset].size);
+  return sizes.some((size) => size < 0n) && sizes.every((size) => size <= 0n);
 }
 
 /**
@@ -338,12 +371,24 @@ export function checkWallet(positions: WalletPositions, rule: Rule): WalletCheck
  */
 function estimate(
   kamino: KaminoHolding,
+  /** The wallet's hedge on Phoenix, if what it holds there is one. */
+  hedge: ModelPositions["trading"] | null,
   jlp: Jlp,
   prices: Prices,
   rule: Rule,
 ): WalletCheck["withBallast"] {
   const walletJlp = kamino.collateralValue;
-  const capital = walletJlp - kamino.debt;
+  // The wallet as it is: its JLP and loan, and its hedge if it has one.
+  const alone: Account = {
+    jlp: kamino.jlp ?? 0n,
+    debt: kamino.debt,
+    margin: hedge?.margin ?? 0n,
+    positions: hedge?.positions ?? perAsset<Position>(() => ({ size: 0n, entry: 0n })),
+    idle: 0n,
+  };
+  const pnl = positionPnl(alone, prices);
+  const walletMargin = alone.margin + ASSETS.reduce((sum, asset) => sum + pnl[asset], 0n);
+  const capital = walletJlp - kamino.debt + walletMargin;
   if (capital <= 0n) {
     return null;
   }
@@ -359,13 +404,7 @@ function estimate(
   }
   const price = jlpPrice(jlp, prices);
   const held = min(tokenValue(account.jlp, price, "down"), walletJlp);
-  const alone: Account = {
-    jlp: kamino.jlp ?? 0n,
-    debt: kamino.debt,
-    margin: 0n,
-    positions: perAsset<Position>(() => ({ size: 0n, entry: 0n })),
-    idle: 0n,
-  };
+  const about = { address: "", spent: 0n, minutes: 1 };
   const risk = riskMap(account, jlp, prices, rule, settings);
   const fallen = movePrices(prices, FALL);
   const fallenPrice = jlpPrice(jlp, fallen);
@@ -374,20 +413,24 @@ function estimate(
   return {
     capital,
     walletJlp,
+    walletDebt: kamino.debt,
+    walletMargin,
+    hedged: hedge !== null,
     jlp: held,
-    reduced: held < walletJlp,
+    // By more than rounding: JLP worth the capital is a few millionths short of it.
+    reduced: held * 100n < walletJlp * 99n,
     debt: account.debt,
     risk,
     income: {
-      today: bpsOf(walletJlp, RATES.jlp, "down") - bpsOf(kamino.debt, RATES.borrow, "up"),
-      withBallast: yieldOf(account, jlp, prices, { address: "", spent: 0n, minutes: 1 }).total,
+      today:
+        hedge === null
+          ? bpsOf(walletJlp, RATES.jlp, "down") - bpsOf(kamino.debt, RATES.borrow, "up")
+          : yieldOf(alone, jlp, prices, about).total,
+      withBallast: yieldOf(account, jlp, prices, about).total,
     },
     fall: {
       move: FALL,
-      today:
-        kaminoAt !== null && kaminoAt >= FALL
-          ? null
-          : tokenValue(alone.jlp, fallenPrice, "down") - alone.debt,
+      today: kaminoAt !== null && kaminoAt >= FALL ? null : netValue(alone, jlp, fallen),
       withBallast: atFall === undefined || atFall.liquidated.length > 0 ? null : atFall.netValue,
       unhedged: (capital * fallenPrice) / price,
     },
