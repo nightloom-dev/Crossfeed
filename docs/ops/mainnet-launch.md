@@ -4,7 +4,7 @@ How the program goes to mainnet for the submission (8 December 2026), and how th
 
 **This is not ADR 0014's deployment.** The multisig, its time lock and the verifiable build come after the hackathon (plan 10.5, 2.7). Until then **one key the team holds can upgrade the program**, and the deployed bytes are checked against a local build, not a reproducible one. So no one but the team deposits until [program-upgrade.md](program-upgrade.md) has moved the authority to the multisig. Users must be told before they deposit. The beta limits (ADR 0015) are not in this deployment either (part B's ask, same journal entry).
 
-**Status: deployed on mainnet on 2026-12-06 (steps 1–6).**
+**Status: deployed on mainnet on 2026-12-06 (steps 1–6), upgraded the same day ("To ship a fix").**
 
 | | |
 |---|---|
@@ -13,6 +13,7 @@ How the program goes to mainnet for the submission (8 December 2026), and how th
 | Event authority | `9XKqnyUEVwH6nXGFKPutzo7HcEuY98PMzhCApirKwoKh` |
 | Build | commit `0230d45`, 277,768 bytes, sha256 `f34774936878563030fb76473916c013a17c635522bd3fe982cbf77e65fd8516`; the dump equals it |
 | Deployed | slot 478,234,808, transaction `5wfGb9KXdufo85GvS3e1bQoHenbheUixgEzUTunFp3YaBa8iCANSs3W1FfWHSnNURiMTYKijiQH3V8YzVeXXXeUX` |
+| Upgraded | 2026-12-06: commit `5b263e9` (klend's flags leave no room to borrow, a dust debt is repaid whole), 284,104 bytes, sha256 `0cff717cdddfeadb112ff8834322fdff81859d0f163959eb6283ca0239de4593`. Extended by 10,240 bytes first, to 288,008; slot 478,282,695, transaction `5i4PCfD8Ne8CjrcyWBMNhD6TdheuWa8RNef67Q7WfYXfg8xM2QTdyLMAJjTBt4ocBnJujRhUQGMoHCNMAGHcyoBS`. The buffer's dump and the program's first 284,104 bytes equal the build; the rest is zeros. Cost: 0.052 SOL of rent for the extend and about 0.002 of fees |
 | Upgrade authority | `HDfhfv1PsokDS3ZtG5gd46evJDtQGDxRQubSnxowGKog`, the key holder's key file |
 | Cost | 1.4146 SOL: 1.4119 of rent in the program data, 0.0008 in the program account, about 0.002 of fees |
 
