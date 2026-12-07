@@ -1,14 +1,14 @@
 # Runbook: incidents
 
-What the team does when something threatens users' money, their way out, or what Ballast tells them: who leads, where people talk, the first hour, what to do for each kind of incident, what users are told, and how the team drills it (plan 10.6).
+What the team does when something threatens users' money, their way out, or what Ballast tells them: who leads, where people talk, the first hour, what to do for each kind of incident, what users are told, and how the team drills it.
 
-**Status: not yet drilled as a whole.** Its keeper part was drilled from a clean clone on 2026-12-05 (journal, «Keeper: контейнер, секреты файлами, учение по runbook (5.6)»). The rest waits for the program on a cluster (the human's deployment, ADR 0014), the monitoring (11.2), and the status page, the banner and broadcasts in the notifier (part B). "Drills" below says what the first full drill covers. Plan §7 gives the human everything outward-facing here: keys, deployments, public communications, the venues. The agent prepares: a diagnosis, a fix on a branch, drafts of messages.
+**Status: not yet drilled as a whole.** Its keeper part was drilled from a clean clone on 2026-12-05 ("Drills"). The program is on mainnet since 2026-12-06, under one key the team holds and without the multisig (`docs/ops/mainnet-launch.md`). Not in place yet: Prometheus and Alertmanager running the keeper's rules, an on-call rota, the status page, the web's banner and a broadcast in the notifier ("What this runbook still lacks"). "Drills" below says what the first full drill covers.
 
 ## What the team can and cannot do
 
-Ballast has no admin key over money (`ballast.md` 7.1 #5). That is the promise, and it limits the response too.
+Ballast has no admin key over money (INV-6, `docs/security/audit-package.md` section 4). That is the promise, and it limits the response too.
 
-**Nobody can freeze, pause or move users' funds.** The program keeps no global account, no fee and no admin instruction (threat model T-64). It has no guardian: whether to have one is open (OD-2). The team's only lever on the program is an upgrade, and it waits the multisig's time lock (ADR 0014, proposed: 24 hours in the beta, 72 from the public launch). No incident shortens it.
+**Nobody can freeze, pause or move users' funds.** The program keeps no global account, no fee and no admin instruction (threat model T-64). It has no guardian: whether to have one is open (threat model T-63, §8). The team's only lever on the program is an upgrade. Today one key the team holds makes it, at once and with no time lock (`docs/ops/mainnet-launch.md`, "To ship a fix"). Once ADR 0014 is in force, an upgrade waits the multisig's time lock (proposed: 24 hours in the beta, 72 from the public launch), and no incident shortens it.
 
 **Owners can always act.** The owner's instructions that take risk away read no health, so the program blocks none of them (ADR 0008). The last steps of an exit, `withdraw_tokens`, `close_token_account` and `withdraw_lamports`, read neither the mode nor the venues (T-56). `finish_withdrawal` runs in every mode (ADR 0009). Close-all needs no server of ours: `scripts/close-all/` needs an RPC, the owner's key and this repository (ADR 0013, INV-8). Its `plan` sends nothing and shows what the next step would do.
 
@@ -20,10 +20,10 @@ Ballast has no admin key over money (`ballast.md` 7.1 #5). That is the promise, 
 
 **What the team controls directly:**
 - our keepers: stop, restart, rotate the key, change providers (`apps/keeper/README.md`);
-- the web front end and its hosting and DNS (part B's application; the switches are the human's);
-- the notifier and the status page (part B);
-- the official accounts and the domain (the human's, plan 11.5);
-- the upgrade multisig: propose a fix, cancel a pending proposal (`docs/ops/program-upgrade.md`).
+- the web front end, its hosting on Vercel (`.github/workflows/deploy-web.yml`) and its DNS;
+- the notifier (`services/notifier/`);
+- the official accounts and the domain;
+- the program's upgrade authority: today the key holder's key (`docs/ops/mainnet-launch.md`); once ADR 0014 is in force, the multisig, which proposes a fix or cancels a pending proposal (`docs/ops/program-upgrade.md`).
 
 ## Severity
 
@@ -35,32 +35,31 @@ Decide in the first minutes, and raise it as soon as the facts call for it. When
 | SEV-2 | The autopilot or what users read fails for many accounts, and no money is lost yet | A venue's change broke a remedy (`broken` on many accounts); our keepers down in a volatile market; a venue's prices stale; Phoenix's freeze or its queue holding margin; Kamino's USDC reserve dry | 1 hour | 4 hours, if users are affected |
 | SEV-3 | One part is degraded and its redundancy holds | One RPC provider down; the keeper's `lowBalance`; one account `broken` by a table without its addresses; the notifier late | The next working day | None |
 
-These times are proposed. The human sets them with the on-call rota (11.2).
+These times are proposed. The team sets them with the on-call rota, which does not exist yet.
 
 ## Roles
 
 | Role | Does | Who |
 |---|---|---|
-| Lead | Owns the incident: names the severity, decides, hands over explicitly, ends it | The person on call (11.2) until they hand over |
-| Communications | Writes every message to users from "Messages to users", posts it in every channel, keeps the status page | Another person than the lead from SEV-2 up |
-| Operator | Runs the keepers, the front end's switches and the RPC providers; gathers evidence | An engineer, or the agent at the lead's request without keys |
-| Members | Approve or cancel multisig transactions | The multisig's members (ADR 0014) |
+| Lead | Owns the incident: names the severity, decides, hands over explicitly, ends it | The person on call until they hand over |
+| Communications | Writes every message to users from "Messages to users", posts it in every channel, keeps the status page once there is one | Another person than the lead from SEV-2 up |
+| Operator | Runs the keepers, the front end's switches and the RPC providers; gathers evidence | An engineer |
+| Key holder | Signs an upgrade while one key holds the program's upgrade authority | The person who holds it (`docs/ops/mainnet-launch.md`) |
+| Members | Approve or cancel multisig transactions, once the multisig holds the authority | The multisig's members (ADR 0014) |
 | Scribe | Keeps the timeline | Anyone; the lead if alone |
 
 One person may hold several roles at SEV-3. At SEV-1, the lead and communications are two people.
 
-The agent diagnoses, writes fixes, tests on the fork and drafts messages. It never deploys, signs, approves, or posts in public (plan §7).
-
 ## Channels
 
-- **The team.** One private channel per incident, holding its timeline: UTC times, what was seen, what was done and by whom. A call for SEV-1. The tools are the human's choice.
+- **The team.** One private channel per incident, holding its timeline: UTC times, what was seen, what was done and by whom. A call for SEV-1. The team chooses the tools.
 - **Users.**
-  - The status page is the source every message links to (part B, 11.2).
-  - A banner on the web while the incident lasts (part B).
-  - The notifier: today it writes to an account's followers about that account (`services/notifier/README.md`). A message to every follower is not built yet; it is asked of part B (ADR 0014 asks the same for upgrades).
-  - The official accounts (the human's, 11.5).
-- **Venues.** Kamino's and Phoenix's security contacts, for a break of ours they caused, or one of theirs we found. Partnerships are the human's (plan §7).
-- **Researchers.** A way to report a vulnerability privately, and its rules, come with the bug bounty (10.4, the human's). The repository has no `SECURITY.md` yet.
+  - A status page, the source every message links to. Not built yet.
+  - A banner on the web while the incident lasts. Not built yet.
+  - The notifier: today it writes to an account's followers about that account (`services/notifier/README.md`). A message to every follower is not built yet (ADR 0014 asks the same for upgrades).
+  - The official accounts.
+- **Venues.** Kamino's and Phoenix's security contacts, for a break of ours they caused, or one of theirs we found.
+- **Researchers.** A way to report a vulnerability privately, and its rules, come with a bug bounty, which does not exist yet. The repository has no `SECURITY.md` yet.
 
 Contacts live in a private list the lead keeps: members, venues, hosting, the DNS registrar, RPC providers. Never in this repository.
 
@@ -74,11 +73,11 @@ Contacts live in a private list the lead keeps: members, venues, hosting, the DN
    - The venues: their programs' last deployed slots, and their announcements.
    - Accounts: the explorer's history of the accounts concerned.
    - Our keepers: `/health`, `/metrics` and the log lines at level `alert` (`apps/keeper/README.md`, "Endpoints", "Alerts").
-   - What an owner can do now: `node scripts/close-all/dist/main.js plan --owner <address>` on the team's canary account (11.1) shows the next step and its simulation, and sends nothing.
+   - What an owner can do now: `node scripts/close-all/dist/main.js plan --owner <address>`, on the team's canary account (`docs/ops/canary.md`) or an affected owner's, shows the next step and its simulation, and sends nothing.
 4. **Ask: is money leaving accounts in a way their owners did not sign?** If so, it is SEV-1, whatever it looked like at first.
 5. **Stop the harm we control.** Take the front end down if it may be compromised. Stop our keepers if their transactions do harm. Revoke a leaked key.
 6. **Tell users**, within the severity's time: "Investigating" below. Never wait to know everything.
-7. **Decide whether the fix needs an upgrade.** If it does, start `docs/ops/program-upgrade.md` now: the time lock starts only at the threshold's approval.
+7. **Decide whether the fix needs an upgrade.** While one key holds the authority, the key holder ships it as `docs/ops/mainnet-launch.md`, "To ship a fix", says. Once the multisig holds it, start `docs/ops/program-upgrade.md` now: the time lock starts only at the threshold's approval.
 8. **Update users on a clock:** every hour at SEV-1, every four at SEV-2, and whenever the facts change.
 
 ## Playbooks
@@ -88,19 +87,19 @@ Contacts live in a private list the lead keeps: members, venues, hosting, the DN
 - **Signals.**
   - `CanaryExitBroken` or `CanaryBroken`: an owner's operation fails on the canary (`docs/ops/canary.md`).
   - Our keepers' `broken` alerts on many accounts with the same `reason`, a venue's error code.
-  - The nightly fork run, on a fresh snapshot of the venues' programs and state, fails (`.github/workflows/fork.yml`; 11.3).
+  - The nightly fork run, on a fresh snapshot of the venues' programs and state, fails (`.github/workflows/fork.yml`).
   - The venue's announcement.
   - `VenueProgramChanged`: the keepers saw the venue's program deployed again (`apps/keeper/README.md`, "Watch"). For `lighthouse`, no venue changed: Lighthouse only runs beside `finish_withdrawal`, and nobody could upgrade it. The keeper's README says what to do ("Alerts", `programChanged`).
-  - Phoenix upgrades about once a week, with no time lock (journal 2026-12-03, «Phoenix: обновления»).
+  - Phoenix upgrades about once a week, with no time lock (`docs/research/phoenix.md`, section 7).
 - **Check.**
   - The venue program's last deployed slot is just before the first `broken`.
   - The fork tests on a fresh snapshot (`make fork`) fail in the same place.
   - Which instructions fail: remedies, owners' instructions, close-all's steps. `close-all plan` on the canary shows the next step's simulation.
-- **What already happens.** The keeper sends only what passes simulation. A remedy that fails is not sent: the keeper alerts and checks again every `intervals.due` (`apps/keeper/src/probe.ts`). The account stays as it was. Nothing moves, and nothing protects it.
+- **What already happens.** The keeper sends only what passes simulation. A remedy that fails is not sent: the keeper alerts and checks again every `intervals.due` (`apps/keeper/src/keeper.ts`). The account stays as it was. Nothing moves, and nothing protects it.
 - **Do.**
   1. Ask the venue whether it will roll back or fix it on its side. That is the fastest way back.
   2. On the fork, with the new binary: find the change, fix the adapter, test it, and test the old binary still passes too, since a rollback is possible.
-  3. Upgrade along the runbook. The fix waits the time lock like any other (ADR 0014).
+  3. Upgrade, as step 7 of "The first hour" says. Once the multisig holds the authority, the fix waits the time lock like any other (ADR 0014).
 - **Tell users.**
   - The autopilot cannot act on that venue since the time; the accounts are intact.
   - Which actions of theirs still work, and which fail until the fix; the due time of the fix.
@@ -155,8 +154,8 @@ Contacts live in a private list the lead keeps: members, venues, hosting, the DN
 - **Do.**
   1. Keep the details private until the fix is executed. Users are told that a vulnerability exists, its date of fix, and what to do: the upgrade runbook's security exception.
   2. If the bug is in a remedy, stop our keepers. Others can still call it (INV-3), so if it hurts users, tell them to leave.
-  3. Write the fix, an attack test that fails without it, and the threat model's row. Upgrade along the runbook with the time lock.
-  4. There is no pause. Whether one is worth a guardian's key is OD-2; this is the case it would serve.
+  3. Write the fix, an attack test that fails without it, and the threat model's row. Upgrade, as step 7 of "The first hour" says.
+  4. There is no pause. Whether one is worth a guardian's key is open (threat model T-63, §8); this is the case it would serve.
 - **Tell users.**
   - Exploited: SEV-1. Say at once what to do, usually "leave now with close-all".
   - Not exploited: a message that the fix is pending, with its due time.
@@ -166,13 +165,13 @@ Contacts live in a private list the lead keeps: members, venues, hosting, the DN
 
 - **Signals.** Users report odd requests to sign. The served files differ from the release's build. The DNS records changed.
 - **Do.**
-  1. Take the site down, or point the domain at a static page that says so (the human's switches; part B owns the application).
+  1. Take the site down, or point the domain at a static page that says so.
   2. Compare the served files with the release's.
   3. Rotate the hosting's, the DNS's and the registrar's credentials.
 - **Tell users.**
   - Sign nothing on the site until told; close-all needs no site.
   - Check their wallet's approvals and delegations (T-57).
-  - The official addresses and the program's ID (P-8.6).
+  - The official addresses and the program's ID, `HAxZYrQ5WtbvsoooEEYGDKY7q9oYLgmHpNnNcEkExXJp`.
 - **Done when.** The site is served from a release that matches its build, and the cause is closed.
 
 ### Fake notifications or a fake bot (T-71)
@@ -185,10 +184,11 @@ Contacts live in a private list the lead keeps: members, venues, hosting, the DN
 |---|---|
 | A keeper's key | Rotate it (`apps/keeper/README.md`, "The key"), then move the old key's SOL away. It can call only what anyone may call, and holds only fees. |
 | An RPC provider's key | Revoke it with the provider, write the new address in the secret's file, restart the keeper. |
-| The notifier's bot token | Revoke it with the platform (part B's service). |
-| A multisig member's key | Replace the member by the multisig's config transaction, which waits the time lock (runbook, "When it goes wrong"). |
+| The notifier's bot token | Revoke it with @BotFather, put the new one in the notifier's `.env` (`TELEGRAM_BOT_TOKEN`), and restart it (`services/notifier/README.md`). |
+| The upgrade authority's key, while one key holds it (`docs/ops/mainnet-launch.md`) | SEV-1. Whoever holds it can replace the program at once and take every account's funds. Tell everyone to leave with close-all now. If the key still works for the key holder, move the authority to a fresh key at once (`solana program set-upgrade-authority`), then check with `solana program show` who holds it. |
+| A multisig member's key | Replace the member by the multisig's config transaction, which waits the time lock (`docs/ops/program-upgrade.md`, "When it goes wrong"). |
 | As many members' keys as the threshold | SEV-1. Whoever holds them can approve an upgrade, and the honest members cannot cancel it: a cancellation needs the threshold too. The time lock is then the users' time to leave. Tell everyone at once. |
-| The deploy key or the program's keypair | Nothing to do once the vault holds the upgrade authority: neither key holds any power after that (ADR 0014). |
+| The deployer's key or the program's keypair | Nothing to do: neither holds any power now. The deployer handed the upgrade authority to the key holder (`docs/ops/mainnet-launch.md`, step 6), and the program's keypair signed only the first deployment. |
 
 ### The multisig or the program changed when nobody expected it
 
@@ -197,6 +197,7 @@ Contacts live in a private list the lead keeps: members, venues, hosting, the DN
 - **Do.**
   - A proposal nobody stands behind: the members cancel it. Compare its buffer's hash with the releases', then find whose key proposed it.
   - A deployment with no executed proposal behind it means the vault does not hold the upgrade authority. Tell everyone to leave.
+  - While one key holds the authority: a deployment or a change of authority the key holder did not make means the key is in other hands. Tell everyone to leave, and follow "A secret leaked".
 - **Done when.** Every transaction is explained, or cancelled and its keys replaced.
 
 ### An upgrade went wrong
@@ -205,7 +206,7 @@ Contacts live in a private list the lead keeps: members, venues, hosting, the DN
 
 ## Messages to users
 
-Part B writes the words (plan, the split for 10.6). Here is what each message must say. A crash, a liquidation or a top-up is not an incident: the notifier already tells the account's followers about their own account.
+Here is what each message must say; the final texts are not written yet. A crash, a liquidation or a top-up is not an incident: the notifier already tells the account's followers about their own account.
 
 **Every message:**
 - what happened, since when, in UTC;
@@ -218,7 +219,7 @@ Part B writes the words (plan, the split for 10.6). Here is what each message mu
 **Never:**
 - ask for a signature, a wallet's connection, or a transfer;
 - link anywhere but the official domain;
-- promise compensation or a date we cannot keep (legal matters are the human's, 11.7);
+- promise compensation or a date we cannot keep;
 - give an exploit's details before its fix is executed.
 
 | Message | When | Also says |
@@ -238,15 +239,15 @@ Part B writes the words (plan, the split for 10.6). Here is what each message mu
   - what worked and what did not;
   - each action with an owner and a date.
   
-  It blames no one. It is published when users were affected; publishing is the human's.
+  It blames no one. It is published when users were affected.
 - **A test that would have caught it:** an attack test, a fork test or a chaos test.
 - **The threat model:** a new threat or a changed status.
-- **A journal row** in `ballast-tech.md`, section 15.
+- **The record:** the fix's pull request links the post-mortem, and an upgrade it caused is recorded like any other (`docs/ops/mainnet-launch.md` while one key holds the authority; `docs/ops/program-upgrade.md`, "After the upgrade", after).
 - **This runbook** is corrected where it misled.
 
 ## Drills
 
-The phase's criterion is a drill (plan, phase 10, "Готово, когда"). Hold one before the beta, then every quarter, and after any change of members or on-call.
+Hold a full drill before the beta, then every quarter, and after any change of members or on-call.
 
 - **Done.**
   - *The keeper's drill* (2026-12-05), on a fake RPC from a clean clone:
@@ -272,19 +273,20 @@ The phase's criterion is a drill (plan, phase 10, "Готово, когда"). H
 
 ## What this runbook still lacks
 
-- **Ours:**
-  - the alerting rules have not run in Prometheus: `promtool` checks and unit tests of them, where Prometheus runs (`apps/keeper/README.md`, "Monitoring");
-  - the nightly fork run covers the venues and our program's SBF build, but its failure reaches no one on call (11.3);
-  - the program on a cluster, for the drills on devnet; deploying it is the human's (ADR 0014).
-- **Part B's:**
-  - the status page and the banner;
-  - a broadcast to every follower in the notifier;
-  - the final texts of the messages.
-- **The human's:**
+- **Monitoring:**
   - Prometheus and Alertmanager, and where a page reaches the person on call;
+  - the alerting rules have not run in Prometheus: `promtool` checks and unit tests of them, where Prometheus runs (`apps/keeper/README.md`, "Monitoring");
+  - the nightly fork run covers the venues and our program's SBF build, but its failure reaches no one on call (`.github/workflows/fork.yml`).
+- **People:**
   - the on-call rota and the response times;
   - the private contacts;
   - the official accounts;
-  - a vulnerability reporting channel (10.4);
-  - the guardian's decision (OD-2);
-  - the multisig (OD-10).
+  - a vulnerability reporting channel (`SECURITY.md`) and a bug bounty.
+- **Telling users:**
+  - the status page and the web's banner;
+  - a broadcast to every follower in the notifier;
+  - the final texts of the messages.
+- **The program:**
+  - the multisig and its time lock (ADR 0014); until then one key upgrades the program at once;
+  - the guardian's decision (threat model T-63, §8);
+  - the program on devnet, with a devnet multisig, for the drills there.

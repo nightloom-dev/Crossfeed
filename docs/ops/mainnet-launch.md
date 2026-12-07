@@ -1,8 +1,8 @@
 # Runbook: the first mainnet deployment, for the hackathon
 
-How the program goes to mainnet for the submission (8 December 2026), and how the team checks it there with its own money. The decision is the owner's (`ballast-tech.md`, journal of 2026-12-05: «К подаче — основная сеть» and «Отложено до конца хакатона»). Keys, deployment and signatures are the humans' (ADR 0014); the agent changes the code and the documents.
+How the program went to mainnet for the hackathon's submission, and how the team checks it there with its own money; also the record of that deployment. Keys, deployments and signatures stay with people on the team, never in CI or on a server (ADR 0014).
 
-**This is not ADR 0014's deployment.** The multisig, its time lock and the verifiable build come after the hackathon (plan 10.5, 2.7). Until then **one key the team holds can upgrade the program**, and the deployed bytes are checked against a local build, not a reproducible one. So no one but the team deposits until [program-upgrade.md](program-upgrade.md) has moved the authority to the multisig. Users must be told before they deposit. The beta limits (ADR 0015) are not in this deployment either (part B's ask, same journal entry).
+**This is not ADR 0014's deployment.** The multisig handover, its time lock and the verifiable build are still pending ("Still pending", below). Until they are done, **one key the team holds can upgrade the program**, at once and without notice, and the deployed bytes are checked against a local build, not a reproducible one. Owners must be told that before they deposit. Nothing in the program limits who deposits or how much: the beta's limits and invitations (ADR 0015) are not in this deployment.
 
 **Status: deployed on mainnet on 2026-12-06 (steps 1–6), upgraded the same day ("To ship a fix").**
 
@@ -26,7 +26,6 @@ Before that, every `solana` command below was rehearsed on `solana-test-validato
 | Key holder | A person on the team | The program's upgrade authority: a hardware wallet if there is one, else a key file kept offline. Also the program's keypair, needed once. |
 | Deployer | Anyone on the team | A hot key that pays for the deployment, about 1.65 SOL, and nothing after. |
 | Keeper operator | Anyone on the team | The keeper's hot key and the machine it runs on. |
-| Agent | — | Code and documents only. Never a key. |
 
 ## What you need
 
@@ -47,15 +46,15 @@ Before that, every `solana` command below was rehearsed on `solana-test-validato
    solana-keygen new -o ballast-program-keypair.json
    ```
    A recognisable address is optional: `solana-keygen grind --starts-with Ba11:1`. Base58 has no `l`, hence `Ba11`.
-2. Send the team **only** the public key: `solana-keygen pubkey ballast-program-keypair.json`. The keypair never goes into the repository, a chat, CI or the agent's session.
+2. Send the team **only** the public key: `solana-keygen pubkey ballast-program-keypair.json`. The keypair never goes into the repository, a chat, CI or a shared machine.
 
 The keypair signs once, at the first deployment. After that only the upgrade authority matters.
 
-## 2. The code with that address — the agent and part B
+## 2. The code with that address — a developer
 
-1. The agent sets the address in `declare_id!` (`programs/ballast/src/lib.rs`). It then rebuilds (`make sbf`), regenerates the vectors and the references (`make vectors`), updates the tests that quote the address, and pushes.
-2. Part B sets the program and event-authority constants in `packages/sdk/src/core.ts` from the vectors, and the strings in its two tests.
-3. CI is green on that commit.
+1. Set the address in `declare_id!` (`programs/ballast/src/lib.rs`). Rebuild (`make sbf`), regenerate the vectors and the references (`make vectors`), and update the tests that quote the address.
+2. Set the program and event-authority constants in `packages/sdk/src/core.ts` (`BALLAST_PROGRAM_ADDRESS`, `EVENT_AUTHORITY_ADDRESS`) from the vectors (`programs/ballast/vectors/instructions.json`), and the documents that quote the old address (`git grep` it).
+3. Push. CI is green on that commit.
 
 The program checks its own ID at run time (threat model T-61). A build with another ID refuses every instruction, so it cannot be deployed by mistake and still work.
 
@@ -142,23 +141,23 @@ Follow [`apps/keeper/README.md`](../../apps/keeper/README.md) ("Run", "Container
      ```
      These are the SOL, BTC and ETH order books.
 3. **Make the table once** with `keeper table`, then put the address it prints in `lookupTable`.
-4. **Run the container.** For part B's notifier the status must be reachable (journal, part B's ask 3):
+4. **Run the container.** The notifier reads the keeper's endpoints (`KEEPER_URL`, `services/notifier/README.md`), so they must be reachable:
    - `http.host` is `0.0.0.0`;
    - port 9464 is published behind a reverse proxy with TLS;
-   - give part B the URL for `KEEPER_URL`.
+   - the proxy's URL is the notifier's `KEEPER_URL`.
 
    `/accounts/{address}`, `/health` and `/metrics` tell nothing the chain does not.
 5. **Leave `watch.multisig` empty:** there is none yet. The watch still alerts when the program is redeployed.
 
 ## 8. The first account — the team's own money
 
-1. Open a small account from the site (part B). One lot of each hedge needs about 200–300 dollars of JLP; one BTC lot is 0.0001 BTC (part B's estimate, same journal entry).
+1. Open a small account from the site. One lot of each hedge needs about 200–300 dollars of JLP; one BTC lot is 0.0001 BTC (`docs/research/phoenix.md`).
 2. Read the account with close-all, which sends nothing:
    ```bash
    node scripts/close-all/dist/main.js plan --owner <wallet> --url $URL
    ```
 3. The keeper's `/accounts/<account>` shows the account, in band.
-4. **Rehearse the way out before the demo:** open a second, tiny account and close it with close-all `run` (`scripts/close-all/README.md`). It is the one path that must work without the team, so see it work on mainnet once.
+4. **Rehearse the way out:** open a second, tiny account and close it with close-all `run` (`scripts/close-all/README.md`). It is the one path that must work without the team, so see it work on mainnet once.
 
 ## If something goes wrong
 
@@ -191,9 +190,10 @@ Follow [`apps/keeper/README.md`](../../apps/keeper/README.md) ("Run", "Container
   ```
   On mainnet an extend adds 10,240 bytes at least (SIMD-0431): a smaller one fails with `ExtendProgram requires a minimum of 10240 additional bytes`. 10,240 bytes cost 0.052 SOL of rent. The deployer pays and signs alone: `ExtendProgramChecked`, which would ask the upgrade authority's signature, is not active on mainnet. Rehearsed on 2026-12-06 with mainnet's features. After an extend, step 5 compares with `cmp -n`.
 
-## After the hackathon
+## Still pending
 
-A person on the team, not the agent, takes these up (`ballast-plan.md`, "После хакатона"):
-- the upgrade authority moves from the key holder to the multisig's vault ([program-upgrade.md](program-upgrade.md), "Once: the first deployment", steps 4–7);
-- the deployed program is checked against the verifiable build;
-- the beta limits (ADR 0015) are deployed.
+- The verifiable build: the verifier's configuration, a build CI reproduces, and an upgrade to it ([program-upgrade.md](program-upgrade.md), "Once: the first deployment").
+- The multisig: its members, threshold and time lock (ADR 0014), then the handover of the upgrade authority from the key holder to its vault (the same section, steps 4 to 7), and `watch.multisig` set in the keepers.
+- The verification written on chain and submitted to OtterSec ([program-upgrade.md](program-upgrade.md), "After the upgrade", step 3).
+- The beta's limits and invitations (ADR 0015, proposed), if the team adopts them.
+- The canary account ([canary.md](canary.md)).
