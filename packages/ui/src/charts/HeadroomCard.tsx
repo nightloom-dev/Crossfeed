@@ -1,7 +1,7 @@
 /**
- * The headroom card (docs/ux/risk-visualization.md, "Запас хода"): the hero number, the
- * sentence that says it all as the figure's caption, the chart or the table, what the
- * venues would do alone, the notes that mark it as an estimate, and "what if".
+ * The headroom card: the hero number, the sentence that says it all as the figure's caption,
+ * the chart or the table, what the venues would do alone, the notes that mark it as an
+ * estimate, and "what if".
  */
 
 import type { Mode } from "@ballast/math";

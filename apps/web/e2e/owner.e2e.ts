@@ -1,7 +1,7 @@
 /**
- * What the account's owner does (docs/ux/flows.md): adds and withdraws funds, borrows and
- * repays, changes the autopilot's mode. The chain and the wallet are the test's own
- * (`chain.ts`, `owner.ts`): no check reaches a network, and nothing is really signed.
+ * What the account's owner does: adds and withdraws funds, borrows and repays, changes the
+ * autopilot's mode. The chain and the wallet are the test's own (`chain.ts`, `owner.ts`): no
+ * check reaches a network, and nothing is really signed.
  */
 import type { Page } from "@playwright/test";
 import {

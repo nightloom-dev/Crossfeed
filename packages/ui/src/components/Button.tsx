@@ -1,10 +1,10 @@
 /**
- * Buttons (docs/ux/design-system.md, "Кнопка"): primary for the one main action of a
- * screen or dialog, regular for the rest, quiet for secondary actions inside a block.
+ * Buttons: primary for the one main action of a screen or dialog, regular for the rest, quiet
+ * for secondary actions inside a block.
  *
- * Unavailable buttons stay focusable (`aria-disabled`) and say why next to themselves,
- * so a keyboard and screen reader user learns the reason too. A busy button keeps its
- * text and width and ignores presses.
+ * Unavailable buttons stay focusable (`aria-disabled`) and say why next to themselves, so a
+ * keyboard and screen reader user learns the reason too. A busy button keeps its text and width
+ * and ignores presses.
  */
 import { type ReactNode, useId } from "react";
 import { Spinner } from "./Status.js";

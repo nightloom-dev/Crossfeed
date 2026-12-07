@@ -1,7 +1,6 @@
 /**
- * "Details" (docs/ux/design-system.md, "Раскрытие «Подробнее»"): a quiet button with an
- * arrow that shows or hides a block. Its text is the block's name, or "Details" / "Hide
- * details" when the block has none.
+ * "Details": a quiet button with an arrow that shows or hides a block. Its text is the block's
+ * name, or "Details" / "Hide details" when the block has none.
  */
 import { type ReactNode, useId, useState } from "react";
 import { useI18n } from "../i18n.js";

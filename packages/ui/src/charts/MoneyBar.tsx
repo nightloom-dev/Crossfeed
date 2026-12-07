@@ -1,8 +1,7 @@
 /**
- * "Where your money is" (docs/ux/risk-visualization.md, "Где деньги"): a thin bar of the
- * assets, earning or not, over the list that carries every number. Debt is a line under
- * the rule, not part of the bar; positions are a block of their own, outside net value:
- * a table where there is room, pairs of "name: value" on a phone.
+ * "Where your money is": a thin bar of the assets, earning or not, over the list that carries
+ * every number. Debt is a line under the rule, not part of the bar; positions are a block of
+ * their own, outside net value: a table where there is room, pairs of "name: value" on a phone.
  */
 import { useI18n } from "../i18n.js";
 import type { Money } from "../view/account.js";

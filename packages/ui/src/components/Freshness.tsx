@@ -1,7 +1,6 @@
 /**
- * "Updated 10 seconds ago" (docs/ux/design-system.md, "Свежесть данных"). Out of date, it
- * gets the "watch" icon and the primary ink. It is not a live region: read when reached,
- * not every second.
+ * "Updated 10 seconds ago". Out of date, it gets the "watch" icon and the primary ink. It is
+ * not a live region: read when reached, not every second.
  */
 import { useI18n } from "../i18n.js";
 import { Icon } from "./Icon.js";

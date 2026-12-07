@@ -1,8 +1,8 @@
 /**
- * `/account/{id}/close` (`docs/ux/flows.md`, 8, «Закрыть всё»): what closing everything
- * would do, step by step, what would return to the wallet and what it would cost, from the
- * account as the chain has it; and, for the owner, the run itself (`closing.ts`): the command
- * line tool's steps, each asked about before it is signed.
+ * `/account/{id}/close`: what closing everything would do, step by step, what would return to
+ * the wallet and what it would cost, from the account as the chain has it; and, for the owner,
+ * the run itself (`closing.ts`): the command line tool's steps, each asked about before it is
+ * signed.
  */
 
 import type { Phase } from "@ballast/close-all";

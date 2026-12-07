@@ -95,7 +95,7 @@ export async function unfold(page: Page): Promise<void> {
   await settle(page);
 }
 
-/** The WCAG 2.0, 2.1 and 2.2 rules of levels A and AA (docs/ux/accessibility.md). */
+/** The WCAG 2.0, 2.1 and 2.2 rules of levels A and AA. */
 const WCAG_A_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 /** Runs axe on the page as it is now; a failure spells out each violation and where. */

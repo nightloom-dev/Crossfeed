@@ -1,7 +1,6 @@
 /**
- * The program's events in words (`docs/ux/information-architecture.md`, «История операций»):
- * what the owner and the autopilot did. The history screen and the notifications tell an
- * event with the same words.
+ * The program's events in words: what the owner and the autopilot did. The history screen and
+ * the notifications tell an event with the same words.
  */
 import type { Action, Portfolio } from "@ballast/math";
 import {

@@ -1,8 +1,7 @@
 /**
- * `/account/{id}/autopilot` (`docs/ux/information-architecture.md`, «Автопилот»): the mode,
- * each explained, and a pending change with its countdown. A change is signed after its
- * "before → after"; one that weakens protection waits for the program's delay, and until
- * then the owner can cancel it.
+ * `/account/{id}/autopilot`: the mode, each explained, and a pending change with its countdown.
+ * A change is signed after its "before → after"; one that weakens protection waits for the
+ * program's delay, and until then the owner can cancel it.
  */
 import type { Mode, Settings } from "@ballast/math";
 import {

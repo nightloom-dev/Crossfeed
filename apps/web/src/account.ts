@@ -209,7 +209,7 @@ function exampleRateAtOne(rule: Rule): number {
 
 /** How long a reading serves every part of the page that asks: the header, then the screen. */
 const READ_FOR = 10_000;
-/** How often a page that is looked at reads the chain again (`ballast-plan.md`, 8.5). */
+/** How often a page that is looked at reads the chain again. */
 const READ_EVERY = 30_000;
 /** How old a reading may be before the page says it is out of date: two missed readings. */
 export const STALE_AFTER = 2 * READ_EVERY + READ_FOR;
@@ -379,8 +379,8 @@ export function useNow(): number {
 
 /**
  * Why the owner cannot now do what adds risk to the account at `address`, or `null`: its
- * data is out of date, as the header says, and the preview would be of another moment
- * (docs/ux/design-system.md). What lowers risk stays available.
+ * data is out of date, as the header says, and the preview would be of another moment. What
+ * lowers risk stays available.
  */
 export function useStaleReason(address: Address, i18n: Pick<I18n, "t">): string | null {
   return isStale(useAccount(address), useNow()) ? i18n.t("banner.stale.title") : null;

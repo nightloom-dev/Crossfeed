@@ -1,7 +1,6 @@
 /**
- * A transaction from the owner's click to its landing: simulate, have the wallet sign,
- * send, wait (`ballast-plan.md`, 8.4). The wallet is asked nothing if the simulation says
- * the transaction would fail.
+ * A transaction from the owner's click to its landing: simulate, have the wallet sign, send,
+ * wait. The wallet is asked nothing if the simulation says the transaction would fail.
  */
 import {
   BALLAST_PROGRAM_ADDRESS,

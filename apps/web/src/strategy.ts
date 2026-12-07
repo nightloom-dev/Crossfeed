@@ -1,12 +1,12 @@
 /**
- * Opening "JLP without SOL price" (`ballast-plan.md`, 9.1; `docs/ux/flows.md`, 4): the
- * template's shorts as orders on Phoenix. Collateral, loan and margin are the steps the
- * funds and loan screens already send (`funds.ts`).
+ * Opening "JLP without SOL price" at 1× (`jlp-1x` in `crates/ballast-backtest`): the template's
+ * shorts as orders on Phoenix. Collateral, loan and margin are the steps the funds and loan
+ * screens already send (`funds.ts`).
  *
- * A short is an immediate-or-cancel sell whose worst price is Phoenix's index price less
- * the account's slippage, rounded as the program's own reduction rounds it. Phoenix may
- * fill it in part: what is left is read back from Hawkeye, as the program reads it, and the
- * step asks only for the rest.
+ * A short is an immediate-or-cancel sell whose worst price is Phoenix's index price less the
+ * account's slippage, rounded as the program's own reduction rounds it. Phoenix may fill it in
+ * part: what is left is read back from Hawkeye, as the program reads it, and the step asks only
+ * for the rest.
  */
 import { Chain, freshIndexPrice, reductionLimit } from "@ballast/close-all";
 import type { Settings } from "@ballast/math";

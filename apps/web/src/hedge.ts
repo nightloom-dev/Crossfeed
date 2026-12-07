@@ -1,7 +1,7 @@
 /**
- * The hedge against JLP's crypto (`ballast-plan.md`, 9.1): which of the strategy's assets the
- * account can short at all, and what its shorts lack of the crypto its JLP holds. JLP's mix
- * changes, so the hedge drifts; the owner brings it back from the strategy's screen.
+ * The hedge against JLP's crypto: which of the strategy's assets the account can short at all,
+ * and what its shorts lack of the crypto its JLP holds. JLP's mix changes, so the hedge drifts;
+ * the owner brings it back from the strategy's screen.
  */
 import type { BallastAccount, PhoenixMarket, PhoenixMarketInfo } from "@ballast/sdk";
 import {
@@ -51,7 +51,7 @@ export function lotSizes(markets: ReadonlyMap<string, PhoenixMarketInfo>): PerAs
 export interface Rebalance {
   readonly target: PerAsset<bigint>;
   readonly add: PerAsset<bigint>;
-  /** Shorts larger than their asset in the JLP: the app doesn't reduce a short yet. */
+  /** Shorts larger than their asset in the JLP: the app doesn't make a short smaller. */
   readonly over: readonly Asset[];
   /** Assets the JLP holds that the account can't short. */
   readonly unhedgeable: readonly Asset[];

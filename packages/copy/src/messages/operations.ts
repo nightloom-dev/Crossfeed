@@ -37,16 +37,16 @@ export const operations = {
   },
   "strategy.glance.loan.label": { ru: "Заём в Kamino", en: "Kamino loan" },
   "account.yield.past.atOne.label": {
-    ru: "На ценах 2026 года, стратегия с плечом 1×, окна по 30 дней",
-    en: "On 2026’s prices, the strategy at 1×, 30-day windows",
+    ru: "На ценах 2026 года, стратегия с плечом 1×, окна по 90 дней",
+    en: "On 2026’s prices, the strategy at 1×, 90-day windows",
   },
   "strategy.glance.past.label": {
-    ru: "На ценах 2026 года, по 30 дней",
-    en: "On 2026’s prices, 30-day windows",
+    ru: "На ценах 2026 года, окна по 90 дней",
+    en: "On 2026’s prices, 90-day windows",
   },
   "strategy.glance.past.value": {
-    ru: "медиана +6,6\u00a0% годовых · худшие 30 дней −3,4\u00a0%",
-    en: "median +6.6% a year · worst 30 days −3.4%",
+    ru: "медиана +6,6\u00a0% годовых · худшее окно +4,4\u00a0% годовых",
+    en: "median +6.6% a year · worst window +4.4% a year",
   },
   "strategy.glance.example.note": {
     ru: "По условным ставкам вышло бы ≈\u00a0{rate} годовых. Это не прогноз: строка выше — то, что дали прошлые цены.",
@@ -82,8 +82,8 @@ export const operations = {
     en: "For the hedge’s margin the autopilot borrows up to debt load {load}. Beyond that it reduces the hedge.",
   },
   "strategy.hedgedJlp.backtest.body": {
-    ru: "На истории цен эта стратегия на 1× дала по медиане 6,6 % годовых в 30-дневных окнах, начавшихся в 2026 году (16,8 % в 2025-м и 42,3 % в 2024-м). Два окна из 30 закончились в минусе; худшее потеряло 3,4 % за свои 30 дней. Прошлое ничего не обещает.",
-    en: "On past prices this strategy at 1× earned a median of 6.6% a year over the 30-day windows that started in 2026 (16.8% in 2025, 42.3% in 2024). 2 of those 30 windows lost money; the worst lost 3.4% in its 30 days. The past promises nothing.",
+    ru: "На истории цен эта стратегия на 1× дала по медиане 6,6\u00a0% годовых в 90-дневных окнах, начавшихся в 2026 году (16,8\u00a0% в 2025-м и 42,3\u00a0% в 2024-м). Из всех 30 окон с 2024 по 2026 год в минусе закончились два; худшее потеряло 10,3\u00a0% стоимости счёта за свои 90 дней. Прошлое ничего не обещает.",
+    en: "On past prices this strategy at 1× earned a median of 6.6% a year over the 90-day windows that started in 2026 (16.8% in 2025, 42.3% in 2024). Of all 30 windows from 2024 to 2026, 2 lost money; the worst lost 10.3% of the account’s value in its 90 days. The past promises nothing.",
   },
   "strategy.open.notEmpty.body": {
     ru: "Стратегия открывается один раз, на пустом счёте. Чтобы вернуть хедж к составу JLP, пересоберите его; деньги добавляются в разделах «Средства» и «Заём».",

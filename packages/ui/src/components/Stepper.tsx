@@ -1,7 +1,7 @@
 /**
- * The steps of a multi-step operation (docs/ux/design-system.md, "Степпер многошаговой
- * операции"): "Step 2 of 5", each step with its status in words, and that every step can be
- * repeated and leaves the account safe. A step's new status is read politely.
+ * The steps of a multi-step operation: "Step 2 of 5", each step with its status in words, and
+ * that every step can be repeated and leaves the account safe. A step's new status is read
+ * politely.
  */
 import { type Ref, useEffect, useRef } from "react";
 import { useI18n } from "../i18n.js";

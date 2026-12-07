@@ -1741,7 +1741,7 @@ fieldset.owner-form-asks {
   margin: 0;
 }
 
-/* ---- The overview's first word when something is happening (principle 5) */
+/* ---- The overview's first word when something is happening: never hidden in a disclosure */
 
 /* On its tone's ground under a line of the tone, as a banner is. */
 .attention {

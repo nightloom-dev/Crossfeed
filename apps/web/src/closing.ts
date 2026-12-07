@@ -1,8 +1,8 @@
 /**
- * Closing everything from the site (ADR 0013; `docs/ux/flows.md`, 8): the page runs the
- * command line tool's own run (`scripts/close-all`), with the connected wallet in place of
- * the keypair file and the page in place of the terminal. One reading, one planner and one
- * order of steps for both ways out; the site adds no step of its own.
+ * Closing everything from the site (ADR 0013): the page runs the command line tool's own run
+ * (`scripts/close-all`), with the connected wallet in place of the keypair file and the page in
+ * place of the terminal. One reading, one planner and one order of steps for both ways out; the
+ * site adds no step of its own.
  *
  * The run asks before every transaction, and the wallet asks again. Nothing is kept between
  * runs: a new run resumes from what the chain shows.

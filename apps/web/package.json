@@ -2,7 +2,7 @@
   "name": "@ballast/web",
   "version": "0.0.0",
   "private": true,
-  "description": "The Ballast web app (ballast-plan.md, phase 8). Business logic comes from @ballast/sdk; the design system from @ballast/ui.",
+  "description": "The Ballast web app. Business logic comes from @ballast/sdk; the design system from @ballast/ui.",
   "type": "module",
   "scripts": {
     "dev": "vite",

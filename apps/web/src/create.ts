@@ -1,9 +1,9 @@
 /**
- * What creating an account takes (`/new`; `docs/ux/flows.md`, 3), a step a transaction: the
- * owner's account with its Kamino position; then the trading account Phoenix registers and
- * activates for it, in a transaction Phoenix's API builds, co-signs and sends; then
- * `open_phoenix`, which pins that account and the strategies' markets. Each step is read from
- * the chain, so one left half-way goes on where it stopped.
+ * What creating an account takes (`/new`), a step a transaction: the owner's account with its
+ * Kamino position; then the trading account Phoenix registers and activates for it, in a
+ * transaction Phoenix's API builds, co-signs and sends; then `open_phoenix`, which pins that
+ * account and the strategies' markets. Each step is read from the chain, so one left half-way
+ * goes on where it stopped.
  */
 import {
   BALLAST_PROGRAM_ADDRESS,

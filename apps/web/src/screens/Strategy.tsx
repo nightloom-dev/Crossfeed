@@ -1,9 +1,9 @@
 /**
- * `/account/{id}/strategy` (`docs/ux/flows.md`, 4): "JLP without SOL price" at 1×, opened on
- * an empty account. The owner says how much JLP goes in; the page shows the account as it
- * would be (headroom, value, yield by its parts, the loan and the shorts) and the risks,
- * then sends the opening a step a transaction, each signed apart: after any of them the
- * account is whole, and the owner can stop.
+ * `/account/{id}/strategy`: "JLP without SOL price" at 1×, opened on an empty account. The
+ * owner says how much JLP goes in; the page shows the account as it would be (headroom, value,
+ * yield by its parts, the loan and the shorts) and the risks, then sends the opening a step a
+ * transaction, each signed apart: after any of them the account is whole, and the owner can
+ * stop.
  */
 import { updateSettingsInstruction } from "@ballast/sdk";
 import {

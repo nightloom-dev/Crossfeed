@@ -1,7 +1,7 @@
 /**
- * «Проверь кошелёк» (`docs/ux/information-architecture.md`): the home page, with what the
- * product is and the address field, and the result. Read-only: it needs no wallet and no Ballast program. Its last card leads
- * on to creating an account.
+ * The wallet check: the home page, with what the product is and the address field, and the
+ * result. Read-only: it needs no wallet connected. A wallet that already owns an account is led
+ * to it; the result's last card leads on to creating one.
  */
 
 import { loadBallastMath } from "@ballast/math";

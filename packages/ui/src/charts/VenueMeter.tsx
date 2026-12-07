@@ -1,9 +1,9 @@
 /**
- * A venue's health scale (docs/ux/risk-visualization.md, "Здоровье площадок"): the status
- * in an icon, a word and a color, the metric as a number, the scale with the autopilot's
- * thresholds, liquidation always on the right and named there, the risky end from the
- * autopilot's threshold tinted, the value a mark on it, and the threshold in a sentence. For a
- * screen reader the scale is a meter whose value is said in words.
+ * A venue's health scale: the status in an icon, a word and a color, the metric as a number,
+ * the scale with the autopilot's thresholds, liquidation always on the right and named there,
+ * the risky end from the autopilot's threshold tinted, the value a mark on it, and the
+ * threshold in a sentence. For a screen reader the scale is a meter whose value is said in
+ * words.
  */
 
 import { AutopilotActing, HealthBadge } from "../components/Status.js";
