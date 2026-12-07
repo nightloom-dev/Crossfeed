@@ -6,7 +6,7 @@ import { usePrototype } from "../app/context.js";
 import type { I18n } from "../app/i18n.js";
 import { formatRoute, type Route, type Screen } from "../app/route.js";
 
-/** The top bar on a wide screen (docs/ux/information-architecture.md, "Навигация"). */
+/** The top bar on a wide screen. */
 export const TOP_NAV = ["overview", "strategies", "trade", "autopilot", "history"] as const;
 
 /** The bottom bar on a phone: five items, the history under "More". */

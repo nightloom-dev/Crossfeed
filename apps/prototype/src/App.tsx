@@ -3,8 +3,8 @@
  * and its health, the banners, the screen, and the bottom bar on a phone.
  *
  * Each navigation moves focus to the new screen's heading, or to the section the address
- * names, so a screen reader starts reading there (docs/ux/accessibility.md, "Фокус"). The
- * first load leaves focus where the browser puts it.
+ * names, so a screen reader starts reading there. The first load leaves focus where the
+ * browser puts it.
  */
 
 import { AnnouncerProvider, LiveRegions, useBarHeight } from "@ballast/ui";
@@ -29,7 +29,8 @@ export function App() {
   const { state } = useCurrent();
   const header = useRef<HTMLElement>(null);
 
-  // While a venue liquidates, the tab's title says so first (docs/ux/accessibility.md).
+  // While a venue liquidates, the tab's title says so first: it shows in a background tab
+  // and is the first thing a screen reader reads.
   const liquidating = state?.health === "liquidating";
   useEffect(() => {
     const title = `${screenTitle(route.screen, i18n)} — ${i18n.p("title.suffix")}`;

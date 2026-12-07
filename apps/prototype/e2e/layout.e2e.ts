@@ -79,8 +79,8 @@ test.describe("the check itself", () => {
   });
 });
 
-// The first screen says what needs the owner and what to do (docs/ux/information-architecture.md,
-// "Обзор счёта"): the line on a sharp move, and what the autopilot suggests with "Do it".
+// The overview's first screen says what needs the owner and what to do: the line on a sharp
+// move, and what the autopilot suggests with "Do it".
 for (const [device, viewport] of WIDTHS) {
   for (const lang of LOCALES) {
     test(`on ${device}, ${lang}, what needs the owner is on the first screen`, async ({ page }) => {

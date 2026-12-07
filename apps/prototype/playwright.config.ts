@@ -1,8 +1,8 @@
 /**
- * The prototype's checks in a real browser (docs/ux/accessibility.md, "Как проверяем"):
- * axe-core against WCAG A and AA, and what axe can't see — layout down to 320 px, the
- * keyboard and focus, target sizes, reduced motion and contrast themes; and the build as
- * one file, opened from disk. `make ux-check` runs them, on every PR too.
+ * The prototype's checks in a real browser: axe-core against WCAG A and AA, and what axe
+ * can't see — layout down to 320 px, the keyboard and focus, target sizes, reduced motion
+ * and contrast themes; and the build as one file, opened from disk. `make ux-check` runs
+ * them, on every PR too.
  *
  * They run against the production build, served by `vite preview`, in Chromium.
  */

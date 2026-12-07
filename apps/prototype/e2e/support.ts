@@ -125,7 +125,7 @@ export async function settle(page: Page): Promise<void> {
   );
 }
 
-/** The WCAG 2.0, 2.1 and 2.2 rules of levels A and AA (docs/ux/accessibility.md). */
+/** The WCAG 2.0, 2.1 and 2.2 rules of levels A and AA, by their axe-core tags. */
 const WCAG_A_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 type Violation = Awaited<ReturnType<AxeBuilder["analyze"]>>["violations"][number];

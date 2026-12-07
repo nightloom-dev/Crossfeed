@@ -1,8 +1,8 @@
 /**
- * Contrast themes (docs/ux/accessibility.md, "Режимы отображения"): in a Windows contrast
- * theme the system paints with a few colors of its own and drops backgrounds and shadows.
- * Chromium emulates a light one and a dark one. On every screen of every scenario, and in
- * every state a session passes through:
+ * Contrast themes (`forced-colors: active`): in a Windows contrast theme the system paints
+ * with a few colors of its own and drops backgrounds and shadows. Chromium emulates a light
+ * one and a dark one. On every screen of every scenario, and in every state a session
+ * passes through:
  *
  * - nothing paints in a color of its own, so the person's theme holds everywhere;
  * - text, icons and chart marks stand out from what is behind them;

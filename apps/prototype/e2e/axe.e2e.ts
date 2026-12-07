@@ -1,9 +1,8 @@
 /**
- * axe-core against the WCAG 2.x rules of levels A and AA (docs/ux/accessibility.md, "Как
- * проверяем"): every screen of every scenario, unfolded, in both themes and both
- * languages; then the states a session passes through — banners, the confirmation
- * dialogs, a signature awaited and refused, a change pending, "close everything" running
- * and done.
+ * axe-core against the WCAG 2.x rules of levels A and AA: every screen of every scenario,
+ * unfolded, in both themes and both languages; then the states a session passes through —
+ * banners, the confirmation dialogs, a signature awaited and refused, a change pending,
+ * "close everything" running and done.
  */
 import {
   expect,
