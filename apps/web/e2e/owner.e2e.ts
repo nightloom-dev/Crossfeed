@@ -11,11 +11,22 @@ import {
   getTransactionDecoder,
 } from "@solana/kit";
 import {
+  associatedTokenAddress,
   BALLAST_PROGRAM_ADDRESS,
+  JLP_MINT,
   PHOENIX_ETERNAL_ADDRESS,
   PHOENIX_ORDERBOOKS,
+  USDC_MINT,
 } from "../../../packages/sdk/src/index.js";
-import { accountVector, type Chain, OWNER, ownerChain, STRANGER, type Stored } from "./chain.js";
+import {
+  accountVector,
+  type Chain,
+  OWNER,
+  ownerChain,
+  STRANGER,
+  type Stored,
+  tokens,
+} from "./chain.js";
 import {
   connectWallet,
   ONBOARDER,
@@ -326,6 +337,72 @@ test("the owner closes everything step by step: the command line tool's run, ask
   await expect(page.getByText(/the account is no longer hedged/u)).toBeVisible();
   await expect(page.getByRole("button", { name: "Continue closing" })).toBeVisible();
   expect(await signaturesAsked(page)).toBe(1);
+  expect(served.sent).toHaveLength(1);
+});
+
+test("an account left with only tokens of its own closes them too: the step is on the list, with its button", async ({
+  page,
+}) => {
+  // No position and no loan, as after an earlier run: 0.7 JLP and a few millionths of a USDC
+  // in the account's own token accounts. The estimate lists no step for them; the tool has one.
+  const leftovers = await ownerChain(0n, false, 25n);
+  const accounts = leftovers.accounts as Map<Address, Stored>;
+  const [jlp, usdc] = await Promise.all([
+    associatedTokenAddress(leftovers.account, JLP_MINT),
+    associatedTokenAddress(leftovers.account, USDC_MINT),
+  ]);
+  accounts.set(jlp, tokens(700_000n, JLP_MINT, leftovers.account));
+  const served = await serve(page, leftovers);
+  served.afterSend = () => {
+    accounts.delete(jlp);
+    accounts.delete(usdc);
+  };
+  await connectWallet(page, OWNER);
+  await open(page, `/account/${leftovers.account}/close`);
+  await page.getByRole("button", { name: "Start closing" }).click();
+
+  // The tool's last phase is a step of the list, numbered after the others, and asked there.
+  const now = page.locator(".close-steps li[aria-current='step']");
+  await expect(now).toContainText("Send remaining balances to your wallet");
+  await expect(page.locator(".close-steps li")).toHaveCount(4);
+  await expect(page.getByText("Waiting for you: sign step 4.")).toBeVisible();
+  await now.getByRole("button", { name: "Sign step 4" }).click();
+  await sign(page);
+
+  await expect(page.getByRole("heading", { name: "Everything is closed" })).toBeVisible();
+  await expect(page.locator(".close-steps li").nth(3).locator(".tx-ref")).toBeVisible();
+  expect(served.sent).toHaveLength(1);
+  expect(await signaturesAsked(page)).toBe(1);
+});
+
+test("a transaction of a phase with no step on the list is asked about in the run's card", async ({
+  page,
+}) => {
+  // The autopilot's withdrawal waits: closing finishes it first, and the list has no step for it.
+  const withdrawing = await ownerChain();
+  (withdrawing.accounts as Map<Address, Stored>).set(
+    withdrawing.account,
+    accountVector("a withdrawal the autopilot asked for"),
+  );
+  const served = await serve(page, withdrawing);
+  await connectWallet(page, OWNER);
+  await open(page, `/account/${withdrawing.account}/close`);
+  await page.getByRole("button", { name: "Start closing" }).click();
+
+  const run = page.locator(".card-close-run");
+  await expect(run.getByText("The next transaction is ready. Sign it?")).toBeVisible();
+  await expect(page.locator(".close-steps li[aria-current='step']")).toHaveCount(0);
+  const yes = run.getByRole("button", { name: "Yes, continue" });
+  await expect(yes).toBeFocused();
+  await expectAccessible(page);
+  await yes.click();
+  await expect(run.getByText("Confirm the next transaction in your wallet.")).toBeVisible();
+  await sign(page);
+  await page.getByRole("button", { name: "Technical details" }).click();
+  await expect(page.getByRole("log", { name: "Closing progress" })).toContainText(
+    "The next transaction (autopilot)",
+  );
+  await expect(page.getByRole("log", { name: "Closing progress" })).toContainText("Landed");
   expect(served.sent).toHaveLength(1);
 });
 

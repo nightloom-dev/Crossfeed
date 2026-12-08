@@ -763,6 +763,14 @@ export const operations = {
     ru: "Подпись отменена. Ничего не изменилось: шаг {number} всё ещё ждёт.",
     en: "Signature cancelled. Nothing changed: step {number} is still waiting.",
   },
+  "closeAll.run.ask.unlisted": {
+    ru: "Следующая транзакция готова. Подписать её?",
+    en: "The next transaction is ready. Sign it?",
+  },
+  "closeAll.run.signing.unlisted": {
+    ru: "Подтвердите следующую транзакцию в кошельке.",
+    en: "Confirm the next transaction in your wallet.",
+  },
   "closeAll.run.working": { ru: "Идёт закрытие", en: "Closing in progress" },
   "closeAll.run.yes.button": { ru: "Да, продолжить", en: "Yes, continue" },
   "closeAll.run.no.button": { ru: "Остановиться здесь", en: "Stop here" },
@@ -832,6 +840,10 @@ export const operations = {
   "closeAll.step.sweep": {
     ru: "Перевести остатки на кошелёк",
     en: "Send remaining balances to your wallet",
+  },
+  "closeAll.step.sweep.tool.detail": {
+    ru: "Всё, что осталось на счёте: токены, рента его токен-аккаунтов и SOL сверх ренты",
+    en: "Whatever the account still holds: tokens, its token accounts’ rent and SOL above rent",
   },
   "closeAll.queued.body": {
     ru: "Заявка в очереди Phoenix. Выплату сделает Phoenix, когда очередь дойдёт до неё. Страницу можно закрыть.",
