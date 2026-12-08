@@ -1,17 +1,17 @@
-//! The strategies of the first wave (`ballast-plan.md`, phase 9) as the backtest opens
-//! them, with the default settings the scenario tests check.
+//! The strategies as the backtest opens them, with the default settings the scenario tests
+//! check.
 //!
-//! - **9.1 "JLP without SOL price"**: JLP in Kamino's JLP market, the shorts of its SOL,
-//!   ETH and BTC on Phoenix; 1× or 2× ([`jlp`]).
-//! - **9.2 "Trading account"**: collateral in Kamino and positions of the owner's choice
-//!   on Phoenix, with margin borrowed as it is needed ([`trading`]). It has no template
-//!   of positions, so the tests take a few typical ones.
-//! - **9.3 "LST yield without SOL price"**: JitoSOL in Kamino's main market and a short
-//!   of its SOL on Phoenix ([`lst`]).
+//! - **"JLP without SOL price"**: JLP in Kamino's JLP market, the shorts of its SOL, ETH and
+//!   BTC on Phoenix; 1× or 2× ([`jlp`]).
+//! - **"Trading account"**: collateral in Kamino and positions of the owner's choice on
+//!   Phoenix, with margin borrowed as it is needed ([`trading`]). It has no template of
+//!   positions, so the tests take a few typical ones.
+//! - **"LST yield without SOL price"**: JitoSOL in Kamino's main market and a short of its
+//!   SOL on Phoenix ([`lst`]).
 //!
-//! The program opens only Kamino's JLP market (`open_kamino` pins it), so 9.3, and 9.2
-//! with JitoSOL or USDC as collateral, need a change to the program first
-//! ([`Collateral::opens_today`]).
+//! The program opens only Kamino's JLP market (`open_kamino` pins it), so the LST strategy,
+//! and a trading account with JitoSOL or USDC as collateral, need a change to the program
+//! first ([`Collateral::opens_today`]).
 
 use ballast_math::{Bps, DeleverageOrder, LendingBand, Mode, Settings, TradingBand, Usd};
 
@@ -114,8 +114,6 @@ pub struct Strategy {
     pub key: &'static str,
     /// What it is.
     pub name: &'static str,
-    /// The plan's item: 9.1, 9.2 or 9.3.
-    pub item: &'static str,
     /// The collateral on Kamino.
     pub collateral: Collateral,
     /// How it opens.
@@ -245,7 +243,7 @@ pub const fn settings(cap: Bps) -> Settings {
     }
 }
 
-/// 9.1 "JLP without SOL price" at `leverage` (1× or 2×, in basis points): the borrow cap
+/// "JLP without SOL price" at `leverage` (1× or 2×, in basis points): the borrow cap
 /// is 50% LTV at 1× and 75% at 2×, which opens at 61–64%
 /// (`docs/research/backtest.md`).
 #[must_use]
@@ -258,7 +256,6 @@ pub const fn jlp(leverage: Bps) -> Strategy {
         } else {
             "JLP without SOL price, 1×"
         },
-        item: "9.1",
         collateral: Collateral::Jlp,
         opening: Opening {
             capital: CAPITAL,
@@ -274,13 +271,12 @@ pub const fn jlp(leverage: Bps) -> Strategy {
     }
 }
 
-/// 9.3 "LST yield without SOL price": JitoSOL at 1× and a short of all its SOL.
+/// "LST yield without SOL price": JitoSOL at 1× and a short of all its SOL.
 #[must_use]
 pub const fn lst() -> Strategy {
     Strategy {
         key: "lst",
         name: "JitoSOL without SOL price",
-        item: "9.3",
         collateral: Collateral::JitoSol,
         opening: Opening {
             capital: CAPITAL,
@@ -292,7 +288,7 @@ pub const fn lst() -> Strategy {
     }
 }
 
-/// 9.2 "Trading account" with `collateral` and positions of `exposure` (notional per
+/// A trading account with `collateral` and positions of `exposure` (notional per
 /// asset in basis points of the capital, positive long).
 #[must_use]
 pub const fn trading(
@@ -304,7 +300,6 @@ pub const fn trading(
     Strategy {
         key,
         name,
-        item: "9.2",
         collateral,
         opening: Opening {
             capital: CAPITAL,
@@ -325,8 +320,9 @@ const fn sol(share: i64) -> PerAsset<i64> {
     }
 }
 
-/// The strategies the scenario tests replay, with their default settings: 9.1 at 1× and
-/// 2×, 9.3, and four trading accounts whose positions are worth the capital or twice it.
+/// The strategies the scenario tests replay, with their default settings: JLP without SOL
+/// price at 1× and 2×, the LST strategy, and four trading accounts whose positions are worth
+/// the capital or twice it.
 pub const STRATEGIES: [Strategy; 7] = [
     jlp(Bps::ONE),
     jlp(Bps::new(20_000)),

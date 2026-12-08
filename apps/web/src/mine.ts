@@ -34,7 +34,7 @@ function lookUp(owner: Address): Promise<Address | null> {
   if (kept !== undefined) {
     return kept;
   }
-  // ponytail: the owner's first account; a choice at /accounts when owners have several.
+  // Known limit: the owner's first account only. If owners have several, they need a choice.
   const lookup = findOwnerAccounts(rpc, owner).then(
     ([account]) => account ?? null,
     () => null,

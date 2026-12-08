@@ -1,12 +1,11 @@
 /**
- * Help (docs/ux/information-architecture.md, «Справка»): how the autopilot works, the risks,
- * the fees, the glossary, what is real, the way out without this site, and the program.
+ * Help: the program and how to check it, what the site shows, how the autopilot works, the
+ * risks, the fees, the way out without this site, how to report a problem, and the glossary.
  * Every line states what the repository's code and documents state; none promises.
  */
 import { type MessageKey, TERM_IDS } from "@ballast/copy";
 import { BALLAST_PROGRAM_ADDRESS } from "@ballast/sdk";
 import { useI18n } from "@ballast/ui";
-import { LIVE } from "../rpc.js";
 import { ISSUES, REPOSITORY } from "../shell.js";
 import { Title } from "./parts.js";
 
@@ -32,17 +31,19 @@ export function Risks() {
 
 /** The sections, in the order of the page: the name in the address, the title, the lines. */
 const SECTIONS = [
-  // What is real comes first: it is what a visitor must know before trusting the rest.
+  // The program comes first: its address and who can change it are what a visitor must know
+  // before trusting the rest.
   [
-    "real",
-    "help.whatIsReal.title",
+    "program",
+    "help.program.title",
     [
-      "help.whatIsReal.program.body",
-      "help.whatIsReal.check.body",
-      "help.whatIsReal.model.body",
-      "help.whatIsReal.audit.body",
+      "help.program.upgrade.body",
+      "help.program.code.body",
+      "help.program.tests.body",
+      "help.program.nightly.body",
     ],
   ],
+  ["site", "help.site.title", ["help.site.check.body", "help.site.model.body"]],
   [
     "autopilot",
     "help.howAutopilotWorks.title",
@@ -70,17 +71,14 @@ const SECTIONS = [
   [
     "exit",
     "help.closeWithoutUs.title",
-    ["help.closeWithoutUs.tool.body", "help.closeWithoutUs.needs.body"],
+    [
+      "help.closeWithoutUs.tool.body",
+      "help.closeWithoutUs.commands.body",
+      "help.closeWithoutUs.needs.body",
+    ],
   ],
-  ["program", "help.program.title", ["help.program.pending.body"]],
   ["report", "help.report.title", ["help.report.code.body", "help.report.phrase.body"]],
 ] as const satisfies readonly (readonly [string, MessageKey, readonly MessageKey[]])[];
-
-/** What the help says instead once the program is live (`VITE_LIVE=1`). */
-const LIVE_LINES: Readonly<Partial<Record<MessageKey, MessageKey>>> = {
-  "help.whatIsReal.program.body": "help.whatIsReal.program.live.body",
-  "help.program.pending.body": "help.program.live.body",
-};
 
 const GLOSSARY = "glossary";
 
@@ -105,15 +103,11 @@ export function Help() {
       {SECTIONS.map(([id, title, lines]) => (
         <section key={id} id={id} className="help-section">
           <h2>{i18n.t(title)}</h2>
-          <ul className="help-lines">
-            {lines.map((line) => (
-              <li key={line}>{i18n.t(LIVE ? (LIVE_LINES[line] ?? line) : line)}</li>
-            ))}
-          </ul>
-          {LIVE && id === "program" ? (
+          {id === "program" ? (
             // The official address in full: a visitor compares it with what their wallet shows,
             // and sees on Solscan that it is deployed and who may upgrade it.
             <>
+              <p>{i18n.t("help.program.address.body")}</p>
               <p className="help-address">{BALLAST_PROGRAM_ADDRESS}</p>
               <p>
                 <a
@@ -126,7 +120,12 @@ export function Help() {
               </p>
             </>
           ) : null}
-          {id === "exit" ? (
+          <ul className="help-lines">
+            {lines.map((line) => (
+              <li key={line}>{i18n.t(line)}</li>
+            ))}
+          </ul>
+          {id === "program" || id === "exit" ? (
             <p>
               <a href={REPOSITORY} rel="noreferrer">
                 {i18n.t("footer.code")}

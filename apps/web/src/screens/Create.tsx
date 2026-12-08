@@ -12,7 +12,7 @@ import { problemOf, useTransaction } from "../tx.js";
 import { useWallet } from "../wallet.js";
 import { FEE_BOUND, ProblemCard, Report, SigningNote, TxLink } from "./fundsParts.js";
 import { Risks } from "./Help.js";
-import { type Go, PreviewNote, ReadError, Reading, Title, useFocusedHeading } from "./parts.js";
+import { type Go, ReadError, Reading, Title, useFocusedHeading } from "./parts.js";
 
 const SOL_DECIMALS = 9;
 
@@ -35,7 +35,6 @@ export function Create({ go }: { readonly go: Go }) {
   return (
     <>
       <Title>{i18n.t("create.title")}</Title>
-      <PreviewNote />
       {owner === null || state.status === "loading" ? (
         <Reading>{i18n.t("create.loading")}</Reading>
       ) : state.status === "error" ? (

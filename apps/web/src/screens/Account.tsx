@@ -1,8 +1,7 @@
 /**
- * An account's overview (docs/ux/information-architecture.md, «Обзор счёта»): headroom, net
- * value and yield, the autopilot, where the money is and the venues' health, from the
- * account as the chain has it. View only: an account's data is public, and acting on it
- * needs its owner's wallet.
+ * An account's overview: headroom, net value and yield, the autopilot, where the money is and
+ * the venues' health, from the account as the chain has it. View only: an account's data is
+ * public, and acting on it needs its owner's wallet.
  */
 import type { Settings } from "@ballast/math";
 import type { ActionRecord, State } from "@ballast/sdk/risk";
@@ -444,7 +443,7 @@ function Overview({
                       }),
                     }
                   : openStrategy === null
-                    ? // The example's rates beside what real prices gave: the home page's 6.6%.
+                    ? // The example's rates beside what past prices gave the strategy at 1×.
                       {
                         past: {
                           label: i18n.t("account.yield.past.atOne.label"),
@@ -502,7 +501,7 @@ function Overview({
 
 /**
  * A hedge that drifted from JLP's mix, at the top of the overview: the one thing on it that
- * waits for the owner, with what to do about it (principle 12). The hedge's card has the detail.
+ * waits for the owner, with what to do about it. The hedge's card has the detail.
  */
 function HedgeAttention({
   state,

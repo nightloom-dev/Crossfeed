@@ -151,7 +151,7 @@ impl From<Account> for Entry {
 }
 
 /// Rent per byte of an account, its 128 bytes of overhead included: mainnet's rate on
-/// 2026-12-03 (journal, "Phoenix: trader on the fork").
+/// 2026-12-03 (`docs/research/phoenix.md`, section 2.7).
 pub const RENT_PER_BYTE: u64 = 5_080;
 
 /// The runtime on the host: a clock frozen at one moment, mainnet's rent, the Solana SDK's

@@ -1,7 +1,7 @@
 /**
  * The glossary's rules: what each term is called in code, and what the interface never
  * calls it. Names and definitions are messages (`messages/glossary.ts`); tests check
- * every message against these rules, and generate `docs/ux/glossary.md` from both.
+ * every message against these rules. A comment above a term says why its rules are so.
  */
 import type { Locale } from "./locale.js";
 import type { glossary } from "./messages/glossary.js";
@@ -14,8 +14,8 @@ export type TermId = TermIdOf<keyof typeof glossary>;
 /** What the glossary knows about a term besides its name and definition. */
 export interface TermRules {
   /**
-   * The concept's name in code, as the code or `ballast-tech.md` has it, so code and
-   * interface can be read side by side. Code not written yet takes this name.
+   * The concept's name in code, so code and interface can be read side by side. New code
+   * for the concept takes this name.
    */
   readonly code?: string;
   /**
@@ -24,57 +24,56 @@ export interface TermRules {
    * matches `буфера`, `безопасн* зон*` matches `безопасной зоны`).
    */
   readonly avoid?: Readonly<Partial<Record<Locale, readonly string[]>>>;
-  /** Why, for the generated glossary page. Russian, like the rest of `docs/ux`. */
-  readonly note?: string;
 }
 
 /** Every term's rules. A term without rules still needs an entry, so none is forgotten. */
 export const TERMS: Readonly<Record<TermId, TermRules>> = {
+  // "Account" is ours alone; the venues' and Solana's accounts are «аккаунты» in Russian.
+  // Internal names (PDA, obligation) appear only under "Technical details".
   account: {
     code: "BallastAccount",
     avoid: { ru: ["PDA", "obligation*", "облигаци*"], en: ["PDA", "obligation*"] },
-    note: "Счёт — только наш. Аккаунтами называем аккаунты площадок и Solana. Внутренние имена (PDA, obligation) — только в «Технических подробностях».",
   },
   wallet: { code: "owner" },
   venue: { code: "venue" },
+  // Phoenix's equity is the capital on that venue alone; the whole account's is its net value.
   netValue: {
     avoid: { ru: ["эквити"], en: ["equity"] },
-    note: "У Phoenix equity — это капитал на площадке. Чтобы не путать, для всего счёта говорим «капитал».",
   },
+  // The product's main number: one name everywhere, or a reader takes it for several numbers.
   headroom: {
     code: "headroom",
     avoid: {
       ru: ["буфер*", "безопасн* зон*", "запас прочности"],
       en: ["runway", "buffer*", "safety zone*", "cushion*"],
     },
-    note: "Главная цифра продукта. Одно имя везде, иначе человек решит, что это разные числа.",
   },
+  // Crossfeed has no single health factor: health is one of four levels the decision rule gives.
   health: {
     avoid: { ru: ["health factor", "хелс*", "фактор здоровья"], en: ["health factor"] },
-    note: "У Crossfeed нет одного «health factor»: здоровье — это уровень из четырёх, его выводит правило решений.",
   },
+  // In lending protocols, utilization is the pool's load, not a borrower's.
   debtLoad: {
     code: "LendingHealth: debt ÷ liquidation_debt",
     avoid: { ru: ["утилизаци*"], en: ["utilization"] },
-    note: "«Утилизация» в кредитных протоколах — загрузка пула, а не займа пользователя.",
   },
+  // Exchanges often mean the inverse by margin ratio (requirement ÷ capital).
   marginLevel: {
     code: "TradingHealth: equity ÷ maintenance",
     avoid: { ru: ["маржин-рейт*", "коэффициент маржи"], en: ["margin ratio"] },
-    note: "У бирж margin ratio часто означает обратную величину (требование ÷ капитал). Не используем, чтобы не путать.",
   },
   margin: {},
   maintenanceMargin: { code: "maintenance" },
   collateral: {},
+  // The Russian norm is «заём» (and «займа», «займом»); where it fits, «долг» is better.
   debt: {
     code: "debt",
     avoid: { ru: ["займ", "заем"] },
-    note: "Нормативно — «заём» (и «займа», «займом»). Где можно, говорим «долг».",
   },
+  // The autopilot is deterministic rules in the program: neither AI nor a server of ours.
   autopilot: {
     code: "decide(), protect_*, return_excess, deleverage",
     avoid: { ru: ["робот*", "ИИ"], en: ["robot*", "AI"] },
-    note: "Автопилот — детерминированные правила в программе, а не ИИ и не наш сервер.",
   },
   bot: {
     code: "keeper",
@@ -89,27 +88,28 @@ export const TERMS: Readonly<Record<TermId, TermRules>> = {
     code: "DeleverageOrder",
     avoid: { ru: ["делеверидж*", "делевередж*"], en: ["deleverag*"] },
   },
+  // The mechanism is a time lock; what the owner needs is that the change comes later and can
+  // be cancelled until then.
   pendingChange: {
     code: "pending_settings",
     avoid: { ru: ["таймлок*"], en: ["timelock*", "time lock*"] },
-    note: "Механизм — таймлок, но человеку важно другое: изменение вступит позже, и его можно отменить.",
   },
+  // «Всё» with «ё»: «закрыть все» reads as "close all positions", and the whole account closes.
   closeEverything: {
     code: "close_*",
     avoid: { ru: ["закрыть все"], en: ["close all"] },
-    note: "«Всё» — с «ё»: «закрыть все» читается как «закрыть все позиции», а закрывается весь счёт.",
   },
-  strategy: {
-    note: "В SDK стратегия — шаблон: инструкции открытия и настройки автопилота по умолчанию. В программе стратегий нет, есть только счёт.",
-  },
+  // In the SDK a strategy is a template: the instructions that open it and the autopilot's
+  // default settings. The program has no strategies, only the account.
+  strategy: {},
   hedge: {},
+  // Russian text writes «фандинг» in Cyrillic.
   funding: {
     avoid: { ru: ["funding"] },
-    note: "В русском тексте — «фандинг» кириллицей.",
   },
+  // A rate a year, always net of costs, without abbreviations that are computed differently.
   netYield: {
     avoid: { ru: ["APY", "APR"], en: ["APY", "APR"] },
-    note: "Пишем «годовых» и всегда за вычетом расходов, без аббревиатур, которые считают по-разному.",
   },
   liquidation: {},
   withdrawalQueue: {},

@@ -1,6 +1,6 @@
-//! What each instruction costs as its sender sends it (plan 2.6), on the program's SBF build
-//! beside the venues' mainnet binaries: the compute units it uses, and the bytes of its
-//! transaction of the 1,232 a packet carries.
+//! What each instruction costs as its sender sends it, on the program's SBF build beside the
+//! venues' mainnet binaries: the compute units it uses, and the bytes of its transaction of
+//! the 1,232 a packet carries.
 //!
 //! The other tests of this binary are the scenarios. The account's helpers (`account.rs`)
 //! send each transaction as its sender's client builds it: an owner's is v0 with no lookup

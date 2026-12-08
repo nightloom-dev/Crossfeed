@@ -80,7 +80,7 @@ pub enum Reserve {
     /// USDC in Kamino's main market: what the strategies on JitoSOL and USDC borrow, and
     /// the collateral of the trading account on USDC.
     MainUsdc,
-    /// JitoSOL in the main market: 9.3's collateral.
+    /// JitoSOL in the main market: the LST strategy's collateral.
     MainJitoSol,
     /// SOL in the main market, against which JitoSOL's price in SOL was read.
     MainSol,

@@ -1,8 +1,8 @@
 /**
- * Reduced motion (docs/ux/design-system.md, "Слои, тени, движение"): when the system asks
- * for less motion, every duration is 0, nothing is animated at any moment — a card
- * opening, a hover, a dialog appearing, a signature awaited — and the spinner gives way to
- * a still "…". Without the request the same moments do move, so the check can see motion.
+ * Reduced motion (`prefers-reduced-motion: reduce`): when the system asks for less motion,
+ * every duration is 0, nothing is animated at any moment — a card opening, a hover, a
+ * dialog appearing, a signature awaited — and the spinner gives way to a still "…". Without
+ * the request the same moments do move, so the check can see motion.
  */
 import type { Page } from "@playwright/test";
 import { expect, open, SCREENS, test } from "./support.js";

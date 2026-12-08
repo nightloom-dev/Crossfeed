@@ -1,7 +1,6 @@
-//! The yield backtest: every strategy of phase 9 held through 2024–2026, earning Kamino's
-//! interest, Binance's funding and its collateral's own yield, as a Markdown report.
-//! What the numbers mean, the method and its limits are in
-//! `docs/research/yield-backtest.md`.
+//! The yield backtest: every strategy held through 2024–2026, earning Kamino's interest,
+//! Binance's funding and its collateral's own yield, as a Markdown report. What the numbers
+//! mean, the method and its limits are in `docs/research/yield-backtest.md`.
 
 use std::path::Path;
 use std::time::Instant;
@@ -160,7 +159,6 @@ fn strategies() -> String {
             let (held, borrowed) = strategy.collateral.reserves();
             vec![
                 format!("{} ({})", strategy.name, strategy.key),
-                strategy.item.to_owned(),
                 format!(
                     "{} at {}",
                     strategy.collateral.name(),
@@ -178,7 +176,6 @@ fn strategies() -> String {
         table(
             &[
                 "Strategy",
-                "Plan",
                 "Collateral on Kamino",
                 "Positions on Phoenix",
                 "Kamino reserves: collateral / debt",

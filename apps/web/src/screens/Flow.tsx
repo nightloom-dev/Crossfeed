@@ -1,11 +1,11 @@
 /**
  * How money moves between the two venues, on the home page: a field of streamlines a visitor
- * operates (docs/ux/design-system.md, «Поле линий»). A price move pushes the venues opposite
- * ways; the lines run from the venue that gains room to the venue that runs short. Each venue
- * says what it holds and which of the two it is now, and the words over the drawing say what
- * Crossfeed does, so the first screen explains itself. Until a visitor takes the price it
- * moves by itself, from a fall to a rise and back, so the drawing shows both before anything
- * is touched. A drawing, not numbers of any account.
+ * operates. A price move pushes the venues opposite ways; the lines run from the venue that
+ * gains room to the venue that runs short. Each venue says what it holds and which of the two
+ * it is now, and the words over the drawing say what Crossfeed does, so the first screen
+ * explains itself. Until a visitor takes the price it moves by itself, from a fall to a rise
+ * and back, so the drawing shows both before anything is touched. A drawing, not numbers of any
+ * account.
  */
 import { Button, moveValueText, useI18n } from "@ballast/ui";
 import { type PointerEvent, type RefObject, useEffect, useId, useRef, useState } from "react";

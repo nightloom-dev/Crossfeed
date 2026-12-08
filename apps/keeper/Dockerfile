@@ -1,4 +1,4 @@
-# Ballast's keeper as a container (ballast-plan.md, 5.6; apps/keeper/README.md, "Container").
+# Ballast's keeper as a container (apps/keeper/README.md, "Container").
 # Build it from the repository's root with `make keeper-image`, or:
 #
 #   docker build -f apps/keeper/Dockerfile -t ballast-keeper:local .

@@ -1,7 +1,6 @@
 /**
- * A card (docs/ux/design-system.md, "Карточка"): a titled block of the overview. A
- * collapsible card is closed until asked for, unless what it holds is a warning:
- * warnings never hide in a disclosure (principle 5).
+ * A card: a titled block of the overview. A collapsible card is closed until asked for, unless
+ * what it holds is a warning: warnings never hide in a disclosure.
  */
 import { type ReactNode, useId, useState } from "react";
 import { Icon } from "./Icon.js";

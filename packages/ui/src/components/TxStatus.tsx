@@ -1,7 +1,4 @@
-/**
- * A transaction's status under the action that sent it (docs/ux/design-system.md, «Статус
- * транзакции»).
- */
+/** A transaction's status under the action that sent it. */
 import { useI18n } from "../i18n.js";
 import { Icon } from "./Icon.js";
 import { Spinner } from "./Status.js";

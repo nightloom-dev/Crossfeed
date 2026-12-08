@@ -49,8 +49,8 @@ thiserror = "2.0.21"
 wincode = "0.6.3"
 
 [dev-dependencies]
-# The strategies of the first wave as the backtest opens them, with their default settings, and
-# JLP's measured weights: the scenarios open the same accounts on the fork (plan 3.6).
+# The strategies as the backtest opens them, with their default settings, and JLP's measured
+# weights: the scenarios open the same accounts on the fork (`tests/deployed/scenarios.rs`).
 ballast-backtest = { path = "../crates/ballast-backtest" }
 # The rule the autopilot's remedies run: a remedy's event gives it what the decision read.
 ballast-math = { path = "../crates/ballast-math" }

@@ -1,10 +1,10 @@
 /**
- * Choosing one of a few options (docs/ux/design-system.md, "Переключатель вариантов"):
- * native radio buttons in a fieldset, so arrows move the choice and the group has a name.
- * The chosen option has a tint, the accent's text and a check: never color alone.
+ * Choosing one of a few options: native radio buttons in a fieldset, so arrows move the choice
+ * and the group has a name. The chosen option has a tint, the accent's text and a check: never
+ * color alone.
  *
- * Choosing only chooses. Whatever the choice starts, such as signing a new mode, waits
- * for a button (WCAG 3.2.2).
+ * Choosing only chooses. Whatever the choice starts, such as signing a new mode, waits for a
+ * button (WCAG 3.2.2).
  */
 import { useId } from "react";
 import { Icon } from "./Icon.js";

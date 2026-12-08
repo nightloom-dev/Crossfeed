@@ -1,6 +1,6 @@
 /**
- * axe-core against the WCAG 2.x rules of levels A and AA (docs/ux/accessibility.md, "Как
- * проверяем"): every screen a visitor without a wallet can open, unfolded, in both themes.
+ * axe-core against the WCAG 2.x rules of levels A and AA: every screen a visitor without a
+ * wallet can open, unfolded, in both themes.
  */
 import { expect, expectAccessible, open, PLACES, THEMES, test, unfold } from "./support.js";
 

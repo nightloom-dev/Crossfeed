@@ -1,7 +1,7 @@
 /**
  * The indexer's own metrics, in Prometheus' text format at `/metrics` (ADR 0017,
  * "Operation"): how ingestion goes, and the totals ADR 0015 asks the indexer to watch, for
- * rules whose thresholds the human sets.
+ * rules whose thresholds the operator sets.
  */
 import type { GlobalMetrics } from "./globals.js";
 import type { Store, TransactionStatus } from "./store.js";

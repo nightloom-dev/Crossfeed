@@ -1,10 +1,9 @@
 /**
- * The keyboard (WCAG 2.1.1, 2.4.3, 2.4.7, 2.4.11; docs/ux/accessibility.md, "Клавиатура и
- * фокус"): Tab reaches every control in the markup's order, each shows the focus ring and
- * none hides under the sticky header or the bottom bar; a dialog takes focus, keeps it and
- * gives it back; a link to a section leads there; and the participant's tasks — turning
- * the autopilot off, "close everything", doing what the autopilot suggests — are done
- * without a mouse.
+ * The keyboard (WCAG 2.1.1, 2.4.3, 2.4.7, 2.4.11): Tab reaches every control in the markup's
+ * order, each shows the focus ring and none hides under the sticky header or the bottom
+ * bar; a dialog takes focus, keeps it and gives it back; a link to a section leads there;
+ * and the participant's tasks — turning the autopilot off, "close everything", doing what
+ * the autopilot suggests — are done without a mouse.
  */
 import type { Page } from "@playwright/test";
 import {

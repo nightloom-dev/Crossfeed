@@ -1,5 +1,5 @@
 /**
- * The API (`ballast-plan.md` 6.3; ADR 0017, "API"): an account's history and metrics and the
+ * The API (ADR 0017, "API"): an account's history and metrics and the
  * global metrics, read only, under versioned paths. Its contract is `openapi.json` beside
  * this package; the contract tests hold real answers to it.
  *

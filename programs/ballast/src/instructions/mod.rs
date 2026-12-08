@@ -1,5 +1,4 @@
-//! One module per instruction. Each handler runs the same steps, in this order
-//! (`ballast-plan.md` section 2.2):
+//! One module per instruction. Each handler runs the same steps, in this order:
 //!
 //! 1. check the accounts, through [`crate::checked`];
 //! 2. check the preconditions;

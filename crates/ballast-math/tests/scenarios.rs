@@ -1,5 +1,7 @@
-//! Readable scenarios from the product document (`ballast.md`, section 5), with exact
-//! expected actions. Amounts are in cents for readability, written as `dollars_cents`.
+//! Readable scenarios of the decision rule, with exact expected actions, on example
+//! settings: a Phoenix band of 130% / 150% / 200% of maintenance and a Kamino band of 70% /
+//! 85% of the liquidation debt. Amounts are in cents for readability, written as
+//! `dollars_cents`.
 #![allow(clippy::unwrap_used, clippy::inconsistent_digit_grouping, missing_docs)]
 
 use ballast_math::{

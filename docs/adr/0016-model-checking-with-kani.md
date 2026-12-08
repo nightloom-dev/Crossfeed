@@ -5,7 +5,7 @@
 
 ## Context
 
-Plan 1.5 asks for model checking (Kani or an equivalent) where it is feasible: no overflow, the key invariants. The place is `ballast-math`: pure integer code without I/O, which the program runs and the SDK ports, with outputs pinned by golden vectors both share. What checks it today:
+Code should be model-checked (Kani or an equivalent) where it is feasible: no overflow, the key invariants. The place is `ballast-math`: pure integer code without I/O, which the program runs and the SDK runs as WebAssembly (ADR 0002), with outputs pinned by golden vectors both share. What checks it today:
 
 - **Property tests** (`crates/ballast-math/tests/properties.rs`) check every action's promise against the model `simulate` on random realistic portfolios, and draw absurd values in `never_panics`; a million cases each in `make stress`. They sample: a panic is found only if the generators draw an input that reaches it.
 - **The coverage gate** (`make coverage`) requires every region to run. `tests/extremes.rs` reaches every error on purpose and runs every function at the corners of its inputs, where the unchecked arithmetic is tightest.
@@ -15,7 +15,7 @@ Facts that decide the tool:
 
 - **The code must stay as it is.** Its outputs are pinned by the vectors the SDK shares, so a tool that verifies the crate unchanged, without annotations, fits; one that needs it restated or annotated throughout does not.
 - **The arithmetic is nonlinear and wide.** Amounts are `i64` micro-dollars, fractions `u32` basis points, their products and quotients `i128`, and some divisors are computed (a gain, a slope, the collateral).
-- **The tool is at hand.** Kani 0.68.0 (CBMC 6.11.0, its own `nightly-2026-08-21`) runs on Linux x86-64, where CI and this container run; the container is shared and has 4 CPUs.
+- **The tool is at hand.** Kani 0.68.0 (CBMC 6.11.0, its own `nightly-2026-08-21`) runs on Linux x86-64, where CI and the development container run; that container is shared and has 4 CPUs.
 
 ## Decision
 
@@ -69,18 +69,18 @@ Facts that decide the tool:
 - **`decide` with its real reductions**, and the promises of the reductions: that closing a share restores the trading target, that selling collateral brings the lending venue to its target. The reductions' arithmetic is the intractable part; the property tests check these promises, with a slack of 10 micro-dollars for rounding.
 - **The promises of the transfers**: that a top-up or a repayment is positive, not only zero or more; that after a top-up the trading venue is not below its minimum and the lending venue keeps its limits; that after a repayment the lending venue is not above its trigger and the trading venue not below its target. Positive rests on exact rounding (below the minimum, the shortfall rounded up is at least one micro-dollar); the rest needs `decide` and `simulate` in one formula, which with 8-bit amounts and the reductions stubbed took over five minutes. The property tests check them exactly, without slack.
 - **Properties that compare two decisions**: no ping-pong, a worse market never softens the action, the mode does not change the decision, money stays inside. They need the rule twice in one formula, and a stub answers each call independently, so two calls with the same inputs could differ and fail the proof for nothing. The property tests check them.
-- **What runs on chain and in the SDK.** Kani checks the crate's Rust as its own compiler sees it, not the SBF binary Solana's tools build, nor the SDK's TypeScript port; the golden vectors tie those to this code.
+- **What runs on chain and in the SDK.** Kani checks the crate's Rust as its own compiler sees it, not the SBF binary Solana's tools build, nor the WebAssembly module the SDK runs; the golden vectors tie those to this code.
 
 ## Alternatives
 
 - **Verus.** Proves unbounded properties with Z3, nonlinear ones too (`by (nonlinear_arith)`, or lemmas from its arithmetic library), but only of code written in its dialect, inside `verus!` with its own standard library and toolchain. The crate would have to be restated, and the proof would cover the restatement, not the code the program runs and the vectors pin. Rejected.
-- **Prusti.** Proves the absence of panics and overflow without annotations, which is the question of 1.5. Its last release (February 2024) is built on `nightly-2023-09-15`, older than the `strict_*` methods, let chains and edition 2024 the crate uses; its main branch has moved to a newer nightly since October 2026, with pre-release builds only, and its guide still marks closures, which the reductions use, as not yet supported. Rejected; revisit when a release follows.
+- **Prusti.** Proves the absence of panics and overflow without annotations, which is the question here. Its last release (February 2024) is built on `nightly-2023-09-15`, older than the `strict_*` methods, let chains and edition 2024 the crate uses; its main branch has moved to a newer nightly since October 2026, with pre-release builds only, and its guide still marks closures, which the reductions use, as not yet supported. Rejected; revisit when a release follows.
 - **Creusot.** Deductive verification through Why3 and several SMT solvers, unbounded: it could prove the bounds Kani cannot, such as `max_free`'s. It needs a contract on every function on the path, lemmas for the nonlinear steps, a pinned nightly plus an OCaml toolchain, Why3 and five provers in CI, and calls itself very experimental. Rejected for now; the candidate if `max_free` must be proven.
 - **proptest alone.** Kept: it checks the promises on realistic values and samples the extremes. It cannot show that no input panics; Kani shows it for all of the crate but `max_free`.
 
 ## Consequences
 
-- **CI runs them** (`.github/workflows/kani.yml`) on pull requests and pushes that touch the crate, the workspace's manifest or lockfile, the toolchain or the install script, and on demand: about 23 minutes here, too long for every push. The job's timeout leaves room for the factor of two the times move by, and for a slower runner. The driver is cached with the crates; the bundle is downloaded and checked again each run, since Kani's setup links it to a nightly Rust that rustup keeps outside `.cache/`, and `scripts/toolchains.py` sets up again a bundle left without it.
+- **CI runs them** (`.github/workflows/kani.yml`) on pull requests and pushes that touch the crate, the workspace's manifest or lockfile, the toolchain or the install script, and on demand: about 23 minutes on the development container, too long for every push. The job's timeout leaves room for the factor of two the times move by, and for a slower runner. The driver is cached with the crates; the bundle is downloaded and checked again each run, since Kani's setup links it to a nightly Rust that rustup keeps outside `.cache/`, and `scripts/toolchains.py` sets up again a bundle left without it.
 - A change to the crate reruns the harnesses. A harness that grows past a few minutes is bounded or split, and its comment and this ADR say so. Since the times move by a factor of two or more between spellings, the CI job's timeout leaves that much room.
 - A change to a reduction's contract changes its stub; otherwise `decide`'s harnesses prove less than they seem to.
 - Revisit `max_free` with a later Kani or CBMC, or with Creusot if its proof is needed.

@@ -5,7 +5,7 @@
 
 ## Context
 
-The SDK decodes Ballast's accounts and events, builds its instructions, and later reads Kamino and Phoenix and builds whole transactions (`ballast-plan.md`, phase 4). It needs base58 addresses, program-derived addresses, instruction and transaction types, and an RPC client. `ballast-tech.md` section 7 asks for one copy of the web3 library in the web bundle, chosen for compatibility with the venues' SDKs.
+The SDK decodes Ballast's accounts and events, builds its instructions, and later reads Kamino and Phoenix and builds whole transactions. It needs base58 addresses, program-derived addresses, instruction and transaction types, and an RPC client. The web bundle should carry one copy of the web3 library, chosen for compatibility with the venues' SDKs.
 
 On npm on 2026-12-04:
 - Phoenix's TypeScript SDK `@ellipsis-labs/rise` 0.12.1 depends on `@solana/kit` `^8.4.0`.

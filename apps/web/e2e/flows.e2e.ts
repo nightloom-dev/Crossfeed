@@ -1,9 +1,9 @@
 /**
- * What a visitor without a wallet does (docs/ux/flows.md): from the home page to the
- * example and the crash test, by pointer and by keyboard, and what the app says when the
- * chain does not answer.
+ * What a visitor without a wallet does: from the home page to the example and the crash test,
+ * by pointer and by keyboard, and what the app says when the chain does not answer.
  */
 import { gzipSync } from "node:zlib";
+import { BALLAST_PROGRAM_ADDRESS } from "../../../packages/sdk/src/index.js";
 import { expect, open, PHONE, test } from "./support.js";
 
 const ADDRESS = "JEKNVnkbo3jma5nREBBJCDoXFVeKkD56V3xKrvRmWxFG";
@@ -326,7 +326,7 @@ test("the first screen stays within its budget of code, and carries no Russian",
   expect(sizes.script).toBeGreaterThan(0);
 });
 
-test("the footer leads to the help: the risks, what is real, and no address called official", async ({
+test("the footer leads to the help: the program's address, its page on Solscan, the risks and the glossary", async ({
   page,
 }) => {
   await open(page, "/");
@@ -336,8 +336,14 @@ test("the footer leads to the help: the risks, what is real, and no address call
   await page.getByRole("navigation", { name: "Help sections" }).getByText("Risks").click();
   await expect(page.locator("#risks")).toBeInViewport();
   await expect(page.locator("#risks li")).toHaveCount(5);
-  await expect(page.getByText(/isn’t on Solana’s mainnet yet/u)).toBeVisible();
-  await expect(page.getByText(/Until then no address is the official one/u)).toBeVisible();
+  // The program's address in full, and a link to it on Solscan.
+  await expect(
+    page.locator("#program").getByText(BALLAST_PROGRAM_ADDRESS, { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "The program on Solscan" })).toHaveAttribute(
+    "href",
+    `https://solscan.io/account/${BALLAST_PROGRAM_ADDRESS}`,
+  );
   // Every term of the glossary, each with its definition.
   const terms = page.locator("#glossary dt");
   expect(await terms.count()).toBeGreaterThan(20);

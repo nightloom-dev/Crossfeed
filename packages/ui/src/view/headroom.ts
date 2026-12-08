@@ -1,7 +1,7 @@
 /**
- * The headroom card as words and geometry (docs/ux/risk-visualization.md, "Запас хода"):
- * the hero number, the summary and the comparison, the bars on a shared axis and the
- * same values as a table. Components only draw what these functions return.
+ * The headroom card as words and geometry: the hero number, the summary and the comparison, the
+ * bars on a shared axis and the same values as a table. Components only draw what these
+ * functions return.
  */
 import type { Mode } from "@ballast/math";
 import type { Headroom, RiskMap, Venue, WhatIf } from "@ballast/sdk/risk";
@@ -360,8 +360,8 @@ export function compareMoves(before: Headroom, after: Headroom): readonly number
 }
 
 /**
- * "Before → after" as two bars on one axis (docs/ux/risk-visualization.md, "Было →
- * станет"): the portfolio before the change, as context, and after it, as the subject.
+ * "Before → after" as two bars on one axis: the portfolio before the change, as context, and
+ * after it, as the subject.
  */
 export function compareBars(
   before: Headroom,

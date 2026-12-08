@@ -1,9 +1,9 @@
 //! Phoenix's programs and the exchange accounts all traders share, as program constants.
 //!
-//! Invariant 6 (`ballast-tech.md` section 2): the programs Ballast calls are constants, and
-//! so is every account Phoenix keeps once for the whole exchange. Only what differs between
-//! Ballast accounts (the trader account and the markets) is pinned per account, in
-//! [`super::PhoenixConfig`]. The values are mainnet's: `docs/research/phoenix.md`
+//! Invariant 6 (`docs/security/audit-package.md` section 4): the programs Ballast calls are
+//! constants, and so is every account Phoenix keeps once for the whole exchange. Only what
+//! differs between Ballast accounts (the trader account and the markets) is pinned per
+//! account, in [`super::PhoenixConfig`]. The values are mainnet's: `docs/research/phoenix.md`
 //! (sections 1.1 and 1.2) lists them, `phoenix-rise-ix` has the programs, the log authority,
 //! the global configuration and the mints, and the derived ones are program addresses of
 //! Eternal or Ember. The tests check all three, and the fork tests check them against the

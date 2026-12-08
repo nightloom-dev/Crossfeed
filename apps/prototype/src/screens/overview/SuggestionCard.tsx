@@ -1,8 +1,8 @@
 /**
- * What the autopilot suggests in the warn-only mode (docs/ux/flows.md, 10): the action, why,
- * and "Do it". It heads the overview, above the headroom, so the first screen says what needs
- * the owner and what to do. Doing it opens a dialog with "before → after" and the signature;
- * what became of it then stays in the same place.
+ * What the autopilot suggests in the warn-only mode: the action, why, and "Do it". It heads
+ * the overview, above the headroom, so the first screen says what needs the owner and what
+ * to do. Doing it opens a dialog with "before → after" and the signature; what became of it
+ * then stays in the same place.
  */
 
 import { Button, Dialog, Icon, Preview, SignActions, suggestionChange } from "@ballast/ui";

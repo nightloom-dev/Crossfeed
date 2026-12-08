@@ -1,11 +1,10 @@
 /**
- * "Before → after" (docs/ux/risk-visualization.md, "Было → станет"): whether risk goes up,
- * down or stays, what changes, the operation's fees and, when headroom moves, the
- * portfolio's headroom before and after as two bars on one axis.
+ * "Before → after": whether risk goes up, down or stays, what changes, the operation's fees
+ * and, when headroom moves, the portfolio's headroom before and after as two bars on one axis.
  *
- * What changes is a real table where there is room, and pairs of "name: value" on a phone
- * (docs/ux/accessibility.md, "320 px"). The style sheet shows one of the two; the hidden
- * one is out of the accessibility tree too.
+ * What changes is a real table where there is room, and pairs of "name: value" on a phone, down
+ * to 320 CSS pixels (WCAG 1.4.10). The style sheet shows one of the two; the hidden one is out
+ * of the accessibility tree too.
  */
 
 import type { Tone } from "@ballast/tokens";

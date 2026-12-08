@@ -16,8 +16,8 @@ pub const DISCRIMINATOR: [u8; 8] = *b"BLST_ACC";
 pub const VERSION: u8 = 1;
 
 /// First seed of an account's address. The full seeds are `[SEED, owner, index]`, the index
-/// as two little-endian bytes. They never change (invariant 9, `ballast-tech.md` section 2):
-/// the Phoenix trader account is bound to this address for good.
+/// as two little-endian bytes. They never change (invariant 9, `docs/security/audit-package.md`
+/// section 4): the Phoenix trader account is bound to this address for good.
 pub const SEED: &[u8] = b"account";
 
 /// The state of one Ballast account, read in place from the account's data.

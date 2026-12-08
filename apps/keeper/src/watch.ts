@@ -1,5 +1,5 @@
 /**
- * The watch (plan 11.2, 11.3): the deployments of Ballast's program, of the programs it calls
+ * The watch (README.md, "Watch"): the deployments of Ballast's program, of the programs it calls
  * and of Lighthouse, which it lets run beside `finish_withdrawal`, and every transaction of the
  * upgrade multisig (ADR 0014), and how many arenas Phoenix's groups of accounts span. It changes nothing and decides nothing: it tells. What each
  * alert asks of the operator is in README.md, "Alerts", and in docs/ops/incident-response.md.

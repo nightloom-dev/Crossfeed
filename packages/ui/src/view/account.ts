@@ -15,7 +15,7 @@ import { HEALTH_TONES, type Tone } from "@ballast/tokens";
 import type { I18n } from "../i18n.js";
 import { usdTogether } from "./i18n.js";
 
-/** A venue's health scale (docs/ux/risk-visualization.md, "Здоровье площадок"). */
+/** A venue's health scale. */
 export interface VenueMeterView {
   readonly venue: Venue;
   readonly name: string;
@@ -249,7 +249,7 @@ export function yieldRows(
   ];
 }
 
-/** A banner (docs/ux/information-architecture.md, "Навигация"). */
+/** A banner under the header. */
 export interface BannerView {
   readonly id: "liquidation" | "noRemedy" | "venueDegraded" | "stale" | "pending";
   readonly priority: number;

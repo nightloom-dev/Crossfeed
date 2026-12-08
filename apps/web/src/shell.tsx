@@ -1,7 +1,6 @@
 /**
- * The page around every screen (docs/ux/information-architecture.md, «Навигация»;
- * docs/ux/design-system.md, «Шапка счёта и навигация»): the skip link, the top bar with the
- * sections on a wide screen, the account's header, the bottom bar on a phone, the footer.
+ * The page around every screen: the skip link, the top bar with the sections on a wide
+ * screen, the account's header, the bottom bar on a phone, the footer.
  */
 import type { MessageKey } from "@ballast/copy";
 import { BALLAST_PROGRAM_ADDRESS } from "@ballast/sdk";
@@ -23,7 +22,7 @@ import { type ReactNode, useId, useRef } from "react";
 import { type AccountState, hedgeWarns, isStale, useAccount, useNow } from "./account.js";
 import { useOwnership } from "./mine.js";
 import { type AccountPage, formatRoute, type Route } from "./route.js";
-import { EXAMPLE, LIVE } from "./rpc.js";
+import { EXAMPLE } from "./rpc.js";
 import type { Go } from "./screens/parts.js";
 import { useWallet } from "./wallet.js";
 
@@ -460,18 +459,12 @@ function SiteFooter({ go, site }: { readonly go: Go; readonly site: readonly Sec
               )}
             </div>
           </nav>
-          {/* Where the program runs: its address once it is live, to compare with the wallet's. */}
+          {/* Where the program runs, and its address to compare with the wallet's. */}
           <div className="site-footer-group">
             <p className="label">{i18n.t("footer.network.label")}</p>
-            {LIVE ? (
-              <>
-                <p className="site-footer-fact">{i18n.t("footer.network.mainnet")}</p>
-                <p className="label">{i18n.t("footer.program.label")}</p>
-                <p className="help-address">{BALLAST_PROGRAM_ADDRESS}</p>
-              </>
-            ) : (
-              <p className="site-footer-fact">{i18n.t("previewMode.label")}</p>
-            )}
+            <p className="site-footer-fact">{i18n.t("footer.network.mainnet")}</p>
+            <p className="label">{i18n.t("footer.program.label")}</p>
+            <p className="help-address">{BALLAST_PROGRAM_ADDRESS}</p>
           </div>
         </div>
       </div>

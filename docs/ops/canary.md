@@ -1,14 +1,14 @@
 # Runbook: the canary
 
-The canary is the team's own Ballast account, with real money within the beta's limits (plan 11.1; ADR 0015, "The canary"). Its autopilot acts before any owner's, and one of our keepers simulates its owner's operations every few minutes. When a venue's change breaks a way in or out, it shows on the canary before an owner needs it (threat model T-39).
+The canary is the team's own Ballast account, with real money within the beta's limits (ADR 0015, "The canary"). Its autopilot acts before any owner's, and one of our keepers simulates its owner's operations every few minutes. When a venue's change breaks a way in or out, it shows on the canary before an owner needs it (threat model T-39).
 
-**Status: not yet created.** It waits for the program on mainnet (ADR 0014's first deployment) and for the human's values for the beta (OD-20). The keeper's probe is built and tested on a fake chain (`apps/keeper/src/canary.ts`); it has not run against a cluster.
+**Status: not yet created.** The program is on mainnet since 2026-12-06 (`docs/ops/mainnet-launch.md`), but no record shows the canary account created, and the beta's values (ADR 0015, proposed) are the team's to decide. The keeper's probe is built and tested on a fake chain (`apps/keeper/src/canary.ts`); it has not run against a cluster.
 
 ## Its shape
 
-Create it before anyone else's account, after the upgrade authority is handed to the multisig (`docs/ops/program-upgrade.md`, "Once: the first deployment"), and through the invitation path if there is one (ADR 0015, "Invitations"). It is not one of the invitations the beta counts.
+ADR 0015 opens it before anyone else's account, after the upgrade authority is handed to the multisig (`docs/ops/program-upgrade.md`, "Once: the first deployment"), and through the invitation path if there is one (ADR 0015, "Invitations"). Neither exists yet, and the program on mainnet takes accounts from anyone. It is not one of the invitations the beta counts.
 
-- **Its owner** is a key the team keeps in the secrets manager, as the keepers' keys (plan §2.6). It holds SOL: every probe is simulated with the owner paying the fee, and a payer with nothing fails every probe at once.
+- **Its owner** is a key the team keeps in a secrets manager, as the keepers' keys (`apps/keeper/README.md`, "Container"). It holds SOL: every probe is simulated with the owner paying the fee, and a payer with nothing fails every probe at once.
 - **Both venues open:**
   - on Kamino, JLP as collateral, more receipts than a deposit of `canary.amount` adds, and a USDC debt of more than `canary.amount`;
   - on Phoenix, margin, and a short hedge on every pinned market, so that a reduction has a position to close ("Every week").
@@ -53,9 +53,9 @@ Alone, a withdrawal does not wait on a deposit: a venue's change that breaks bot
   - It sends nothing.
   - It simulates the next step of the way out. On the canary, that step is the reduction of its hedge, which the keeper's probe does not cover: a reduction needs the position's side.
   - The step's simulation must pass. If it fails, follow "An operation fails on the canary".
-- **Review each autopilot action on it,** as every action in the beta (plan 11.1):
+- **Review each autopilot action on it,** as every action in the beta (ADR 0015, "Context"):
   - Read the `Protected` events (`docs/reference/events.md`).
-  - Check each against the rule (`docs/decision-rule.md`): the action the rule named, the health before and after.
+  - Check each against the rule (`crates/ballast-math/src/decide.rs`): with the settings in force, the event's `before` gives `decide()` the action that ran. Compare the health after.
   - Write down anything unexpected, as an incident if it moved money wrongly.
 - **Top up what it moved:**
   - the idle tokens, back above twice `canary.amount`;
@@ -129,5 +129,5 @@ Alone, a withdrawal does not wait on a deposit: a venue's change that breaks bot
 - **A reduction and a cancellation on Phoenix.** The weekly `close-all plan` covers them.
 - **A claim of margin** (`claim_margin`). It has something to move only after Phoenix paid a queued withdrawal; close-all takes it when a withdrawal queued.
 - **The remedies.** The keepers simulate a remedy whenever an account needs one, and the canary needs one first.
-- **What the web builds.** The probe builds the SDK's instructions as the keeper does. The web's own transactions are part B's to check.
-- **A venue's change before it lands.** The nightly fork run on a fresh snapshot covers that (plan 11.3).
+- **What the web builds.** The probe builds the SDK's instructions as the keeper does, not the web's own transactions.
+- **A venue's change before it lands.** The nightly fork run on a fresh snapshot covers that (`.github/workflows/fork.yml`).

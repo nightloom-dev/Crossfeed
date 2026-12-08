@@ -1,7 +1,7 @@
 /**
- * `/account/{id}/deposit` (`docs/ux/information-architecture.md`, «Пополнить и вывести»): the
- * token, the amount and where it goes, what that does to the account's risk, then one
- * transaction the owner signs. Margin also comes from the account's own free USDC.
+ * `/account/{id}/deposit`: the token, the amount and where it goes, what that does to the
+ * account's risk, then one transaction the owner signs. Margin also comes from the account's
+ * own free USDC.
  */
 import type { State } from "@ballast/sdk/risk";
 import { Button, Card, Choice, stateChange, useI18n } from "@ballast/ui";

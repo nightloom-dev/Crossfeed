@@ -61,7 +61,7 @@ jobs:
           key: sbf-tools-${{ hashFiles('scripts/toolchains.py') }}
       - run: make fork-test
       # The TypeScript clients against the same build and snapshot, through the fork's
-      # JSON-RPC node (plan 0.4).
+      # JSON-RPC node (ADR 0018).
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc

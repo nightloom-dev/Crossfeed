@@ -376,8 +376,8 @@ export const account = {
   },
   "account.demo.create.button": { ru: "Создать свой счёт", en: "Create your account" },
   "account.demo.atOne.note": {
-    ru: "Сейчас стратегия открывается только с плечом 1×: ≈\u00a0{atOne} годовых при тех же ставках, а не ≈\u00a0{atTwo}.",
-    en: "Today the strategy opens only at 1×: ≈\u00a0{atOne} a year at the same rates, not ≈\u00a0{atTwo}.",
+    ru: "Стратегия открывается с плечом 1×: ≈\u00a0{atOne} годовых при тех же ставках, а не ≈\u00a0{atTwo}.",
+    en: "The strategy opens at 1×: ≈\u00a0{atOne} a year at the same rates, not ≈\u00a0{atTwo}.",
   },
   "account.demo.button": { ru: "Посмотреть пример счёта", en: "See an example account" },
 

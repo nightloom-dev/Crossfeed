@@ -1,6 +1,6 @@
-//! `trace`: replays one configuration of the study, or one strategy of phase 9, over a
-//! stretch of history and lists what the autopilot and the venues did, with what the
-//! rule saw each time.
+//! `trace`: replays one configuration of the study, or one strategy, over a stretch of
+//! history and lists what the autopilot and the venues did, with what the rule saw each
+//! time.
 
 use std::path::PathBuf;
 

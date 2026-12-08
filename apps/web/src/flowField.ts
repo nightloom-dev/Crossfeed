@@ -1,13 +1,12 @@
 /**
- * The field of streamlines on the home page (docs/ux/design-system.md, «Поле линий»): a
- * drawing of how money moves between the venues. An even flow crosses the stage. A price
- * move opens a source at the venue that has room and a sink at the venue that runs short, as
- * strong as the move is large: the lines that leave the source all end in the sink, inside an
- * oval the even flow passes around. Those lines carry money and are drawn in the blue; no
- * other line is.
+ * The field of streamlines on the home page: a drawing of how money moves between the venues.
+ * An even flow crosses the stage. A price move opens a source at the venue that has room and a
+ * sink at the venue that runs short, as strong as the move is large: the lines that leave the
+ * source all end in the sink, inside an oval the even flow passes around. Those lines carry
+ * money and are drawn in the blue; no other line is.
  *
- * Nothing here is random: every line starts from the same place whatever the move, so a move
- * of the slider bends the same lines instead of drawing new ones.
+ * Nothing here is random: every line starts from the same place whatever the move, so a move of
+ * the slider bends the same lines instead of drawing new ones.
  */
 
 export type Venue = "kamino" | "phoenix";

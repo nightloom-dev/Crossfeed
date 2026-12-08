@@ -1,7 +1,6 @@
 /**
- * "Before → after" for what the owner signs (docs/ux/risk-visualization.md, "Было →
- * станет"): a new mode of the autopilot, the warn-only suggestion done by hand, and funds
- * moved to or from a venue.
+ * "Before → after" for what the owner signs: a new mode of the autopilot, the warn-only
+ * suggestion done by hand, and funds moved to or from a venue.
  */
 import type { Mode } from "@ballast/math";
 import type { Headroom, ModeView, State } from "@ballast/sdk/risk";

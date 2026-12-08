@@ -19,5 +19,5 @@ allow-wildcard-paths = true
 unknown-registry = "deny"
 unknown-git = "deny"
 # Kamino's account layouts and instruction builders for the fork tests: not on crates.io
-# at the deployed version (ADR 0003, journal).
+# at the deployed version (ADR 0003).
 allow-git = ["https://github.com/Kamino-Finance/klend"]

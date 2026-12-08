@@ -1,8 +1,7 @@
 /**
- * "Close everything" (docs/ux/flows.md, 8): first the preview (the steps, what returns to
- * the wallet and what it costs), then one signature, the steps as they run, and what came
- * back. The preview is taken when the screen opens and stays put while the account
- * empties.
+ * "Close everything": first the preview (the steps, what returns to the wallet and what it
+ * costs), then one signature, the steps as they run, and what came back. The preview is
+ * taken when the screen opens and stays put while the account empties.
  */
 
 import {

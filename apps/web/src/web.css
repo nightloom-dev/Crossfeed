@@ -117,27 +117,10 @@ main {
   }
 }
 
-/* The name, and beside it (under it on a phone) that the program isn't live yet. */
+/* The mark and the name, which lead home. */
 .brand {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-}
-
-@media (min-width: 37.5em) {
-  .brand {
-    flex-direction: row;
-    align-items: center;
-    gap: var(--space-3);
-  }
-}
-
-/*
- * In the column of the screen it heads: no wider than its text, and as far from what follows
- * as the screen's other blocks are from each other.
- */
-.preview-note {
-  max-width: 44rem;
+  align-items: center;
 }
 
 /* The site's pages beside an account's sections: set apart by a rule. */
@@ -1478,10 +1461,6 @@ fieldset.owner-form-asks {
   margin-top: var(--space-4);
 }
 
-.preview-note + .check-found {
-  margin-top: 0;
-}
-
 .check-verdict {
   margin-top: var(--space-2);
 }
@@ -1762,7 +1741,7 @@ fieldset.owner-form-asks {
   margin: 0;
 }
 
-/* ---- The overview's first word when something is happening (principle 5) */
+/* ---- The overview's first word when something is happening: never hidden in a disclosure */
 
 /* On its tone's ground under a line of the tone, as a banner is. */
 .attention {
@@ -1822,20 +1801,6 @@ fieldset.owner-form-asks {
   flex-direction: column;
   gap: var(--space-2);
   max-width: 48rem;
-}
-
-/* A transaction's signature on the test network, with its copy button and why there's no link. */
-.tx-ref {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.tx-ref p:first-child {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
 }
 
 /*

@@ -11,11 +11,6 @@ export const common = {
   "common.backToOverview.button": { ru: "К обзору счёта", en: "Back to overview" },
   "common.solscan.short": { ru: "в Solscan", en: "on Solscan" },
   "common.solscan.button": { ru: "Транзакция в Solscan", en: "View transaction on Solscan" },
-  "common.signature.label": { ru: "Подпись транзакции", en: "Transaction signature" },
-  "common.testNetwork.note": {
-    ru: "Транзакция прошла в тестовой сети Crossfeed, поэтому публичные обозреватели её не показывают.",
-    en: "This transaction is on Crossfeed’s test network, so public explorers don’t show it.",
-  },
   "common.updated.note": {
     ru: "Шапка выше уже показывает счёт после этой транзакции.",
     en: "The header above now shows the account after this transaction.",
@@ -59,15 +54,6 @@ export const common = {
   "nav.exampleTab": { ru: "Пример", en: "Example" },
   "nav.mine": { ru: "Мой счёт", en: "My account" },
   "nav.mineTab": { ru: "Счёт", en: "Account" },
-  "previewMode.title": { ru: "Превью", en: "Preview" },
-  "previewMode.label": {
-    ru: "Превью: программы ещё нет в основной сети Solana",
-    en: "Preview: not live on Solana mainnet yet",
-  },
-  "previewMode.body": {
-    ru: "Программы Crossfeed ещё нет в основной сети Solana. Всё, что вы создаёте и подписываете здесь, остаётся в тестовой сети и не двигает настоящие деньги.",
-    en: "The Crossfeed program isn’t on Solana’s mainnet yet. What you create and sign here stays on a test network and moves no real money.",
-  },
   "nav.funds": { ru: "Средства", en: "Funds" },
   "nav.loan": { ru: "Заём", en: "Loan" },
   "nav.overview": { ru: "Обзор", en: "Overview" },
@@ -209,8 +195,8 @@ export const common = {
     en: "The new JLP isn’t hedged yet: the crypto inside it moves your net value until you rebalance the hedge. That’s the next step after you sign.",
   },
   "preview.hedge.over.body": {
-    ru: "После этого шорты на {extra} больше крипты в вашем JLP: эта часть теряет деньги на росте цен. Уменьшать шорт приложение пока не умеет; «Закрыть всё» закрывает их все.",
-    en: "After this the shorts are {extra} larger than your JLP’s crypto: that part loses money when prices rise. The app can’t reduce a short yet; Close everything closes them all.",
+    ru: "После этого шорты на {extra} больше крипты в вашем JLP: эта часть теряет деньги на росте цен. Уменьшить шорт в приложении нельзя; «Закрыть всё» закрывает их все.",
+    en: "After this the shorts are {extra} larger than your JLP’s crypto: that part loses money when prices rise. The app doesn’t make a short smaller; Close everything closes them all.",
   },
   "preview.hedge.better.body": {
     ru: "Ценовой риск снизится: хедж покроет {after} крипты в JLP, а сейчас {before}.",

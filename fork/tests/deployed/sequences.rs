@@ -1,6 +1,6 @@
-//! Random sequences of the program's instructions on its SBF build (ADR 0011; plan 3.5), the
-//! invariants the fork can see checked after every step, and the owner's whole exit from a
-//! state on the way and from the state each sequence ends in.
+//! Random sequences of the program's instructions on its SBF build (ADR 0011), the invariants
+//! the fork can see checked after every step, and the owner's whole exit from a state on the
+//! way and from the state each sequence ends in.
 //!
 //! The host runs sequences with the venues as an adversary (`programs/ballast/tests/
 //! sequences.rs`): a CPI to a venue does nothing there, and the venues show what the sequence

@@ -1,8 +1,8 @@
 /**
- * Banners (docs/ux/design-system.md, "Баннер"): the account's and the venues' state, most
- * urgent first. Two show, the rest fold into "N more messages". Priorities 1–3 stay until
- * their cause is gone; the others can be hidden. A banner that appears while the page is
- * open is announced, at once for priorities 1–2; those present at load read as text.
+ * Banners: the account's and the venues' state, most urgent first. Two show, the rest fold
+ * into "N more messages". Priorities 1–3 stay until their cause is gone; the others can be
+ * hidden. A banner that appears while the page is open is announced, at once for priorities
+ * 1–2; those present at load read as text.
  */
 
 import { type BannerView, Button, ButtonLink, bannersFor, Icon, useAnnounce } from "@ballast/ui";

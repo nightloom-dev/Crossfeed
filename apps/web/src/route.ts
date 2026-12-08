@@ -1,11 +1,12 @@
 /**
- * Addresses (`docs/ux/information-architecture.md`, «Адреса»): `/` is the home page with
- * the wallet check, `/check/{wallet}` its result, `/connect` the wallet's connection, `/new`
- * the creation of an account, `/crash-test` the crash test, `/account/{id}` an account's
+ * Addresses: `/` is the home page with the wallet check, `/check` the wallet check alone and
+ * `/check/{wallet}` its result, `/connect` the wallet's connection, `/new` the creation of an
+ * account, `/crash-test` the crash test, `/help` the help. `/account/{id}` is an account's
  * overview, `/account/{id}/history` its history, `/account/{id}/deposit` and
  * `/account/{id}/withdraw` adding funds to it and withdrawing them, `/account/{id}/loan` its
- * Kamino loan, `/account/{id}/autopilot` its autopilot, `/account/{id}/hedge` its hedge brought
- * back to JLP's mix, and `/account/{id}/close` closing everything, and `/help` the help. Anything else is a page that isn't there.
+ * Kamino loan, `/account/{id}/autopilot` its autopilot, `/account/{id}/strategy` the strategy's
+ * opening, `/account/{id}/hedge` its hedge brought back to JLP's mix, and `/account/{id}/close`
+ * closing everything. Anything else is a page that isn't there.
  */
 import { startTransition, useCallback, useEffect, useState } from "react";
 

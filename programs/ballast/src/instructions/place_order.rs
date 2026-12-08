@@ -3,8 +3,8 @@
 //!
 //! The order is immediate or cancel: up to its size on its side, filled at prices no worse than
 //! its price limit, the rest cancelled. It has no minimum fill, so a thin book fills what it can
-//! and the instruction succeeds, even when nothing fills. Resting limit orders are a later
-//! instruction (plan 9.2).
+//! and the instruction succeeds, even when nothing fills. The program has no instruction for
+//! resting limit orders.
 //!
 //! On Phoenix: a market order on a market the venue pinned, signed by the PDA; a resting order
 //! of the account that it would match is cancelled. Phoenix refuses an order its initial

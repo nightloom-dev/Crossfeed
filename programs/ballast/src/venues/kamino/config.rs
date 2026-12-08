@@ -1,7 +1,7 @@
 //! What the account pins when the Kamino venue is opened.
 //!
 //! Pinned, because an operation compares the accounts it is given with them and they never
-//! change (invariant 6, `ballast-tech.md` section 2):
+//! change (invariant 6, `docs/security/audit-package.md` section 4):
 //! - the lending market;
 //! - the obligation, owned by the Ballast account's PDA;
 //! - the reserve the collateral goes to, and the reserve the debt comes from.
@@ -9,8 +9,8 @@
 //! Read instead of pinned, and why:
 //! - **A reserve's vaults, mints and token program** are read from the reserve, which is
 //!   pinned. klend never changes them, so pinning them would add only bytes, and the JLP
-//!   market's reserves keep vaults other than the PDAs `klend-interface` derives (journal,
-//!   2026-12-03), so they cannot be derived either.
+//!   market's reserves keep vaults other than the PDAs `klend-interface` derives
+//!   (`docs/research/kamino-jupiter.md`, section 7), so they cannot be derived either.
 //! - **A reserve's farm and the obligation's account in it** can change: the market's owner may
 //!   point a reserve at a new farm (klend's `UpdateFarmCollateral` and `UpdateFarmDebt` modes).
 //!   A pinned farm would then stop every operation, the owner's exit included, for good. The

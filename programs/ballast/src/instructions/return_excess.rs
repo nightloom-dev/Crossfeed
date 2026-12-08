@@ -6,7 +6,7 @@
 //! margin free above the trading venue's target, up to the debt, once it reaches the settings'
 //! return threshold. It refuses while a withdrawal is pending.
 //!
-//! It only repays (OD-19): USDC counts for nothing as collateral in the lending venue's market,
+//! It only repays (ADR 0009): USDC counts for nothing as collateral in the lending venue's market,
 //! and the rule returns at most the debt. It runs the steps it shares with `repay_lending`
 //! ([`repayment`]):
 //! 1. withdraws the amount from the trading venue;

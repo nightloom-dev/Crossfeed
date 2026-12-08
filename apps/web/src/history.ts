@@ -1,7 +1,6 @@
 /**
- * An account's history (`docs/ux/information-architecture.md`, «История операций»), read
- * from the chain; the example's is made up and reads nothing. `@ballast/ui` tells its
- * events in words.
+ * An account's history, read from the chain; the example's is made up and reads nothing.
+ * `@ballast/ui` tells its events in words.
  */
 import {
   type HistoryTransaction,

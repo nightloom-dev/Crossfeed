@@ -1,7 +1,6 @@
 /**
- * The product's global metrics (`ballast.md` §11; ADR 0017, "Global metrics"): what the
- * program's events support, summed over the accounts' summaries, and, said as plainly, what
- * they do not.
+ * The product's global metrics (ADR 0017, "Global metrics"): what the program's events
+ * support, summed over the accounts' summaries, and, said as plainly, what they do not.
  */
 import type { AccountSummary, Autopilot, Orders, RemedyName, WithdrawalStatus } from "./derive.js";
 import type { View } from "./store.js";
@@ -44,7 +43,7 @@ export interface GlobalMetrics {
     readonly autopilot: { readonly toppedUp: string; readonly withdrawn: string };
   };
   readonly orders: Orders;
-  /** The metrics of `ballast.md` §11 that the events cannot give, and why. */
+  /** The product's metrics that the events cannot give, and why. */
   readonly notComputable: readonly { readonly metric: string; readonly reason: string }[];
 }
 
@@ -63,7 +62,7 @@ export const NOT_COMPUTABLE: GlobalMetrics["notComputable"] = [
   {
     metric: "capital",
     reason:
-      "What accounts hold moves with prices, interest and profit between events. Flows give what was deposited, and each account's last known health is a snapshot at its last event; current capital needs the account snapshots of plan 6.2.",
+      "What accounts hold moves with prices, interest and profit between events. Flows give what was deposited, and each account's last known health is a snapshot at its last event; current capital needs snapshots of the accounts, which the indexer does not take yet.",
   },
   {
     metric: "kaminoJlpShare",
@@ -73,7 +72,7 @@ export const NOT_COMPUTABLE: GlobalMetrics["notComputable"] = [
   {
     metric: "yieldingCapitalShare",
     reason:
-      "The share of capital that earns against idle margin needs positions and rates at a moment: the snapshots of plan 6.2.",
+      "The share of capital that earns against idle margin needs positions and rates at a moment: snapshots of the accounts, which the indexer does not take yet.",
   },
 ];
 

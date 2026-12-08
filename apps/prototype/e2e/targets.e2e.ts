@@ -1,9 +1,9 @@
 /**
- * Target size (docs/ux/design-system.md, "Отступы, размеры, скругления"): every control is
- * at least 24 × 24 px — the design system's floor, stricter than WCAG 2.5.8, which lets a
- * smaller target off when nothing is near it — save a link inside a sentence. A control
- * inside its label is pressed through the whole label. On a phone the main actions and
- * the bottom bar's items are at least 44 px high.
+ * Target size: every control is at least 24 × 24 px — the design system's floor
+ * (`--target-min` in @ballast/tokens), stricter than WCAG 2.5.8, which lets a smaller
+ * target off when nothing is near it — save a link inside a sentence. A control inside
+ * its label is pressed through the whole label. On a phone the main actions and the
+ * bottom bar's items are at least 44 px high (`--target-touch`).
  */
 import type { Page } from "@playwright/test";
 import {

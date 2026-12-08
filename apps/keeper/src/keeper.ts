@@ -118,7 +118,7 @@ export interface AccountStatus {
   /**
    * Since when the account has needed something done, while it does; `null` in band, off or
    * without a venue. Rounds of uncross cranks and the reduction they prepare keep it: it is
-   * the episode a notice is given once for (part B's B13.4).
+   * the episode the notifier tells its followers of once.
    */
   readonly outOfBandSince: string | null;
   readonly checkedAt: string | null;
@@ -191,7 +191,7 @@ export class Keeper {
     try {
       await this.step();
     } finally {
-      // Whatever the step did: a keeper that cannot read is seen falling behind (plan 11.2).
+      // Whatever the step did: a keeper that cannot read is seen falling behind.
       this.gauges();
     }
   }

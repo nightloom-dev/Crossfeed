@@ -5,7 +5,7 @@
 
 ## Context
 
-Every instruction that moves money records what it did, the amounts, the health of both venues before and after, and why (`ballast-tech.md` 5.5). The web history, the indexer (`ballast-plan.md` 6.1) and notifications (6.4) are built from these records, and events are versioned (3.3). The UI must also work without the indexer, straight from RPC (3.4). Phase 2.1 is waiting on this record: `create_account`, `update_settings` and `apply_settings` exist and emit nothing yet (`ballast-plan.md`, progress table). ADR 0004 put the program on Pinocchio 0.9.3 without a framework, so nothing emits events for us. The keeper polls RPC, because WebSockets do not pass the proxy here (journal, 2026-12-03).
+Every instruction that moves money records what it did, the amounts, the health of both venues before and after, and why. The web history, the indexer and notifications are built from these records, and events are versioned. The UI must also work without the indexer, straight from RPC. `create_account`, `update_settings` and `apply_settings` exist and emit nothing yet: they wait on this record. ADR 0004 put the program on Pinocchio 0.9.3 without a framework, so nothing emits events for us. The keeper polls RPC: WebSockets did not pass the development network's proxy.
 
 Sources:
 
@@ -200,13 +200,13 @@ For us, both mechanisms arrive the same way: by polling `getTransaction`, or `ge
   - The event handler requires exactly one account. That account must have signed and must equal the constant. The handler then returns success without reading the data.
   - Data that starts with `0xE4` but is not the tag is an unknown instruction.
 - **When.**
-  - An instruction emits after its postconditions pass (`ballast-tech.md` 5.5), as its last step, with the "after" health it re-read for those checks.
+  - An instruction emits after its postconditions pass, as its last step, with the "after" health it re-read for those checks.
   - A failed CPI fails the calling instruction (`cpi_common` returns the error, `solana-program-runtime` 4.4.2, `src/cpi.rs:851`). An action therefore never lands without its event.
 - **Event types in v1.**
   - `SettingsChanged`: `create_account`, `update_settings` and `apply_settings`. An account's first event records the settings it was created with.
   - `Action`: every instruction that moves money, up to the steps of closing. That covers deposits, withdrawals, borrows, repays, transfers between venues, and the keeper's actions (`protect_*`, `deleverage`, `return_excess`).
   - `Order`: Phoenix orders and cancels.
-  - What an instruction not written yet records is fixed with that instruction, under this envelope and these rules: `Action`'s values with the first instruction that moves money, `Order`'s fields with `place_order`. That includes opening a venue: `ballast-tech.md` 5.3 names one `init_account`, which ADR 0006 split into `create_account` and an instruction per venue.
+  - What an instruction not written yet records is fixed with that instruction, under this envelope and these rules: `Action`'s values with the first instruction that moves money, `Order`'s fields with `place_order`. That includes opening a venue: a first sketch had one `init_account`, which ADR 0006 split into `create_account` and an instruction per venue.
 
 ### Envelope
 
@@ -261,13 +261,13 @@ The header is 65 bytes.
 | 66 | 8 | `effective_at` | i64: from when the settings may be in force: the event's own time for 1 and 2, the end of the delay for 3 and 4 |
 | 74 | 38 | `settings` | `SettingsData`, as stored in the account |
 
-`SettingsChanged` v1 is 112 bytes. The notification about pending settings (`ballast-plan.md` 6.4) comes from `change` 3, which carries the time they take effect, and from `change` 4.
+`SettingsChanged` v1 is 112 bytes. The notification about pending settings comes from `change` 3, which carries the time they take effect, and from `change` 4.
 
 **`seq`.**
 
 - The counter is `BallastAccount.event_count`, a u64 at offset 661, taken from the zeroed `reserved` bytes. An account's first event, from `create_account`, therefore has `seq` 1. Each event increments it, so `BallastAccount` is writable in every instruction that emits. It belongs to one owner, so that lock contends with no one else (inferred).
 - For one account, `seq` has no gaps. The indexer detects a missed event and refetches the account's signatures.
-- After a rollback, the same `seq` can come back with different content. The key is therefore (account, `seq`), and the finalized version wins (`ballast-plan.md` 6.1).
+- After a rollback, the same `seq` can come back with different content. The key is therefore (account, `seq`), and the finalized version wins (ADR 0017).
 - Phoenix does the same per market.
 
 Until the first mainnet deploy, the v1 layouts may still change. The vectors record every change.
@@ -296,7 +296,7 @@ The SDK gets an `events` module of pure functions, used by the web, the keeper a
    An instruction without a `stackHeight` is not accepted.
 4. Decode the data: base58 from `getTransaction` and Helius, raw bytes from Yellowstone. Read it with `DataView`, little-endian. u64 and i64 values become `bigint` (ADR 0002), and keys become base58.
 
-Logs are never read for events. Previews from simulation set `innerInstructions: true`. Without the indexer, the web lists an account's signatures and decodes its transactions the same way (`ballast-plan.md` 3.4).
+Logs are never read for events. Previews from simulation set `innerInstructions: true`. Without the indexer, the web lists an account's signatures and decodes its transactions the same way.
 
 ### Vectors
 
@@ -308,7 +308,7 @@ The format is that of `decisions.json`: one vector per line, names as in the Typ
 - `newer`: a known type with a newer version: the fields the reader knows, and the bytes after them.
 - `unknown`: an unknown discriminator: the discriminator, the version and the bytes after the tag.
 - `rejected`: data that must not decode: short data, a wrong tag, data that starts with `0xE4` but is not the tag, a known version of the wrong length, and a version that never existed.
-- `transactions`: `getTransaction`-shaped cases for the walker. These include an event from another program, an event with another first account, the tag at the top level, the tag called by another program, an event in a failed transaction, and lookup-table accounts. They are written with the walker, in the SDK (`ballast-plan.md` 4.1), whose input types decide their shape.
+- `transactions`: `getTransaction`-shaped cases for the walker. These include an event from another program, an event with another first account, the tag at the top level, the tag called by another program, an event in a failed transaction, and lookup-table accounts. They are written with the walker, in the SDK (`packages/sdk/src/events.ts`), whose input types decide their shape.
 
 ## Alternatives
 
@@ -336,7 +336,7 @@ The format is that of `decisions.json`: one vector per line, names as in the Typ
   - Every instruction that emits carries two more accounts. Every transaction that emits uses one more account lock (of 64) and one more trace entry per event (of 64).
   - The TypeScript reader is ours: Anchor's reads only logs.
   - Readers that use only logs, `logsSubscribe` included, see nothing.
-- **Tests**, in phases 2.1 and 2.5:
+- **Tests:**
   - **Each instruction's event, on the host.** `TestEnv` records the event's data. Tests compare it with the expected event, and check that a refused instruction emits nothing.
   - **Forged events, on the host.** The event path fails each time when called:
     - with the authority not signing;
@@ -351,9 +351,9 @@ The format is that of `decisions.json`: one vector per line, names as in the Typ
     - another program calling the event path by CPI fails;
     - each composite transaction with its events still fits in 64 accounts, 64 trace entries and 1,232 bytes;
     - with LiteSVM's log limit set small, every event is still there.
-  - **CU, once the SBF toolchain exists.** Measure each instruction that emits, with and without its event, and record the result in the phase 2.6 reference next to the formula's 946 + ⌊(8 + N)/250⌋. Record each composite transaction's log volume as well.
+  - **CU, once the SBF toolchain exists.** Measure each instruction that emits, with and without its event, and record the result in the compute reference (`docs/reference/compute.md`) next to the formula's 946 + ⌊(8 + N)/250⌋. Record each composite transaction's log volume as well.
 - **Revisit if:**
-  - a needed transaction runs out of account locks or trace entries because of the event, and splitting it (`ballast-tech.md` 5.7) is worse than giving the event up;
+  - a needed transaction runs out of account locks or trace entries because of the event, and splitting it is worse than giving the event up;
   - a measured event costs far more than the formula, say over 2,000 CU;
   - we move to v1 transactions, where the authority costs 32 bytes and one of the 64 addresses;
   - Anchor changes its tag, or the ecosystem settles on another convention;
@@ -363,3 +363,4 @@ The format is that of `decisions.json`: one vector per line, names as in the Typ
 
 - **2026-12-05, events on the SBF build** (Cost; Consequences, "On the fork" and "CU, once the SBF toolchain exists"). The SBF toolchain exists (ADR 0004, Refinements), and the fork runs the program's build. Its tests take each event from a successful transaction's inner instructions, an instruction of Ballast's with the event authority alone and data that starts with the tag, and check its discriminator, version, account and `seq` (`fork/tests/deployed/client.rs` `events`, `decode`). The owner's settings and withdrawals emit there (`fork/tests/deployed/lifecycle.rs`), and so do the remedies and `finish_withdrawal` (`fork/tests/deployed/autopilot.rs`), each transaction as its sender sends it and within a packet (`docs/reference/compute.md`). Not measured or tested yet: an event's own cost, since the fork measures each instruction whole, not with and without its event, so the handler's term above stays unmeasured; the log volume of a composite transaction; another program calling the event path by CPI; and LiteSVM's log limit set small.
 - **2026-12-05, an event's cost, the logs and the event path on the fork** (Cost; Alternatives, (b); Consequences). `fork/tests/deployed/budget.rs` measures each instruction's events from the runtime's log of each call: 946 on entry, one unit per 250 bytes of its data, and the handler as the runtime logged it, 66 units (`docs/reference/compute.md`, "Events, compute units"). An event costs 1,012 units, and the remedies' `Protected` 1,013 for its bytes; `reduce_trading`'s four, 4,049 of its 757,314. The "handler" term of Cost is those 66 units; what the caller spends encoding stays inside the instruction's own units, unmeasured apart. The logs ("Logs, bytes"): the remedies' transactions log 8,808 to 8,891 bytes of the 10,000 a validator keeps by default, `finish_withdrawal`'s 6,939, so (b)'s risk is real: a node that keeps less, or a venue that logs more, would cut a record in logs. `fork/tests/deployed/events.rs` `every_event_survives_logs_cut_short`: with LiteSVM's limit set to 1,000 bytes, `reduce_trading`'s logs are cut and its four events are the same bytes as without the limit. `the_event_path_takes_no_call_but_the_programs_own`: at the top level, on the SBF build, the authority unsigned (`MissingSignature`), another signer in its place (`WrongAddress`) and data that only begins like the tag (`UnknownInstruction`) are refused. Not tested: another program calling the event path by CPI, which would need a program of its own deployed on the fork; it cannot sign for the authority either, so it meets the same check.
+- **2026-12-06, on mainnet** (Envelope, "Until the first mainnet deploy"; Event authority). The program is deployed (`docs/ops/mainnet-launch.md`), so the v1 layouts are fixed: a change from now on follows Versioning. The deploy key replaced the placeholder ID in `0230d45`, and with it the event authority's constants: `9XKqnyUEVwH6nXGFKPutzo7HcEuY98PMzhCApirKwoKh` under `HAxZYrQ5WtbvsoooEEYGDKY7q9oYLgmHpNnNcEkExXJp`.

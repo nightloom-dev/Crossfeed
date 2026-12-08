@@ -1,7 +1,6 @@
-//! Ballast's SBF build on the fork (plan 2.6, 3.6): the program as mainnet will run it,
-//! deployed beside the venues' mainnet binaries. Its CPIs reach the real programs, its
-//! account's address signs them through the program's seeds, and the views it reads come
-//! back as return data.
+//! Ballast's SBF build on the fork: the program as mainnet runs it, deployed beside the
+//! venues' mainnet binaries. Its CPIs reach the real programs, its account's address signs
+//! them through the program's seeds, and the views it reads come back as return data.
 //!
 //! `make fork-test` builds the program (`make sbf`) before it runs these. They read the build
 //! from `target/deploy/ballast_program.so`, or from the file `BALLAST_PROGRAM_SO` names, and
@@ -13,7 +12,7 @@
 //! (`make compute-reference`). With `--nocapture` they print what each instruction costs.
 //!
 //! `scenarios.rs` runs two accounts side by side through crashes and rallies, one protected by
-//! the autopilot and one with it off (plan 3.6). `capabilities.rs` runs every instruction that
+//! the autopilot and one with it off. `capabilities.rs` runs every instruction that
 //! reaches Phoenix on a trader Phoenix froze or made reduce-only (T-41), and `outages.rs` the
 //! owner's operations and the remedies on stale prices of either venue, on Phoenix's exchange
 //! halted (C8) and on Kamino's USDC reserve lent out (T-44). `batched.rs` sends remedies

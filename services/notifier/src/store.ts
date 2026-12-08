@@ -1,7 +1,7 @@
 /**
- * What the notifier keeps (`ballast-plan.md`, 6.6): a chat's number and the accounts it
- * follows, and how far each account's history has been told. Nothing says who owns an
- * account: anyone may follow any, as anyone may read it on the chain.
+ * What the notifier keeps, and nothing more: a chat's number and the accounts it follows, and
+ * how far each account's history has been told. Nothing says who owns an account: anyone may
+ * follow any, as anyone may read it on the chain.
  */
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -53,7 +53,7 @@ export class Store {
     }
   }
 
-  // ponytail: one JSON file rewritten whole on every change; a database when the indexer brings one (6.1).
+  // Known limit: one JSON file rewritten whole on every change; a database when the indexer brings one.
   private save(): void {
     if (this.path === null) {
       return;

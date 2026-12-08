@@ -1,9 +1,9 @@
 /** What every screen has: its title, and the states of reading the chain. */
-import { Button, Card, Icon, Spinner, useI18n } from "@ballast/ui";
+import { Button, Card, Spinner, useI18n } from "@ballast/ui";
 import type { Address } from "@solana/kit";
 import { type ReactNode, useEffect, useId, useRef } from "react";
 import type { Route } from "../route.js";
-import { EXAMPLE, LIVE } from "../rpc.js";
+import { EXAMPLE } from "../rpc.js";
 import { RouteLink } from "../shell.js";
 
 export const SCREEN_TITLE_ID = "screen-title";
@@ -14,7 +14,10 @@ export type Go = (route: Route, replace?: boolean) => void;
 /** Navigation happened while the new screen's code was on its way: its heading takes focus when it shows. */
 let focusOwed = false;
 
-/** Moves focus to the screen's heading (docs/ux/accessibility.md, «Фокус»), now or once it shows. */
+/**
+ * Moves focus to the screen's heading, now or once it shows, so that a screen reader starts
+ * reading the new screen from its title (WCAG 2.4.3).
+ */
 export function focusScreenTitle(): void {
   const title = document.getElementById(SCREEN_TITLE_ID);
   // While the new screen's code is fetched, the old screen stays on the page, hidden.
@@ -27,7 +30,7 @@ export function focusScreenTitle(): void {
 /**
  * The id for the heading of a block that takes the place of the button that asked for it (a
  * success, the next step): focus moves to it when it shows, so that keyboard and screen
- * reader stay where the page changed (docs/ux/accessibility.md, «Фокус»).
+ * reader stay where the page changed.
  */
 export function useFocusedHeading(focus = true): string {
   const id = useId();
@@ -128,20 +131,6 @@ export function ReadError({
         {children}
       </div>
     </Card>
-  );
-}
-
-/** That the program isn't live yet, where a visitor would act as if it were. */
-export function PreviewNote() {
-  const i18n = useI18n();
-  return LIVE ? null : (
-    <div className="banner tone-info preview-note">
-      <Icon name="info" size={20} />
-      <div className="banner-text">
-        <p className="banner-title">{i18n.t("previewMode.title")}</p>
-        <p>{i18n.t("previewMode.body")}</p>
-      </div>
-    </div>
   );
 }
 

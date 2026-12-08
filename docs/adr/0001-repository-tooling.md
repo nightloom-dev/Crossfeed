@@ -5,7 +5,7 @@
 
 ## Context
 
-The plan (`ballast-plan.md`, section 2) asks for one command that checks everything on a clean machine, pinned toolchains and strict linting. The repo holds Rust (math crate, on-chain program) and TypeScript (SDK, keeper, web).
+The repository needs one command that checks everything on a clean machine, pinned toolchains and strict linting. The repo holds Rust (math crate, on-chain program) and TypeScript (SDK, keeper, web).
 
 ## Decision
 

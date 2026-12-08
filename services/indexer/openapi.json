@@ -1757,7 +1757,7 @@
       },
       "GlobalMetrics": {
         "type": "object",
-        "description": "The product's metrics over every account (ballast.md section 11).",
+        "description": "The product's metrics over every account.",
         "required": [
           "commitment",
           "indexed",
@@ -1899,7 +1899,7 @@
                 }
               }
             },
-            "description": "The metrics of ballast.md section 11 the program's events cannot give, and why."
+            "description": "The product's metrics the program's events cannot give, and why."
           }
         }
       },

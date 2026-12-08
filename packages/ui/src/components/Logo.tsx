@@ -1,7 +1,6 @@
 /**
- * Crossfeed's mark (docs/ux/design-system.md, «Знак»): two circles, the venues, and their
- * shared part in blue, the one account that lives in both. Always beside the name, so it is
- * hidden from screen readers.
+ * Crossfeed's mark: two circles, the venues, and their shared part in blue, the one account
+ * that lives in both. Always beside the name, so it is hidden from screen readers.
  *
  * The same drawing is `apps/web/public/favicon.svg` and the prototype's icon
  * (`apps/prototype/index.html`): change them together.

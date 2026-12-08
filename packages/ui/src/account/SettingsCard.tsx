@@ -1,7 +1,7 @@
 /**
- * The autopilot's settings (docs/ux/information-architecture.md, «Автопилот»), read only:
- * when it acts, in a sentence per threshold, always in view, since that is what the product
- * does; then every value as it is in force, and why it is what it is, on request.
+ * The autopilot's settings, read only: when it acts, in a sentence per threshold, always in
+ * view, since that is what the product does; then every value as it is in force, and why it is
+ * what it is, on request.
  */
 import type { Settings } from "@ballast/math";
 import { HEDGED_JLP, KAMINO } from "@ballast/sdk/risk";

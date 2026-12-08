@@ -5,7 +5,7 @@
 
 ## Context
 
-A Ballast account pairs a lending venue with a trading venue: today a Kamino obligation that borrows USDC against JLP, and a Phoenix trader account that holds the hedge. `ballast-plan.md` section 3.1 asks for:
+A Ballast account pairs a lending venue with a trading venue: today a Kamino obligation that borrows USDC against JLP, and a Phoenix trader account that holds the hedge. The design must give:
 
 - an adapter per venue with a common interface, so that the core and the decision rule do not know whether the lending venue is Kamino;
 - a small fixed number of venue slots in the account, the number chosen by compute and transaction size;
@@ -13,16 +13,16 @@ A Ballast account pairs a lending venue with a trading venue: today a Kamino obl
 
 What constrains the choice:
 
-- **The decision rule is already venue-neutral.** `ballast-math` takes `LendingHealth` and `TradingHealth` in micro-dollars. Each adapter's job is to produce them from the venue's own numbers (`ballast-tech.md` 5.4).
-- **Accounts, not compute, are the tight limit.** A composite transaction fits 1.4M CU on the fork; the account count and the transaction size are the limits (journal, "Phoenix: CU on the fork"). Every account a design adds to each instruction costs more than the compute does.
-- **Addresses are pinned once.** Venues and markets are program constants or are fixed in the account by the owner's signature when it is created; no key may change them later (invariant 6). The account's PDA seeds never change, because Phoenix's trader authority cannot be moved (invariant 9).
+- **The decision rule is already venue-neutral.** `ballast-math` takes `LendingHealth` and `TradingHealth` in micro-dollars. Each adapter's job is to produce them from the venue's own numbers.
+- **Accounts, not compute, are the tight limit.** A composite transaction fits 1.4M CU on the fork; the account count and the transaction size are the limits (`docs/research/phoenix.md`, B6). Every account a design adds to each instruction costs more than the compute does.
+- **Addresses are pinned once.** Venues and markets are program constants or are fixed in the account by the owner's signature when it is created; no key may change them later (invariant 6; the invariants are numbered as in `docs/security/audit-package.md`, "Invariants"). The account's PDA seeds never change, because Phoenix's trader authority cannot be moved (invariant 9).
 - **The program is `no_std`, without a heap, and reads its state in place** (ADR 0004). Instruction lists and account lists have fixed sizes.
 - **The venues differ in shape.** Kamino's operations each take a discriminator and one amount, and its health is read from the obligation after a refresh in the same transaction. Phoenix's health comes back as return data from a CPI to Hawkeye, and a withdrawal may be paid at once or queued for a crank (`docs/research/phoenix.md`, 3.3). An interface written before either adapter exists would guess at account lists and at the multi-step withdrawal.
-- **The skeleton reserved the space** (`8509bd6`): `BallastAccount` is 1,024 bytes with two 264-byte venue slots and 363 reserved bytes.
+- **The account's first layout reserved the space:** `BallastAccount` (`programs/ballast/src/state/account.rs`) is 1,024 bytes with two 264-byte venue slots; 363 bytes were reserved when this was written. ADR 0005's event counter and ADR 0009's withdrawal record have since taken 40 of them, which leaves 323.
 
 ## Decision
 
-**Two slots, one per role.** The account has a `lending` slot and a `trading` slot. A slot holds the venue's kind (`VenueKind`, 0 while empty), the version of the configuration layout, and 256 configuration bytes. The product pairs one loan with one hedge, so one venue per role is what it needs. More slots come only with a new account version and its migration (plan 3.3). The 363 reserved bytes fit a third slot without growing the account.
+**Two slots, one per role.** The account has a `lending` slot and a `trading` slot. A slot holds the venue's kind (`VenueKind`, 0 while empty), the version of the configuration layout, and 256 configuration bytes. The product pairs one loan with one hedge, so one venue per role is what it needs. More slots come only with a new account version and its migration. The 363 reserved bytes fit a third slot without growing the account.
 
 **The adapter owns its configuration.** A configuration is a `VenueConfig`: a `#[repr(C)]` plain-old-data type, alignment 1, exactly 256 bytes, ending in reserved zero bytes. It names its venue (`KIND`) and its layout version (`VERSION`). The slot reads it in place, and a type of another size or alignment does not compile.
 
@@ -45,18 +45,18 @@ What constrains the choice:
 
 **Static dispatch, in the venue layer.** The core asks the venue layer for a role ("lending health", "repay"), and `venues` matches on the slot's kind to call the adapter. There are no trait objects: there is no heap, a vtable buys nothing for two known venues, and a `match` is what the compiler would produce anyway. A new venue adds a module, a `VenueKind` value, an error block and a match arm in `venues`, not a change to the core.
 
-**The role interfaces come from the adapters, not before them.** The `LendingVenue` and `TradingVenue` traits are extracted in 2.4, from the two working adapters, when the first owner instructions use them. They cover what plan 3.1 lists: health, deposit, withdraw, borrow and repay; margin in, margin out in one or two steps, reducing positions. They will be recorded as an amendment to this ADR. Until then, the adapters expose plain functions.
+**The role interfaces come from the adapters, not before them.** The `LendingVenue` and `TradingVenue` traits are extracted later, from the two working adapters, when the first owner instructions use them. They cover: health, deposit, withdraw, borrow and repay; margin in, margin out in one or two steps, reducing positions. They will be recorded as an amendment to this ADR. Until then, the adapters expose plain functions.
 
 ## Alternatives
 
 | Option | For | Against | Verdict |
 |---|---|---|---|
 | **A separate account per venue position** (a PDA for the Kamino side, another for Phoenix) | Any number of venues; the core account never changes for a new venue | One more account in every instruction that reads both sides, and that limit is already the tight one; more rent; two accounts to keep consistent | Rejected |
-| **Venue fields directly in `BallastAccount`** (obligation, trader account and markets as named fields) | Simplest code today | Every new venue changes the core layout and the account version, against plan 3.1 | Rejected |
+| **Venue fields directly in `BallastAccount`** (obligation, trader account and markets as named fields) | Simplest code today | Every new venue changes the core layout and the account version, against a new venue leaving the core unchanged | Rejected |
 | **More slots now** (two trading venues) | Ready for a strategy that hedges on two venues | No product needs it; each slot is checked on every read and costs bytes in every account; a new account version can add one into the reserved bytes | Rejected until a strategy needs it |
 | **Trait objects** (`&dyn LendingVenue`) | Open set of venues without a central `match` | Vtables in a `no_std` program with no heap, configurations borrowed from the account across calls; the set of venues is closed and known at compile time | Rejected |
 | **Variable-length configuration** (type-length-value entries) | No fixed 256-byte budget | Parsing on every read and more ways to be malformed, in the code that pins the addresses | Rejected |
-| **Traits designed now** | One interface from the start | They would be guessed from documents: account lists and the queued withdrawal differ by venue, and a wrong interface would push venue logic into the core, which plan 3.1 says to fix first | Rejected; extracted in 2.4 |
+| **Traits designed now** | One interface from the start | They would be guessed from documents: account lists and the queued withdrawal differ by venue, and a wrong interface would push venue logic into the core | Rejected; extracted from the working adapters |
 
 ## Consequences
 
@@ -67,17 +67,17 @@ What constrains the choice:
 - **Harder:**
   - 256 bytes is a hard budget per venue: about seven addresses with a little room. A venue that needs more keeps the rest derivable from what it pins, or waits for a new account version;
   - every adapter writes pure encoders and readers, not only calls into a venue crate, and tests them against that crate;
-  - until 2.4, the core's callers of the two adapters are written per venue.
+  - until the role interfaces are extracted, the core's callers of the two adapters are written per venue.
 - **Revisit when:**
   - a venue's configuration does not fit 256 bytes;
   - a strategy needs two venues of one role;
-  - 2.4 extracts the role traits: amend this record with them.
+  - the role traits are extracted: amend this record with them.
 
 ## Amendment: the roles are enumerations, not traits
 
-- Date: 2026-12-04, with the first owner operations on Kamino (plan 2.2).
+- Date: 2026-12-04, with the first owner operations on Kamino.
 
-The first instructions that use a role came earlier than 2.4, so the lending role was extracted with them, and not as a trait.
+The first instructions that use a role came before the planned extraction, so the lending role was extracted with them, and not as a trait.
 
 **A role is a module of plain types and functions** (`programs/ballast/src/venues/lending.rs`):
 
@@ -94,4 +94,4 @@ The first instructions that use a role came earlier than 2.4, so the lending rol
 - The venues' account lists differ, so a trait method would take an untyped slice anyway, and each adapter checks it into its own groups.
 - A trait would make the core's handler generic over the venue for no gain in a `no_std` program without a heap.
 
-A second venue of the role adds a variant, an arm in `of` and in `operate`, and an account list per instruction (ADR 0008); the core does not change. The trading role follows the same shape when the Phoenix operations land.
+A second venue of the role adds a variant, an arm in `of` and in `operate`, and an account list per instruction (ADR 0008); the core does not change. The trading role follows the same shape when the Phoenix operations land: it does (`programs/ballast/src/venues/trading.rs`).
