@@ -370,7 +370,9 @@ test("an account left with only tokens of its own closes them too: the step is o
   await sign(page);
 
   await expect(page.getByRole("heading", { name: "Everything is closed" })).toBeVisible();
-  await expect(page.locator(".close-steps li").nth(3).locator(".tx-ref")).toBeVisible();
+  await expect(
+    page.locator(".close-steps li").nth(3).locator('a[href^="https://solscan.io/tx/"]'),
+  ).toBeVisible();
   expect(served.sent).toHaveLength(1);
   expect(await signaturesAsked(page)).toBe(1);
 });
