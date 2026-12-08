@@ -97,7 +97,21 @@ export function CloseAll({
     );
   }
   const { plan } = now;
-  const steps = kept?.steps ?? stepsShown(now.view, now.state, plan, i18n);
+  const listed = kept?.steps ?? stepsShown(now.view, now.state, plan, i18n);
+  // The tool's last phase takes out whatever the account still holds, JLP and SOL too, and
+  // closes its token accounts even when empty; the estimate lists it only for USDC above a
+  // cent. Once the run reaches it, the step is on the list: the run is what the page follows.
+  const steps =
+    run.closing.phase === "tokens" && !listed.some((step) => step.step === "sweep")
+      ? [
+          ...listed,
+          {
+            step: "sweep" as const,
+            label: i18n.t("closeAll.step.sweep"),
+            detail: i18n.t("closeAll.step.sweep.tool.detail"),
+          },
+        ]
+      : listed;
   const isOwner = account !== EXAMPLE && connected !== null && now.owner === connected.address;
   const usdc = (amount: bigint) => i18n.token(amount, 6, { symbol: "USDC", maxFractionDigits: 2 });
   // What has to be sent reads in whole USDC, rounded up, as the overview says it.
@@ -284,7 +298,9 @@ export function CloseAll({
         <p className="note">{i18n.t("closeAll.run.note")}</p>
         <p className="note">{i18n.t("closeAll.jlp.note")}</p>
       </Card>
-      {status === "idle" ? null : <Run closing={run.closing} answer={run.answer} steps={steps} />}
+      {status === "idle" ? null : (
+        <Run closing={run.closing} answer={run.answer} steps={steps} signId={signId} />
+      )}
       {status === "done" ? (
         // What came back, and the way on: the account is empty now.
         <Card title={i18n.t("closeAll.done.title")}>
@@ -382,18 +398,21 @@ function Run({
   closing,
   answer,
   steps,
+  signId,
 }: {
   readonly closing: Closing;
   readonly answer: (yes: boolean) => void;
   readonly steps: readonly { readonly step: CloseStep["step"]; readonly label: string }[];
+  /** The id of the button that signs the step asked about, which takes focus. */
+  readonly signId: string;
 }) {
   const i18n = useI18n();
   const { status, lines, reason } = closing;
   const at = steps.findIndex((step) => progressOf(step.step, closing) === "now");
-  // A step's own question is asked at the step; any other here, in the tool's words. So is a
-  // step the estimate doesn't list, such as the tokens the account holds itself: else the run
-  // waits for an answer nobody can give.
-  const question = closing.stepAsked && at >= 0 ? null : closing.question;
+  // A step's own question is asked at the step; one of a phase with no step on the list (the
+  // autopilot's withdrawal), and any other, here: the run never waits without a button.
+  const unlisted = closing.stepAsked && at < 0;
+  const question = closing.stepAsked && !unlisted ? null : closing.question;
   const hedgeClosed = closing.landed.positions !== undefined && closing.landed.debt === undefined;
   // The run takes the place of the button that started it: focus comes to its title.
   const headingId = useFocusedHeading();
@@ -404,9 +423,14 @@ function Run({
       ) : null}
       {question === null ? null : (
         <fieldset className="close-ask">
-          <legend>{question}</legend>
+          {/* A step's question is the tool's "Sign and send it?": said in the page's words. */}
+          <legend>{unlisted ? i18n.t("closeAll.run.ask.unlisted") : question}</legend>
           <div className="actions">
-            <Button variant="primary" onClick={() => answer(true)}>
+            <Button
+              id={unlisted ? signId : undefined}
+              variant="primary"
+              onClick={() => answer(true)}
+            >
               {i18n.t("closeAll.run.yes.button")}
             </Button>
             <Button onClick={() => answer(false)}>{i18n.t("closeAll.run.no.button")}</Button>
@@ -416,9 +440,11 @@ function Run({
       {/* One live region from the run's first frame: what changes in it is read out. */}
       <div role="status">
         {status === "running" && question === null ? (
-          closing.signing && at >= 0 ? (
+          closing.signing ? (
             <StatusLine tone="info">
-              {i18n.t("closeAll.run.signing", { number: String(at + 1) })}
+              {at >= 0
+                ? i18n.t("closeAll.run.signing", { number: String(at + 1) })
+                : i18n.t("closeAll.run.signing.unlisted")}
             </StatusLine>
           ) : closing.stepAsked && closing.question !== null && at >= 0 ? (
             // The run waits for the owner, not the network: no spinner.

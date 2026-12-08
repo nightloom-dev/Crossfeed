@@ -86,7 +86,7 @@ function u128(view: DataView, at: number, value: bigint): void {
 }
 
 /** An initialized SPL Token account of `owner` holding `amount` of `mint`. */
-const tokens = (amount: bigint, mint: Address, owner: Address): Stored => ({
+export const tokens = (amount: bigint, mint: Address, owner: Address): Stored => ({
   owner: TOKEN_PROGRAM_ADDRESS,
   data: bytes(165, (view, data) => {
     data.set(key(mint), 0);
