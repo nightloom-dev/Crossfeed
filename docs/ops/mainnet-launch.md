@@ -4,7 +4,7 @@ How the program went to mainnet for the hackathon's submission, and how the team
 
 **This is not ADR 0014's deployment.** The multisig handover, its time lock and the verifiable build are still pending ("Still pending", below). Until they are done, **one key the team holds can upgrade the program**, at once and without notice, and the deployed bytes are checked against a local build, not a reproducible one. Owners must be told that before they deposit. Nothing in the program limits who deposits or how much: the beta's limits and invitations (ADR 0015) are not in this deployment.
 
-**Status: deployed on mainnet on 2026-12-06 (steps 1–6), upgraded the same day ("To ship a fix").**
+**Status: deployed on mainnet on 2026-12-06 (steps 1–6), upgraded the same day ("To ship a fix"). The keeper (step 7), the indexer and the Telegram notifier run against mainnet.**
 
 | | |
 |---|---|

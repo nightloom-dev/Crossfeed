@@ -29,7 +29,7 @@ After the first deploy:
 
 - Open the production URL in a private window. If Vercel asks to log in, turn off Deployment
   Protection for production in the project's settings.
-- Write that URL into `og:image` in `../index.html`: link previews want an absolute address.
+- `og:url` and `og:image` in `../index.html` name the production URL, https://crossfeed-three.vercel.app/: link previews want an absolute address. Change them with the domain.
 
 The site shows the program's address in its footer, on the home page and in the help, as the
 SDK has it. When the program's address changes, point the SDK at it first
