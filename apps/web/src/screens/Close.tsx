@@ -389,9 +389,11 @@ function Run({
 }) {
   const i18n = useI18n();
   const { status, lines, reason } = closing;
-  // A step's own question is asked at the step; any other here, in the tool's words.
-  const question = closing.stepAsked ? null : closing.question;
   const at = steps.findIndex((step) => progressOf(step.step, closing) === "now");
+  // A step's own question is asked at the step; any other here, in the tool's words. So is a
+  // step the estimate doesn't list, such as the tokens the account holds itself: else the run
+  // waits for an answer nobody can give.
+  const question = closing.stepAsked && at >= 0 ? null : closing.question;
   const hedgeClosed = closing.landed.positions !== undefined && closing.landed.debt === undefined;
   // The run takes the place of the button that started it: focus comes to its title.
   const headingId = useFocusedHeading();
