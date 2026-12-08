@@ -1,10 +1,37 @@
-<img src="apps/web/public/favicon.svg" alt="" width="64" height="64">
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+    <img src="docs/assets/logo-light.svg" alt="Crossfeed" width="440">
+  </picture>
+</p>
 
-# Crossfeed
+<h1 align="center">Liquidation protection for hedged positions</h1>
 
-Crossfeed keeps a hedged position solvent on both of its venues. One Solana account holds JLP collateral with a USDC loan on Kamino and short perpetuals on Phoenix, and an on-chain autopilot moves USDC between them so that neither venue liquidates its half while the portfolio as a whole is healthy.
+<p align="center">
+  <strong>Keeps each venue of a hedged position solvent while the portfolio as a whole is healthy.</strong><br>
+  One Solana account holds JLP and a USDC loan on Kamino and shorts on Phoenix; an on-chain autopilot moves USDC between them in one transaction.
+</p>
 
-**Live:** [crossfeed-three.vercel.app](https://crossfeed-three.vercel.app/)
+<p align="center">
+  Website: <a href="https://crossfeed-three.vercel.app/"><strong>crossfeed-three.vercel.app</strong></a>
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
+  <a href="https://github.com/nightloom-dev/Crossfeed/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/nightloom-dev/Crossfeed/ci.yml?branch=main&label=CI" alt="CI status"></a>
+  <a href="https://solscan.io/account/HAxZYrQ5WtbvsoooEEYGDKY7q9oYLgmHpNnNcEkExXJp"><img src="https://img.shields.io/badge/Solana-mainnet-9945FF?logo=solana&logoColor=white" alt="Program on Solana mainnet"></a>
+  <a href="https://github.com/nightloom-dev/Crossfeed/commits/main"><img src="https://img.shields.io/github/last-commit/nightloom-dev/Crossfeed" alt="Last commit"></a>
+</p>
+
+<p align="center">
+  <a href="#status">Status</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#getting-started">Getting started</a> ·
+  <a href="#testing-and-verification">Testing</a> ·
+  <a href="#security">Security</a> ·
+  <a href="#documentation">Documentation</a>
+</p>
 
 ![The home page: "Hedged positions still get liquidated. Crossfeed moves the money in time." Beside it, the example Hedged JLP strategy at 2× on $20,000: without Crossfeed it withstands a rise of 14% and a fall of 46%, and keeps $16,153 after a 25% spike and back; with Crossfeed, 62%, over 90% and $20,000. Below, a drawing of USDC flowing from Phoenix, which has room, to Kamino, which runs short, on an 18% fall.](docs/screenshots/home.png)
 
