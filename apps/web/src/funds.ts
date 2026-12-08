@@ -17,6 +17,7 @@ import {
   isKnownSettings,
   JLP_MINT,
   type KaminoAccounts,
+  openKaminoInstruction,
   PHOENIX_USDC_MINT,
   type PhoenixAccounts,
   readTokenBalances,
@@ -68,6 +69,11 @@ export interface Funds {
   /** The venue's accounts; `null` for a venue the account has not opened. */
   readonly kamino: KaminoAccounts | null;
   readonly phoenix: PhoenixAccounts | null;
+  /**
+   * Whether klend closed the Kamino obligation: it does when the last of the collateral is
+   * withdrawn ("Close everything"). Nothing goes to Kamino until `open_kamino` creates it again.
+   */
+  readonly obligationClosed: boolean;
 }
 
 /** What `units` of JLP (millionths) are worth at the prices read, in micro-dollars. */
@@ -92,16 +98,25 @@ export async function readFunds(account: Address, wallet: Address): Promise<Fund
     throw new Error(`account ${account} has settings this app does not know`);
   }
   let kamino: KaminoAccounts | null = null;
+  let obligationClosed = false;
   if (lending?.venue === "kamino" && !(lending.config instanceof Uint8Array)) {
     const { config } = lending;
     const { value } = await rpc
-      .getMultipleAccounts([config.collateralReserve, config.debtReserve], { encoding: "base64" })
+      .getMultipleAccounts([config.collateralReserve, config.debtReserve, config.obligation], {
+        encoding: "base64",
+      })
       .send();
-    const [collateral, debt] = value.map((stored) =>
-      stored === null
-        ? null
-        : decodeKaminoReserve(getBase64Encoder().encode(stored.data[0]) as Uint8Array),
-    );
+    const [collateral, debt] = value
+      .slice(0, 2)
+      .map((stored) =>
+        stored === null
+          ? null
+          : decodeKaminoReserve(getBase64Encoder().encode(stored.data[0]) as Uint8Array),
+      );
+    // As the program reads it: no data, or no lamports.
+    const obligation = value[2];
+    obligationClosed =
+      obligation == null || obligation.data[0] === "" || obligation.lamports === 0n;
     if (collateral == null || debt == null) {
       throw new Error("the account's reserves are not on this chain");
     }
@@ -124,7 +139,18 @@ export async function readFunds(account: Address, wallet: Address): Promise<Fund
     unclaimed: unclaimed ?? 0n,
     kamino,
     phoenix,
+    obligationClosed,
   };
+}
+
+/** The transaction that creates the obligation klend closed (`obligationClosed`) again. */
+export function reopenKaminoInstructions(funds: Funds, wallet: Address): Instruction[] {
+  if (funds.kamino === null) {
+    throw new Error("the account has no Kamino position");
+  }
+  return [
+    openKaminoInstruction({ owner: wallet, account: funds.reading.address, kamino: funds.kamino }),
+  ];
 }
 
 export type AmountProblem = "notNumber" | "tooPrecise" | "positive" | "tooMuch";

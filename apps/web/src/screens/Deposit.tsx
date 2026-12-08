@@ -15,6 +15,7 @@ import {
   type Funds,
   jlpWorth,
   parseAmount,
+  reopenKaminoInstructions,
   stateFor,
   TOKENS,
 } from "../funds.js";
@@ -88,6 +89,9 @@ function Form({
 }) {
   const i18n = useI18n();
   const { state, send } = useTransaction();
+  // klend closed the obligation ("Close everything"): it is created again first, in a
+  // transaction of its own, since it and the deposit don't fit in one.
+  const reopening = useTransaction();
   const [to, setTo] = useState<Destination>(startFree ? "phoenix" : first);
   const [text, setText] = useState(initial);
   // Margin may come from the USDC the account already holds: what it borrowed, for one.
@@ -106,6 +110,7 @@ function Form({
   const parsed = parseAmount(text, max);
   const amount = "amount" in parsed ? parsed.amount : null;
   const account = funds.reading.address;
+  const reopen = to === "kamino" && funds.obligationClosed && reopening.state.phase !== "confirmed";
 
   const sent = signed ?? amount;
   if (state.phase === "confirmed" && sent !== null) {
@@ -143,13 +148,14 @@ function Form({
     <OwnerForm
       change={change}
       invalid={text !== "" && amount === null}
-      locked={state.busy}
+      locked={state.busy || reopening.state.busy}
       send={
         <>
+          {reopen ? <p className="note">{i18n.t("funds.deposit.reopen.note")}</p> : null}
           <div className="actions">
             <Button
               variant="primary"
-              busy={state.busy}
+              busy={state.busy || reopening.state.busy}
               unavailable={
                 amount === null
                   ? i18n.t(text === "" ? "funds.amount.empty.note" : "funds.amount.fix.note")
@@ -159,9 +165,15 @@ function Form({
                 if (amount !== null) {
                   setSigned(amount);
                   setOutcome({ after, unhedged: change?.hedge === "under" });
-                  void depositInstructions(funds, wallet, to, amount, free).then((instructions) =>
-                    send(wallet, instructions),
-                  );
+                  void (async () => {
+                    if (
+                      reopen &&
+                      !(await reopening.send(wallet, reopenKaminoInstructions(funds, wallet)))
+                    ) {
+                      return;
+                    }
+                    await send(wallet, await depositInstructions(funds, wallet, to, amount, free));
+                  })();
                 }
               }}
             >
@@ -172,6 +184,9 @@ function Form({
                   })}
             </Button>
           </div>
+          {reopening.state.phase === "idle" && !reopening.state.busy ? null : (
+            <Sending state={reopening.state} />
+          )}
           <Sending state={state} />
         </>
       }

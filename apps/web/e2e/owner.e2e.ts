@@ -13,6 +13,7 @@ import {
 import {
   associatedTokenAddress,
   BALLAST_PROGRAM_ADDRESS,
+  INSTRUCTION_TAG,
   JLP_MINT,
   PHOENIX_ETERNAL_ADDRESS,
   PHOENIX_ORDERBOOKS,
@@ -119,6 +120,66 @@ test("the owner adds collateral from the wallet", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Funds added" })).toBeVisible();
   await expect(page.getByText("120.5 JLP is now here: Kamino collateral.")).toBeVisible();
   expect(served.sent).toHaveLength(1);
+});
+
+/**
+ * An account after "Close everything": klend closed the obligation with the last of the
+ * collateral. Once a transaction is sent, the obligation is there again.
+ */
+async function closedObligation(page: Page) {
+  const closed = await ownerChain(0n, false);
+  const accounts = closed.accounts as Map<Address, Stored>;
+  accounts.delete(closed.obligation.address);
+  const served = await serve(page, closed);
+  served.afterSend = () => accounts.set(closed.obligation.address, closed.obligation.stored);
+  await connectWallet(page, OWNER);
+  return { closed, served };
+}
+
+/** The Ballast instruction tags of the transaction `wire`, in order. */
+function tags(wire: string): number[] {
+  const { messageBytes } = getTransactionDecoder().decode(getBase64Encoder().encode(wire));
+  const message = getCompiledTransactionMessageDecoder().decode(messageBytes);
+  if (!("instructions" in message)) {
+    return [];
+  }
+  return message.instructions
+    .filter((one) => message.staticAccounts[one.programAddressIndex] === BALLAST_PROGRAM_ADDRESS)
+    .map((one) => one.data?.[0] ?? -1);
+}
+
+test("after Close everything, adding collateral opens the Kamino position again first", async ({
+  page,
+}) => {
+  const { closed, served } = await closedObligation(page);
+  await open(page, `/account/${closed.account}/deposit`);
+  await page.getByRole("radio", { name: "Kamino collateral" }).check();
+  await expect(page.getByText(/^Kamino closed the account’s position/u)).toBeVisible();
+  await amount(page).fill("10");
+  await page.getByRole("button", { name: /^Add 10\sJLP$/u }).click();
+  await sign(page);
+  await sign(page);
+  await expect(page.getByRole("heading", { name: "Funds added" })).toBeVisible();
+  expect(served.sent.map(tags)).toEqual([
+    [INSTRUCTION_TAG.openKamino],
+    [INSTRUCTION_TAG.depositCollateral],
+  ]);
+});
+
+test("after Close everything, opening the strategy opens the Kamino position again first", async ({
+  page,
+}) => {
+  const { closed, served } = await closedObligation(page);
+  await open(page, `/account/${closed.account}/strategy`);
+  await amount(page).fill("400");
+  await expect(page.getByText(/it needs 6 signatures/u)).toBeVisible();
+  await page.getByRole("button", { name: "Open Hedged JLP", exact: true }).first().click();
+  const step = page.locator(".card-strategy-step");
+  await expect(step.getByRole("heading", { name: "Open the Kamino position again" })).toBeVisible();
+  await step.getByRole("button", { name: /^Sign step \d$/u }).click();
+  await sign(page);
+  await expect(step.getByRole("heading", { name: /^Add 400\sJLP to Kamino/u })).toBeVisible();
+  expect(served.sent.map(tags)).toEqual([[INSTRUCTION_TAG.openKamino]]);
 });
 
 test("an amount above what is available is refused in the form, in words", async ({ page }) => {

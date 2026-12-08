@@ -39,6 +39,7 @@ import {
   jlpWorth,
   loanInstructions,
   parseAmount,
+  reopenKaminoInstructions,
   stateFor,
 } from "../funds.js";
 import { jlpToMatch, type Rebalance, rebalanced } from "../hedge.js";
@@ -194,6 +195,7 @@ function Wizard({
       ? 0
       : 3 +
         (templateSettings(funds) === null ? 0 : 1) +
+        (funds.obligationClosed ? 1 : 0) +
         ASSETS.filter((asset) => plan.shorts[asset] > 0n).length;
   const words = state === null ? null : headroomWords(state.protect.risk.headroom, i18n);
   // The shorts this account can't place: said before the amount, at the button and inside.
@@ -391,6 +393,21 @@ function Opening({
               build: async () => [updateSettingsInstruction({ owner: wallet, account, settings })],
             },
           ]),
+      // After "Close everything" klend has closed the obligation: it is created again first, in
+      // a transaction of its own, since it and the deposit don't fit in one.
+      ...(funds.obligationClosed
+        ? [
+            {
+              id: "reopen",
+              label: i18n.t("strategy.step.reopen.label"),
+              body: i18n.t("strategy.step.reopen.body"),
+              build: async () =>
+                latest.current.obligationClosed
+                  ? reopenKaminoInstructions(latest.current, wallet)
+                  : null,
+            },
+          ]
+        : []),
       {
         id: "collateral",
         label: i18n.t("strategy.step.collateral.label", {

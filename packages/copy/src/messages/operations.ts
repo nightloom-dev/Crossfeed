@@ -110,6 +110,14 @@ export const operations = {
     ru: "Поставить пороги автопилота для этой стратегии",
     en: "Set the autopilot’s thresholds for this strategy",
   },
+  "strategy.step.reopen.label": {
+    ru: "Открыть позицию Kamino заново",
+    en: "Open the Kamino position again",
+  },
+  "strategy.step.reopen.body": {
+    ru: "Kamino закрыл позицию счёта, когда из неё вывели весь залог. Кошелёк попросит открыть её заново и заплатить её ренту. Деньги на этом шаге не двигаются.",
+    en: "Kamino closed the account’s position when all of its collateral was withdrawn. Your wallet asks to open it again and to pay its rent. No money moves in this step.",
+  },
   "strategy.step.collateral.label": {
     ru: "Внести {amount} в Kamino как залог",
     en: "Add {amount} to Kamino as collateral",
@@ -428,6 +436,10 @@ export const operations = {
   "funds.deposit.lead": {
     ru: "С вашего кошелька на счёт и сразу на площадку, одной транзакцией.",
     en: "From your wallet into the account and straight on to the venue, in one transaction.",
+  },
+  "funds.deposit.reopen.note": {
+    ru: "Kamino закрыл позицию счёта, когда из неё вывели весь залог. Кошелёк попросит подпись дважды: сначала открыть позицию заново и заплатить её ренту, затем внести залог.",
+    en: "Kamino closed the account’s position when all of its collateral was withdrawn. Your wallet asks to sign twice: first to open the position again and pay its rent, then for the deposit.",
   },
   "funds.connect.body": {
     ru: "Это действие подписывает владелец счёта. Подключите его кошелёк.",
