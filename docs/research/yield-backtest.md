@@ -1,6 +1,6 @@
 # What the strategies earned, 2024–2026
 
-Date: 2026-12-05. Question (`ballast-plan.md`, phase 9): with its default settings, what would each strategy of the first wave have earned, and from what? And what does the wider Phoenix band cost, which the crash scenarios left to the project owner (`docs/research/crash-scenarios.md`)? The plan publishes this backtest in the help, with its caveats. This is the research behind that page.
+Date: 2026-12-05. Question: with its default settings, what would each strategy of the crash scenarios have earned, and from what? And what does the wider Phoenix band cost, which the crash scenarios left to the project owner (`docs/research/crash-scenarios.md`)?
 
 The numbers below come from `docs/research/yield-backtest-results.md`, which `make backtest-yields` generates. The code is `crates/ballast-backtest`:
 
@@ -13,31 +13,31 @@ The numbers below come from `docs/research/yield-backtest-results.md`, which `ma
 ## Answer
 
 - **Nothing was liquidated.** Each strategy was held 30 times for 90 days, and once over all 976 days, from 2024-02-28 to 2026-10-31. The defaults were used throughout, with the autopilot checking every minute and the venues seeing each minute's close.
-- **9.1 at 1× earned 19.6% a year in the median window, mostly from JLP's own yield.** The pool's fees and its traders' losses gave 15.2%, funding 1.8%, and borrowing cost 0.8%. 2 of 30 windows lost money.
-- **The yields fell year by year.** At 1×, 9.1's median window earned 42.3% a year in windows that start in 2024, 16.8% in 2025 and 6.6% in 2026. JLP's yield beyond its delta fell from 56.7% a year in 2024 to 16.6% and 9.7%. Funding fell too. A help page that quotes the median of the whole span promises three times what 2026 paid.
-- **2× adds little, and cuts the hedge.** At 2×, 9.1's median window earned 24.7% a year against 19.6% at 1×. The second JLP earns as much as the first, but the loan that buys it costs 9.7% a year. 6 of 30 windows at 2× ended with the hedge cut, against none at 1×. Over all 976 days, 2× made $3,973 and 1× made $7,277.
-- **9.3 lives on funding.** Its median window earned 6.7% a year: staking 6.3%, funding 2.2%, borrowing −1.1%. Funding paid it 9.3% a year in the median window that starts in 2024, and was below zero in 2025 and 2026. Without Binance's interest part of funding, which Phoenix may not pay, the median window lost 2.7% a year.
-- **9.2's result is its bet.** The trading accounts' totals follow SOL, from −281% to +603% a year. Their yield is small next to that: USDC on Kamino earned 4.8% a year in the median window, the borrowed margin cost 1–3%, and funding cost the longs and paid the shorts.
+- **`jlp-1x` earned 19.6% a year in the median window, mostly from JLP's own yield.** The pool's fees and its traders' losses gave 15.2%, funding 1.8%, and borrowing cost 0.8%. 2 of 30 windows lost money.
+- **The yields fell year by year.** `jlp-1x`'s median window earned 42.3% a year in windows that start in 2024, 16.8% in 2025 and 6.6% in 2026. JLP's yield beyond its delta fell from 56.7% a year in 2024 to 16.6% and 9.7%. Funding fell too. A help page that quotes the median of the whole span promises three times what 2026 paid.
+- **2× adds little, and cuts the hedge.** `jlp-2x`'s median window earned 24.7% a year against 19.6% for `jlp-1x`. The second JLP earns as much as the first, but the loan that buys it costs 9.7% a year. 6 of 30 windows at 2× ended with the hedge cut, against none at 1×. Over all 976 days, 2× made $3,973 and 1× made $7,277.
+- **`lst` lives on funding.** Its median window earned 6.7% a year: staking 6.3%, funding 2.2%, borrowing −1.1%. Funding paid it 9.3% a year in the median window that starts in 2024, and was below zero in 2025 and 2026. Without Binance's interest part of funding, which Phoenix may not pay, the median window lost 2.7% a year.
+- **A trading account's result is its bet.** The trading accounts' totals follow SOL, from −281% to +603% a year. Their yield is small next to that: USDC on Kamino earned 4.8% a year in the median window, the borrowed margin cost 1–3%, and funding cost the longs and paid the shorts.
 - **Held without a rebuild, the hedges go, and money follows.** Over all 976 days, each hedged strategy lost part or all of its hedge in a rally, and nothing rebuilt it:
-  - 9.3 closed 63.5% of its short on 2024-03-18, at SOL $194, and the rest on 2026-02-05, at $82. It ended $5,039 down, half its capital.
-  - 9.1 at 2× closed all its shorts within two weeks.
-  - 9.1 at 1× closed 35% in November 2024. It still made $7,277, from JLP's own yield.
+  - `lst` closed 63.5% of its short on 2024-03-18, at SOL $194, and the rest on 2026-02-05, at $82. It ended $5,039 down, half its capital.
+  - `jlp-2x` closed all its shorts within two weeks.
+  - `jlp-1x` closed 35% in November 2024. It still made $7,277, from JLP's own yield.
 
-  This is new evidence for the proportional deleverage, and for the alert when the hedge leaves 90–110% (journal, 2026-12-04).
-- **A wider band costs 0.3–0.7% a year at the median, and cuts more often.** For 9.3, the band 1000% / 1500% / 2500% raised the median cost of borrowing from 1.1% to 2.0% a year. 6 windows ended with the hedge cut instead of 2. For 9.1 at 2× a wider band is dangerous: it borrows more for margin and opens closer to Kamino's trigger. In the window from 2024-12-24, the rally of January 2025 cut its hedge before the crash that followed. With 800% / 1200% / 2000% that window lost 53% of the capital in 90 days; the default band kept the hedge whole and made money. Over the whole span, never rebuilt, the wider bands ended better; a single path is decided by when its cuts came.
-- **The JLP figures carry a hedge error.** The backtest hedges what the pool holds, at its weights of 2026-12-03: SOL 45.6%. JLP's price follows less SOL than that when its traders are long: 0.19 per dollar of JLP in 2024, 0.36 in 2025, 0.45 in 2026. 9.1 sizes its hedge from that delta. One window can be off by a tenth of the capital.
+  This is new evidence for the proportional deleverage, and for alerting the owner when the hedge leaves 90–110% (`docs/research/backtest.md`, the rule's limit).
+- **A wider band costs 0.3–0.7% a year at the median, and cuts more often.** For `lst`, the band 1000% / 1500% / 2500% raised the median cost of borrowing from 1.1% to 2.0% a year. 6 windows ended with the hedge cut instead of 2. For `jlp-2x` a wider band is dangerous: it borrows more for margin and opens closer to Kamino's trigger. In the window from 2024-12-24, the rally of January 2025 cut its hedge before the crash that followed. With 800% / 1200% / 2000% that window lost 53% of the capital in 90 days; the default band kept the hedge whole and made money. Over the whole span, never rebuilt, the wider bands ended better; a single path is decided by when its cuts came.
+- **The JLP figures carry a hedge error.** The backtest hedges what the pool holds, at its weights of 2026-12-03: SOL 45.6%. JLP's price follows less SOL than that when its traders are long: 0.19 per dollar of JLP in 2024, 0.36 in 2025, 0.45 in 2026. The app sizes the hedge from the same weights of 2026-12-03 (`JLP_WEIGHTS` in `packages/sdk/src/risk/market.ts`), not from that delta. One window can be off by a tenth of the capital.
 
 ## What was held
 
 **The strategies** are those of the crash scenarios, with the same defaults and $10,000 each:
 
-| Strategy | Plan | Collateral on Kamino | Borrowed in | Positions on Phoenix | Own yield of the collateral |
+| Key | Strategy | Collateral on Kamino | Borrowed in | Positions on Phoenix | Own yield of the collateral |
 |---|---|---|---|---|---|
-| `jlp-1x` | 9.1 | JLP | JLP market | short every SOL, ETH and BTC in the JLP | the pool's fees and its traders' losses |
-| `jlp-2x` | 9.1 | JLP at 2× | JLP market | the same | the same, twice |
-| `lst` | 9.3 | JitoSOL | main market | short its SOL | staking |
-| `trade-jlp-long`, `trade-jlp-short` | 9.2 | JLP | JLP market | long or short $10,000 of SOL | the pool's |
-| `trade-usdc-long`, `trade-usdc-short` | 9.2 | USDC | main market | long or short $20,000 of SOL | none |
+| `jlp-1x` | JLP without SOL price | JLP | JLP market | short every SOL, ETH and BTC in the JLP | the pool's fees and its traders' losses |
+| `jlp-2x` | JLP without SOL price | JLP at 2× | JLP market | the same | the same, twice |
+| `lst` | JitoSOL without SOL price | JitoSOL | main market | short its SOL | staking |
+| `trade-jlp-long`, `trade-jlp-short` | trading account | JLP | JLP market | long or short $10,000 of SOL | the pool's |
+| `trade-usdc-long`, `trade-usdc-short` | trading account | USDC | main market | long or short $20,000 of SOL | none |
 
 The defaults are those of `docs/research/backtest.md`: the Phoenix band 600% / 900% / 1500% of maintenance; the Kamino band with a target of 70% and a trigger of 85% of the liquidation debt; the strategy's borrow cap; the return threshold of $50; 0.5% per reduction; positions reduced before collateral is sold.
 
@@ -76,7 +76,7 @@ Kamino's rates spike. USDC's borrow APY in the JLP market reached 83% on one day
 
 ## Findings
 
-### 9.1: JLP without SOL price
+### JLP without SOL price
 
 The median window, a year:
 
@@ -101,7 +101,7 @@ The medians of the parts do not add up to the median total.
 
 **2× pays for its loan.** The second JLP doubles the own yield. The loan that buys it costs 9.7% a year in the JLP market, whose USDC borrow rate swung between a few percent and 83%. The median window gains 5.1% a year over 1×, and in 2026 only 1.4%. At 2× the account opens at 71% of Kamino's liquidation debt, 14 points below the trigger. A rally reaches the trigger, and the rule cuts the hedge: in 6 of 30 windows, against none at 1×. Held over the whole span, 2× made $3,973 against $7,277 at 1×.
 
-**The hedge error.** The model's basket holds the SOL, ETH and BTC that the pool held on 2026-12-03, and the backtest hedges exactly that. But the pool is the other side of its traders' positions. When they are long SOL, JLP's price follows less SOL than the pool holds. 9.1 sizes its hedge from Jupiter's live delta, not from the holdings. `own_yields.py` estimates the delta:
+**The hedge error.** The model's basket holds the SOL, ETH and BTC that the pool held on 2026-12-03, and the backtest hedges exactly that. But the pool is the other side of its traders' positions. When they are long SOL, JLP's price follows less SOL than the pool holds. The app sizes its hedge from the same fixed weights (`JLP_WEIGHTS`), so a live account is exposed to the same error. `own_yields.py` estimates the delta:
 
 | Year | Days | JLP beyond its delta, a year | SOL | ETH | BTC | R² |
 |---|---|---|---|---|---|---|
@@ -110,9 +110,9 @@ The medians of the parts do not add up to the median total.
 | 2025 | 365 | 16.6% | 0.358 | 0.078 | 0.132 | 0.98 |
 | 2026 | 304 | 9.7% | 0.450 | 0.069 | 0.154 | 0.97 |
 
-In 2024 the backtest shorts more than twice the SOL that JLP followed. The difference lands in "Collateral", the token's price against the basket. In a single window it can dominate. From 2024-08-26, SOL rose 60%. JLP rose less than its holdings, and the over-hedge lost about a tenth of the capital: 9.1 at 1× shows −41.7% a year for that window. The test `jlp_hedged_at_its_holdings_misses_its_delta` pins this. The error cancels out across windows as SOL goes up and down, so the medians are a fair estimate. No single window is.
+In 2024 the backtest shorts more than twice the SOL that JLP followed. The difference lands in "Collateral", the token's price against the basket. In a single window it can dominate. From 2024-08-26, SOL rose 60%. JLP rose less than its holdings, and the over-hedge lost about a tenth of the capital: `jlp-1x` shows −41.7% a year for that window. The test `jlp_hedged_at_its_holdings_misses_its_delta` pins this. The error cancels out across windows as SOL goes up and down, so the medians are a fair estimate. No single window is.
 
-### 9.3: JitoSOL without SOL price
+### JitoSOL without SOL price
 
 The median window earned 6.7% a year:
 
@@ -122,9 +122,9 @@ The median window earned 6.7% a year:
 
 **Staking.** `own_yields.py` reads it from JitoSOL's price in SOL on Kamino: 7.9% a year in 2024, 7.6% in 2025, 5.2% in 2026 to October. Kamino's daily prices of JitoSOL and SOL move against each other by about 0.1% a day, and at most 1.4%. A 90-day window's staking is therefore uncertain by a fraction of a percent of the capital.
 
-**Funding decides.** Funding on 9.3's short, in the median window that starts in each year: 9.3% of the capital a year in 2024, −0.2% in 2025, −0.6% in 2026. In 2026 9.3 earned 3.0% a year: staking less borrowing, minus a little funding. Without Binance's interest part of funding, the median window lost 2.7% a year. The plan's warning when funding or the total turns negative is not an edge case. It is 9.3's normal state since 2025.
+**Funding decides.** Funding on `lst`'s short, in the median window that starts in each year: 9.3% of the capital a year in 2024, −0.2% in 2025, −0.6% in 2026. In 2026 `lst` earned 3.0% a year: staking less borrowing, minus a little funding. Without Binance's interest part of funding, the median window lost 2.7% a year. A warning when funding or the total turns negative would not be an edge case. It is `lst`'s normal state since 2025.
 
-### 9.2: the trading accounts
+### The trading accounts
 
 A trading account's total is its bet. Over 90-day windows, the accounts made from −281% to +603% a year. Their yield is in the other parts, at the median:
 
@@ -147,13 +147,13 @@ The margin the autopilot keeps on Phoenix is borrowed. It cost 1.3–1.5% of the
 
 Every hedged strategy met its cap or Kamino's trigger in a rally, and the rule closed shorts:
 
-- **9.3** closed 63.5% of its short on 2024-03-18, at SOL $194.42, three weeks after it opened at $108.45. From then on it was mostly long JitoSOL with USDC debt. When SOL fell, the debt was too large for the collateral: on 2026-02-05, at $82.22, the rule closed the rest of the short and sold $1,689 of collateral. It ended down $5,039, half its capital.
-- **9.1 at 2×** closed all of its shorts on 2024-03-13, at SOL $160.81. It then sold collateral twice: $7,114 at SOL $121.00 in April 2024, and $3,703 at $80.62 in February 2026. JLP's own yield carried it to a gain.
-- **9.1 at 1×** closed 34.8% on 2024-11-21, at SOL $258.46, at its borrow cap of 50%. It lost 9.6% a year on prices and gained 38.2% a year from JLP.
+- **`lst`** closed 63.5% of its short on 2024-03-18, at SOL $194.42, three weeks after it opened at $108.45. From then on it was mostly long JitoSOL with USDC debt. When SOL fell, the debt was too large for the collateral: on 2026-02-05, at $82.22, the rule closed the rest of the short and sold $1,689 of collateral. It ended down $5,039, half its capital.
+- **`jlp-2x`** closed all of its shorts on 2024-03-13, at SOL $160.81. It then sold collateral twice: $7,114 at SOL $121.00 in April 2024, and $3,703 at $80.62 in February 2026. JLP's own yield carried it to a gain.
+- **`jlp-1x`** closed 34.8% on 2024-11-21, at SOL $258.46, at its borrow cap of 50%. It lost 9.6% a year on prices and gained 38.2% a year from JLP.
 
 The test `held_without_a_rebuild_the_hedges_go` pins these.
 
-The windows show strategies that start again every 30 days; the whole span shows one that nobody touches. A real account lies between: the owner is alerted when the shorts leave 90–110% of the crypto in the collateral (`ballast-tech.md`, section 6; the journal of 2026-12-05 proposes that the notifier send it). The owner can rebuild it, but at the borrow cap only by adding money or selling collateral. The proportional deleverage would do that sale itself: sell a share of the collateral and close the same share of the hedge. It is still the project owner's decision (journal, 2026-12-04). These runs show what going without it can cost: once its hedge was cut, 9.3 lost 21.8% of its capital a year on prices, and half of it over 2024–2026.
+The windows show strategies that start again every 30 days; the whole span shows one that nobody touches. A real account lies between: the app shows how much of the collateral's crypto the shorts cover, and warns below 95% (`HEDGE_WARN_BPS` in `apps/web/src/account.ts`); nothing notifies the owner of it. The owner can rebuild the hedge, but at the borrow cap only by adding money or selling collateral. The proportional deleverage would do that sale itself: sell a share of the collateral and close the same share of the hedge. It is still the project owner's decision (`docs/research/backtest.md`, the rule's limit). These runs show what going without it can cost: once its hedge was cut, `lst` lost 21.8% of its capital a year on prices, and half of it over 2024–2026.
 
 ### What the wider band costs
 
@@ -168,38 +168,38 @@ The median window, a year, with each band:
 | | 800/1200/2000% | 31.4% | −9.7% | −0.4% | 12 of 30 | −216.5% |
 | | 1000/1500/2500% | 33.9% | −9.9% | −0.7% | 16 of 30 | −159.0% |
 
-A difference is each window's total with the band less the same window's with the default, and the column gives its median. It is not the difference of the medians: for 9.1 at 2× the median total rises with the band, while the median window loses.
+A difference is each window's total with the band less the same window's with the default, and the column gives its median. It is not the difference of the medians: for `jlp-2x` the median total rises with the band, while the median window loses.
 
 A wider band keeps more margin on Phoenix, all of it borrowed. That costs interest, and it uses the Kamino headroom the rule needs in a rally:
 
-- **9.3.** With 1000% / 1500% / 2500% it pays 0.9% a year more interest, its median window earns 0.7% a year less, and 6 windows end cut instead of 2. The window from 2024-09-25 shows what a cut costs. With 800% / 1200% / 2000%, the rule closed 53.7% of the short on 2024-11-22, at SOL $253.57, and by the window's end SOL was back at $190. The window lost 19% of the capital in 90 days (−78.0% a year). With the default band it kept its hedge whole and was 9.3's best window, +19.2% a year.
-- **9.1 at 2×** opens at 75% of Kamino's liquidation debt with 800% / 1200% / 2000%, against 71% with the default. In the window from 2024-12-24, SOL rose from $190 to $266 by 2025-01-18, when the rule closed 92% of the hedge; it closed the rest on 2025-02-03. SOL went on to $296 the next day, and then fell to $112 by 2025-03-11. The window lost 53% of the capital in 90 days, counting JLP's own yield and the interest; at the models' prices, the account's value fell by two thirds. With the default band it kept its hedge and ended with a gain. The test `a_wider_band_cuts_2x_jlp_before_the_crash_of_2025` pins this.
+- **`lst`.** With 1000% / 1500% / 2500% it pays 0.9% a year more interest, its median window earns 0.7% a year less, and 6 windows end cut instead of 2. The window from 2024-09-25 shows what a cut costs. With 800% / 1200% / 2000%, the rule closed 53.7% of the short on 2024-11-22, at SOL $253.57, and by the window's end SOL was back at $190. The window lost 19% of the capital in 90 days (−78.0% a year). With the default band it kept its hedge whole and was `lst`'s best window, +19.2% a year.
+- **`jlp-2x`** opens at 75% of Kamino's liquidation debt with 800% / 1200% / 2000%, against 71% with the default. In the window from 2024-12-24, SOL rose from $190 to $266 by 2025-01-18, when the rule closed 92% of the hedge; it closed the rest on 2025-02-03. SOL went on to $296 the next day, and then fell to $112 by 2025-03-11. The window lost 53% of the capital in 90 days, counting JLP's own yield and the interest; at the models' prices, the account's value fell by two thirds. With the default band it kept its hedge and ended with a gain. The test `a_wider_band_cuts_2x_jlp_before_the_crash_of_2025` pins this.
 
-**Over the whole span the wider bands ended better.** Never rebuilt, 9.3 lost 9.0% and 6.9% a year with the wider bands, against 18.8% with the default; 9.1 at 2× made 27.3% and 42.7% a year, against 14.9%. Each run cut its hedge at another moment and by another share. With 800% / 1200% / 2000%, 9.3 closed 48.3% of its short on 2024-03-15 and kept the rest to the end. With the default it closed 63.5% three days later, and the rest at SOL $82 in February 2026. A single path is one draw, decided by its cuts; the 30 windows are the measure.
+**Over the whole span the wider bands ended better.** Never rebuilt, `lst` lost 9.0% and 6.9% a year with the wider bands, against 18.8% with the default; `jlp-2x` made 27.3% and 42.7% a year, against 14.9%. Each run cut its hedge at another moment and by another share. With 800% / 1200% / 2000%, `lst` closed 48.3% of its short on 2024-03-15 and kept the rest to the end. With the default it closed 63.5% three days later, and the rest at SOL $82 in February 2026. A single path is one draw, decided by its cuts; the 30 windows are the measure.
 
-**For the project owner's decision on the band for books that are all SOL** (crash scenarios): the widest band survives every wick of 2021–2026. In the windows of 2024–2026 it would have cost 9.3 about 0.7–0.9% a year, a tenth of its yield, and cut its hedge three times as often. It should not reach 9.1 at 2×, whose windows ended cut 16 times in 30 with it, against 6.
+**For the project owner's decision on the band for books that are all SOL** (crash scenarios): the widest band survives every wick of 2021–2026. In the windows of 2024–2026 it would have cost `lst` about 0.7–0.9% a year, a tenth of its yield, and cut its hedge three times as often. It should not reach `jlp-2x`, whose windows ended cut 16 times in 30 with it, against 6.
 
-## For part B
+## For the templates and the help
 
-These are inputs for the strategies' templates, help and yield calculation (part B of phase 9). They are not decisions.
+These are inputs for the strategies' templates, help and yield calculation. They are not decisions.
 
-- **Quote the recent regime, not the whole span.** 9.1 at 1× earned 6.6% a year in windows that start in 2026, against a median of 19.6%. 9.3 earned 3.0%. The help should show the yield by year, or the last twelve months, with the parts.
-- **Show the parts.** The backtest's split is a usable model: the collateral's own yield, Kamino's supply interest, the borrow interest including the margin parked on Phoenix, funding, and reductions' costs. For 9.3 funding is the sign of the total.
-- **9.3 must warn about funding.** Since 2025 SOL's funding has been about zero or below. The plan's warning when funding or the total turns negative would have been on most of the time.
+- **Quote the recent regime, not the whole span.** `jlp-1x` earned 6.6% a year in windows that start in 2026, against a median of 19.6%. `lst` earned 3.0%. The help should show the yield by year, or the last twelve months, with the parts.
+- **Show the parts.** The backtest's split is a usable model: the collateral's own yield, Kamino's supply interest, the borrow interest including the margin parked on Phoenix, funding, and reductions' costs. For `lst` funding is the sign of the total.
+- **`lst` must warn about funding.** Since 2025 SOL's funding has been about zero or below. A warning when funding or the total turns negative would have been on most of the time.
 - **2× needs its own disclosure.** At the median it added 5% a year in 2024–2026 and 1.4% in 2026, and it cut the hedge in a fifth of the windows. A template should not default to it.
-- **The hedge can be cut.** Say before opening that a long rally can close part of the hedge, that the account is then long, and that the bot will ask the owner to rebuild it.
-- **9.2's borrow cap is its stop-loss** (crash scenarios), and its margin costs interest even when no position needs it.
+- **The hedge can be cut.** Say before opening that a long rally can close part of the hedge, that the account is then long, and that the app will ask the owner to rebuild it.
+- **A trading account's borrow cap is its stop-loss** (crash scenarios), and its margin costs interest even when no position needs it.
 
 ## Limits
 
 - **Phoenix has no history.** It launched in late 2026, so Binance's funding stands in. Phoenix pays funding every hour, by a formula not yet known. The baseline shows the share of Binance's interest part; without it, what remains is the premium beyond Binance's clamp, which is only a rough guide.
-- **JLP's hedge is sized from its holdings.** 9.1 sizes it from Jupiter's live delta, so single JLP windows carry an error of up to a tenth of the capital (above). The medians and `own_yields.py` agree on the trend.
-- **Income is not fed back.** The venues see the models' prices, so Kamino values JLP without its yield. By October 2026 the real JLP was worth about twice the model's basket. The debt does not grow with its interest either, and the hedge of 9.3 does not grow with staking. Over 90 days these are a few percent. Over the whole span, JLP's real collateral would have left the account much more room at Kamino, and 9.1's cuts would have come later. 9.3's cut came three weeks in, so it would not have changed.
+- **JLP's hedge is sized from its weights of 2026-12-03,** not from its delta of the day, so single JLP windows carry an error of up to a tenth of the capital (above). The app sizes it from the same weights. The medians and `own_yields.py` agree on the trend.
+- **Income is not fed back.** The venues see the models' prices, so Kamino values JLP without its yield. By October 2026 the real JLP was worth about twice the model's basket. The debt does not grow with its interest either, and the hedge of `lst` does not grow with staking. Over 90 days these are a few percent. Over the whole span, JLP's real collateral would have left the account much more room at Kamino, and the JLP strategies' cuts would have come later. `lst`'s cut came three weeks in, so it would not have changed.
 - **Daily rates.** Kamino's rates are those at each day's end; spikes within a day are missed.
 - **Overlapping windows.** 30 windows of 90 days every 30 days are about ten independent samples.
 - **Today's parameters.** Kamino's LTVs and Phoenix's margin are those of 2026-12, applied to 2024. JitoSOL's liquidation threshold in the main market was 55% in 2024, for example.
-- **What is left out.** Phoenix's trading fees, the keeper fee (none in this version, OD-1), transaction fees, and the delay of Phoenix's withdrawal queue.
-- **9.3 and 9.2 on JitoSOL or USDC cannot open today.** `open_kamino` pins the JLP market (crash scenarios). Whether klend lends USDC against USDC is still to be checked on the fork.
+- **What is left out.** Phoenix's trading fees, the keeper fee (none in this version, ADR 0009), transaction fees, and the delay of Phoenix's withdrawal queue.
+- **`lst`, and a trading account on JitoSOL or USDC, cannot open today.** `open_kamino` pins the JLP market (crash scenarios). Whether klend lends USDC against USDC is still to be checked on the fork.
 - **USDC is $1** and prices are in USDT, as in the crash scenarios.
 
 ## How to run

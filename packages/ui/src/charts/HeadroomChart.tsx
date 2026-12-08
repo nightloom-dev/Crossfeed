@@ -1,9 +1,8 @@
 /**
- * Headroom as bars on a shared axis (docs/ux/risk-visualization.md, "Запас хода"): the
- * portfolio with Ballast, then each venue alone, the "now" line and, while "what if" is
- * open, the chosen move. "Before → after" draws the portfolio before and after a change on
- * the same kind of axis. Drawn with HTML and CSS; hidden from screen readers, because the
- * words around it say the same and a table has every number.
+ * Headroom as bars on a shared axis: the portfolio with Ballast, then each venue alone, the
+ * "now" line and, while "what if" is open, the chosen move. "Before → after" draws the
+ * portfolio before and after a change on the same kind of axis. Drawn with HTML and CSS; hidden
+ * from screen readers, because the words around it say the same and a table has every number.
  */
 
 import type { Headroom } from "@ballast/sdk/risk";

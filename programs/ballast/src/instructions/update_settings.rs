@@ -3,7 +3,7 @@
 //! A change toward safety applies at once. A change that increases risk in any respect, as
 //! [`ballast_math::Settings::is_risk_increase_to`] decides, waits
 //! [`SETTINGS_DELAY_SECONDS`] as pending settings; then anyone may apply it with
-//! [`super::apply_settings`] (invariant 7, `ballast-tech.md` section 2).
+//! [`super::apply_settings`] (invariant 7, `docs/security/audit-package.md` section 4).
 //!
 //! Each call replaces whatever was pending. The owner cancels a pending change by sending
 //! the settings in force: that is no change, so it applies at once and clears the pending one.

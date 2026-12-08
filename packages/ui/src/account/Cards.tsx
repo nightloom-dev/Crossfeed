@@ -1,7 +1,6 @@
 /**
- * The account overview's cards after headroom (docs/ux/information-architecture.md, "Обзор
- * счёта"): net value and yield at once; where the money is and the venues' health on
- * request, unless a venue needs attention.
+ * The account overview's cards after headroom: net value and yield at once; where the money is
+ * and the venues' health on request, unless a venue needs attention.
  */
 import type { Settings } from "@ballast/math";
 import type { State, Venue } from "@ballast/sdk/risk";
@@ -183,8 +182,8 @@ export function MoneyCard({
 }
 
 /**
- * The venues' health: open from the start when a venue needs attention (principle 5), or
- * when the address leads to it (`addressed`).
+ * The venues' health: open from the start when a venue needs attention, since a warning never
+ * hides, or when the address leads to it (`addressed`).
  */
 export function VenuesCard({
   state,

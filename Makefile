@@ -24,8 +24,8 @@ rust-check: ## Rust: format, clippy (warnings are errors), tests
 ts-check: install wasm ## TypeScript: lint/format, typecheck, tests
 	pnpm run check
 
-# The prototype and the web app in a real browser (docs/ux/accessibility.md, "Как
-# проверяем"). Chromium is downloaded once; CI installs it with the system libraries it needs.
+# The prototype and the web app in a real browser. Chromium is downloaded once; CI installs
+# it with the system libraries it needs.
 ux-check: install wasm ## Prototype and web app in Chromium: axe (WCAG A/AA), layout, keyboard and focus, targets, motion, contrast themes, one file
 	pnpm --filter @ballast/prototype exec playwright install chromium
 	pnpm --filter @ballast/prototype run ux-check
@@ -40,10 +40,10 @@ vectors: ## Rewrite the golden vectors and the program's references after an int
 	BALLAST_UPDATE_VECTORS=1 cargo test --package ballast-program --locked --test golden
 	BALLAST_UPDATE_SDK=1 pnpm --filter @ballast/sdk run test
 
-copy: ## Rewrite the files generated from the messages (argument types, glossary page); review the diff
+copy: ## Rewrite the messages' argument types in packages/copy/src/args.generated.ts; review the diff
 	BALLAST_UPDATE_COPY=1 pnpm --filter @ballast/copy run test
 
-tokens: ## Rewrite the files generated from the design tokens (tokens.css, colors page); review the diff
+tokens: ## Rewrite packages/tokens/tokens.css from the design tokens; review the diff
 	BALLAST_UPDATE_TOKENS=1 pnpm --filter @ballast/tokens run test
 
 prototype-data: wasm ## Rewrite the prototype's scenarios from the model and the decision rule; review the diff
@@ -91,14 +91,14 @@ keeper-image: install ## Build the keeper's image and run it with docker run and
 keeper-rules: install ## Rewrite the keeper's Prometheus rules from apps/keeper/src/rules.ts; review the diff
 	BALLAST_UPDATE_RULES=1 pnpm --filter @ballast/keeper exec vitest run test/rules.test.ts
 
-# The program for SBF, which the fork runs (plan 2.6, 3.6), built with Solana's own tools:
+# The program for SBF, which the fork runs, built with Solana's own tools:
 # downloaded once into .cache/sbf/, checked against the sizes and SHA-256 pinned in
 # scripts/toolchains.py, never committed. `make check` does not need them; CI builds the
 # program in a job of its own.
 sbf: ## Build the program for SBF into target/deploy/ballast_program.so (Linux x86-64)
 	python3 -I scripts/toolchains.py sbf
 
-# The proofs of ballast-math (plan 1.5), with Kani: its driver from crates.io at the pinned
+# The proofs of ballast-math (ADR 0016), with Kani: its driver from crates.io at the pinned
 # version, its bundle checked like Solana's tools, into .cache/kani/. More flags for
 # `cargo kani` go in KANI_ARGS, for example KANI_ARGS="--harness name".
 kani: ## Prove ballast-math's harnesses with Kani (Linux x86-64)
@@ -131,14 +131,14 @@ FORK_RPC_PORT ?= 8899
 fork-rpc: sbf ## Serve the fork with the program's SBF build as a JSON-RPC node on 127.0.0.1:FORK_RPC_PORT (ADR 0018)
 	cargo run --package ballast-fork --locked --bin ballast-fork-rpc -- --port $(FORK_RPC_PORT) --deploy $(PROGRAM_ID)=target/deploy/ballast_program.so
 
-# The TypeScript clients end to end (plan 0.4): the SDK, the keeper and close-all against the
+# The TypeScript clients end to end (ADR 0018): the SDK, the keeper and close-all against the
 # program's SBF build on the snapshot in fork/snapshot/, through the node of `make fork-rpc`,
 # which the tests start on a free port. Without the snapshot or the build they skip.
 e2e: sbf install ## Run the SDK, the keeper and close-all against the program's SBF build on the fork's JSON-RPC node
 	cargo build --package ballast-fork --locked --bin ballast-fork-rpc
 	pnpm --filter @ballast/e2e test
 
-# What each instruction costs on the fork (plan 2.6). The numbers move with the snapshot, so
+# What each instruction costs on the fork. The numbers move with the snapshot, so
 # `make check` does not compare them; the fork tests hold each instruction to its ceiling.
 compute-reference: sbf ## Rewrite docs/reference/compute.md from the fork tests on the snapshot in fork/snapshot/; review the diff
 	BALLAST_UPDATE_REFERENCE=1 cargo test --package ballast-fork --locked --test deployed budget -- --include-ignored
@@ -155,7 +155,7 @@ backtest-data: ## Fetch the minute prices the backtest replays into crates/balla
 backtest: ## Replay the decision rule on the fetched prices; rewrites docs/research/backtest-results.md
 	cargo run --package ballast-backtest --release --locked -- --out docs/research/backtest-results.md
 
-# The crashes and rallies of 2021–2026 that the strategies of phase 9 must survive
+# The crashes and rallies of 2021–2026 that the strategies must survive
 # (docs/research/crash-scenarios.md) start before the backtest's months: their older
 # prices go to a directory of their own.
 BACKTEST_HISTORY_FROM := 2020-09
@@ -178,7 +178,7 @@ backtest-yields: ## Hold the strategies on the fetched prices and rates; rewrite
 	cargo test --package ballast-backtest --release --locked --test yields -- --ignored
 	cargo run --package ballast-backtest --release --locked -- yields --out docs/research/yield-backtest-results.md
 
-# The two days the wallet check replays (docs/ux/flows.md, 2): 5 and 6 February 2026, as
+# The two days the wallet check replays (packages/sdk/src/check.ts): 5 and 6 February 2026, as
 # levels of their opening price, from the fetched minute prices. Committed, unlike the
 # backtest's data: the check must not depend on an external API.
 replay-data: ## Rewrite packages/sdk/src/risk/feb2026.generated.ts from the fetched minute prices

@@ -1,9 +1,9 @@
 /**
- * The account overview (docs/ux/information-architecture.md, "Обзор счёта"): is everything
- * all right, and how much am I earning? Headroom, net value and yield, the autopilot and the
- * actions at once; where the money is and the venues' health on request, unless a venue
- * needs attention. What needs the owner comes first: the line on a sharp move, and what the
- * autopilot suggests. On a phone it reads top to bottom in that order.
+ * The account overview: is everything all right, and how much am I earning? Headroom, net
+ * value and yield, the autopilot and the actions at once; where the money is and the
+ * venues' health on request, unless a venue needs attention. What needs the owner comes
+ * first: the line on a sharp move, and what the autopilot suggests. On a phone it reads top
+ * to bottom in that order.
  */
 
 import { ButtonLink, FigureCards, HeadroomCard, MoneyCard, VenuesCard } from "@ballast/ui";

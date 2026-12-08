@@ -59,7 +59,7 @@ use crate::venues::phoenix::accounts::USDC_MINT_ACCOUNT;
 use crate::venues::{kamino, lending, phoenix, trading};
 
 /// The caller: anyone, signing. It pays the transaction's fee, and nothing leaves the account
-/// to it (OD-1).
+/// to it: no keeper is paid in this version (ADR 0009).
 pub const CALLER: AccountSpec =
     AccountSpec::new("caller", "whoever sends the instruction: anyone, a keeper").signer();
 

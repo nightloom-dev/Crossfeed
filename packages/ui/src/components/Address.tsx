@@ -1,8 +1,7 @@
 /**
- * A short address and its copy button (docs/ux/design-system.md, "Адрес и транзакция").
- * The button's name is its text and the address's label, "Copy Account address", so it is
- * clear what is copied; the full address is in the tooltip. "Copied" shows for two
- * seconds and is read politely.
+ * A short address and its copy button. The button's name is its text and the address's label,
+ * "Copy Account address", so it is clear what is copied; the full address is in the tooltip.
+ * "Copied" shows for two seconds and is read politely.
  */
 import { shortAddress } from "@ballast/copy";
 import { useEffect, useId, useState } from "react";

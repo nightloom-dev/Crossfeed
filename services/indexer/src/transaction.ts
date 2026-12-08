@@ -1,11 +1,11 @@
 /**
- * One transaction from the chain: its shape checked at the boundary (`ballast-plan.md`
- * 2.3), its events read by the SDK's walker (ADR 0005, "Reading events"), and what the
- * events do not say but the transaction does: who created an account.
+ * One transaction from the chain: its shape checked at the boundary, its events read by the
+ * SDK's walker (ADR 0005, "Reading events"), and what the events do not say but the
+ * transaction does: who created an account.
  *
  * Nothing here decodes an event: that is the SDK's. Two readings are local until the SDK has
- * them (asks of part B, ADR 0017): the owner and index in `create_account`'s instruction, and
- * the header of an event type the SDK does not know.
+ * them (ADR 0017, the asks of the SDK): the owner and index in `create_account`'s
+ * instruction, and the header of an event type the SDK does not know.
  */
 import {
   BallastDecodeError,

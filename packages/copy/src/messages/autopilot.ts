@@ -1,10 +1,9 @@
 import type { Messages } from "./message.js";
 
 /**
- * The autopilot: modes, settings, pending changes, and the explanation of every
- * action. The action texts serve the history, the notifications and the previews
- * alike (`ballast-plan.md`, 6.4), so each action has a title (what), a reason (why),
- * and shares the result and cost lines.
+ * The autopilot: modes, settings, pending changes, and the explanation of every action. The
+ * action texts serve the history, the notifications and the previews alike, so each action has
+ * a title (what), a reason (why), and shares the result and cost lines.
  */
 export const autopilot = {
   "autopilot.title": { ru: "Автопилот", en: "Autopilot" },

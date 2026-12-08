@@ -1,6 +1,6 @@
 /**
  * A screen's heading. Navigation brings focus here, so a screen reader starts reading the
- * new screen from its name (docs/ux/accessibility.md, "Фокус").
+ * new screen from its name.
  */
 import type { ReactNode } from "react";
 

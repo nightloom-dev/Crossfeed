@@ -1,7 +1,4 @@
-/**
- * "What if": the account after a move of crypto prices, in words
- * (docs/ux/risk-visualization.md, "Что если").
- */
+/** "What if": the account after a move of crypto prices, in words. */
 import type { Mode } from "@ballast/math";
 import type { ActionTotal, Venue, WhatIf } from "@ballast/sdk/risk";
 import type { I18n } from "../i18n.js";

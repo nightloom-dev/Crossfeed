@@ -1,11 +1,11 @@
 # 0003. Mainnet fork: LiteSVM in process, surfpool for RPC clients later
 
-- Status: accepted
+- Status: accepted. Its line on RPC clients (surfpool) is superseded by ADR 0018.
 - Date: 2026-12-03
 
 ## Context
 
-Kamino's lending program has no devnet, so the program's CPI tests, the crash test and the daily compatibility check run against mainnet's programs and state (`ballast-tech.md`, section 9). The fork must:
+Kamino's lending program has no devnet, so the program's CPI tests, the crash test and the daily compatibility check run against mainnet's programs and state. The fork must:
 
 - load mainnet's program binaries and the accounts Ballast touches (Kamino's JLP market, reserves, Scope prices and farms; Phoenix's exchange, its views and markets; Jupiter Perps);
 - move the price both venues read, consistently, and keep it fresh as time moves;
@@ -13,7 +13,7 @@ Kamino's lending program has no devnet, so the program's CPI tests, the crash te
 - record where and when its state was taken;
 - be fast and cheap to reset, so that hundreds of tests can each start from the same state.
 
-The plan (phase 0.2) asks to try two tools and choose. Both candidates were run from the same mainnet snapshot (slot 477 121 887, node 4.4.2):
+Two tools were tried before choosing. Both were run from the same mainnet snapshot (slot 477 121 887, node 4.4.2):
 
 - **LiteSVM 0.18.3 in process:** the `ballast-fork` crate in this repository.
 - **surfpool 1.9.0:** a spike, not committed. It started surfpool offline from the snapshot and drove it over JSON-RPC only.
@@ -41,7 +41,7 @@ The two give identical results because they run the same engine. They differ in 
   - controls time.
 
   The program's CPI tests, scenario tests and the crash test build on it. Every test starts from a clone of one loaded fork.
-- **RPC-level clients use surfpool, when they exist (phase 4 on).** That means the SDK, the keeper and the web end-to-end tests. They start it from the same snapshot under the same rules:
+- **RPC-level clients use surfpool, when they exist.** That means the SDK, the keeper and the web end-to-end tests. They start it from the same snapshot under the same rules:
   - programs written as the raw accounts mainnet holds, overriding surfpool's own SPL programs;
   - the live feature set, given as deltas;
   - the snapshot's clock, restored by time travel.
@@ -71,10 +71,10 @@ The two give identical results because they run the same engine. They differ in 
 
 - **Tests that need the snapshot.** They are `#[ignore]`d, so `make check` needs neither network nor snapshot. `make fork-test` runs them, and `make fork` fetches a fresh snapshot first.
 - **Results follow mainnet.** A test that holds today may fail tomorrow because mainnet changed. That is the compatibility check working: the failure says what changed, in the venue's own words where possible.
-- **Venue facts found while building this** are in the journal (`ballast-tech.md`, section 15):
-  - Phoenix's price freshness rule and the layout of its price state;
-  - mainnet's SPL Token being p-token;
-  - which programs are SBPF v3.
+- **Venue facts found while building this:**
+  - Phoenix's price freshness rule and the layout of its price state (`docs/research/phoenix.md`, section 4.3; `fork/src/phoenix/mod.rs`);
+  - mainnet's SPL Token being p-token (`fork/accounts.toml`);
+  - which programs are SBPF v3 (the snapshot's manifest records each program's loader and the live features; ADR 0004, Refinements).
 - **Moving time.** A test that warps time must restamp prices: `Kamino::restamp` and `Phoenix::restamp`. Phoenix refuses a market whose oracles are 50 slots old (about 20 s). Phoenix's restamp keeps how much older each part of a price is than the mark.
 - **Kamino's crate is test-only.** `klend-interface` (BUSL-1.1) is a dependency of the test crate only, which is not published. The program will encode its own CPI calls into Kamino (ADR 0004).
 - **Builtins.** These come from LiteSVM, while mainnet now runs some builtins as core BPF programs. If a test touches one, load mainnet's binary from the snapshot, as is done for SPL Token.

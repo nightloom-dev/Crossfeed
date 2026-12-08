@@ -1,10 +1,9 @@
 /**
- * The confirmation dialog (docs/ux/design-system.md, "Диалог подтверждения"): a native
- * modal `<dialog>`, so the page under it is inert and Tab stays inside. Focus goes to the
- * title, so a screen reader reads it first, and back to the opener on close. Esc is the
- * same as "Cancel", except while the wallet waits for a signature: then the dialog reminds
- * that the signature is cancelled in the wallet. The page under a modal dialog is inert,
- * its live regions too, so the dialog carries its own.
+ * The confirmation dialog: a native modal `<dialog>`, so the page under it is inert and Tab
+ * stays inside. Focus goes to the title, so a screen reader reads it first, and back to the
+ * opener on close. Esc is the same as "Cancel", except while the wallet waits for a signature:
+ * then the dialog reminds that the signature is cancelled in the wallet. The page under a modal
+ * dialog is inert, its live regions too, so the dialog carries its own.
  *
  * Rendered only while open: its contents start fresh every time.
  */

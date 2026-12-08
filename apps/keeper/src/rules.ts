@@ -1,5 +1,5 @@
 /**
- * The alerting rules for the keepers and what they watch (plan 11.2, 11.3), as data:
+ * The alerting rules for the keepers and what they watch (README.md, "Monitoring"), as data:
  * `prometheus/rules.yml` is written from them (`make keeper-rules`), and the tests check that
  * every expression parses and names only the metrics and labels the keeper exports.
  *

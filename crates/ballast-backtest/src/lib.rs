@@ -1,11 +1,9 @@
-//! Replays the autopilot's decision rule on minute price history, without the chain
-//! (phases 1.7 and 9 of `ballast-plan.md`).
+//! Replays the autopilot's decision rule on minute price history, without the chain.
 //!
 //! An account holds collateral on Kamino with a USDC loan, and positions on Phoenix
 //! with margin borrowed from Kamino: the shorts of the collateral's crypto for "JLP
-//! without SOL price" (`ballast.md`, section 3.4), or any positions for a trading
-//! account ([`strategies`]). Each run opens an account at the start of a stretch of
-//! history and replays it minute by minute:
+//! without SOL price", or any positions for a trading account ([`strategies`]). Each run
+//! opens an account at the start of a stretch of history and replays it minute by minute:
 //!
 //! - the venues liquidate whatever falls below their thresholds at the minute's worst
 //!   prices, or at its close ([`Marks`], [`engine::run`]);

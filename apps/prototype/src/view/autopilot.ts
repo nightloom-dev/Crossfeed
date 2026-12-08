@@ -135,9 +135,9 @@ function historyItem(
 }
 
 /**
- * The line that sums up a large move (docs/ux/flows.md, 10): how far crypto moved and how
- * fast, what the autopilot did meanwhile and is doing now, and what the owner has to do,
- * if anything: `ownerAction`, such as the warn-only suggestion. `null` in a quiet market.
+ * The line that sums up a large move: how far crypto moved and how fast, what the autopilot
+ * did meanwhile and is doing now, and what the owner has to do, if anything: `ownerAction`,
+ * such as the warn-only suggestion. `null` in a quiet market.
  */
 export function crashLine(
   headline: Headline | null,

@@ -1,6 +1,6 @@
 name: Proofs
 
-# The Kani proofs of ballast-math (ADR 0016, plan 1.5): no panic and no overflow for every
+# The Kani proofs of ballast-math (ADR 0016): no panic and no overflow for every
 # input, and the bounds of the decision rule, model checked rather than sampled. They take
 # about 23 minutes on a 4-CPU machine, so they run when what they check can change, not on
 # every push.

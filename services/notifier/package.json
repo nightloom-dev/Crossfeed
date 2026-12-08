@@ -2,7 +2,7 @@
   "name": "@ballast/notifier",
   "version": "0.0.0",
   "private": true,
-  "description": "Ballast's notifications (ballast-plan.md, 6.4): a Telegram bot that tells an account's followers what the autopilot did.",
+  "description": "Ballast's notifications: a Telegram bot that tells an account's followers what the autopilot did.",
   "type": "module",
   "scripts": {
     "build": "vite build",

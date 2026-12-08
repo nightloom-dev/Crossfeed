@@ -1,7 +1,6 @@
 /**
- * `/account/{id}/history` (`docs/ux/information-architecture.md`, «История операций»): what
- * the owner and the autopilot did with the account, newest first, by day, each with its
- * transaction. Read from the chain, without an indexer.
+ * `/account/{id}/history`: what the owner and the autopilot did with the account, newest first,
+ * by day, each with its transaction. Read from the chain, without an indexer.
  */
 
 import { shortAddress } from "@ballast/copy";

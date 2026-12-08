@@ -5,7 +5,7 @@
 
 ## Context
 
-The keeper, the SDK and the web app must decide exactly as the program does (`ballast-plan.md`, 3.2), so that the UI shows what the program will do. The plan allows either WebAssembly or a TypeScript port checked against test vectors (phase 1.6).
+The keeper, the SDK and the web app must decide exactly as the program does, so that the UI shows what the program will do. Two ways were open: WebAssembly, or a TypeScript port checked against test vectors.
 
 The rule is a handful of functions over integers: a portfolio (nine money values), settings (ten numbers), an action (a kind and one value). Money is `i64` micro-dollars, which JavaScript numbers cannot hold exactly; `BigInt` can.
 

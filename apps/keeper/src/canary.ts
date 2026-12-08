@@ -1,5 +1,5 @@
 /**
- * The canary (plan 11.1; ADR 0015, "The canary"): the team's own account, whose owner's
+ * The canary (ADR 0015, "The canary"; docs/ops/canary.md): the team's own account, whose owner's
  * operations one keeper simulates, a small amount each, and never sends. A venue's change
  * that breaks an owner's way in or out shows here first, before an owner needs it (threat
  * model T-39). The keeper simulates a remedy whenever an account needs one (`src/probe.ts`),

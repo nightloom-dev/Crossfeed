@@ -11,7 +11,7 @@ import type { Route } from "../route.js";
 import { EXAMPLE, rpc } from "../rpc.js";
 import { RouteLink } from "../shell.js";
 import { connect, type StandardWallet, useWallet } from "../wallet.js";
-import { type Go, PreviewNote, ReadError, Reading, Title } from "./parts.js";
+import { type Go, ReadError, Reading, Title } from "./parts.js";
 
 /** Wallets to offer for installation when the page doesn't have them. */
 const KNOWN = [
@@ -60,7 +60,6 @@ export function Connect({ go }: { readonly go: Go }) {
     <>
       <Title>{i18n.t("wallet.connect.title")}</Title>
       <p>{i18n.t("wallet.connect.body")}</p>
-      <PreviewNote />
       {connected === null ? (
         <>
           {wallets.length === 0 ? (
@@ -221,7 +220,7 @@ function Onward({ owner, go }: { readonly owner: SolanaAddress; readonly go: Go 
   useEffect(() => {
     let live = true;
     setFailed(false);
-    // ponytail: the owner's first account; a choice at /accounts when owners have several.
+    // Known limit: the owner's first account only. If owners have several, they need a choice.
     findOwnerAccounts(rpc, owner)
       .then(async ([account]) => ({
         account,

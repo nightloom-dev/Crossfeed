@@ -1,13 +1,13 @@
 ## What and why
 
-<!-- One logical change. Link the plan task (ballast-plan.md) it belongs to. -->
+<!-- One logical change: what it does and why. Link the issue, ADR or runbook it belongs to. -->
 
-## Self-review
+## Checklist
 
 - [ ] Re-read the whole diff
-- [ ] Invariants (`ballast-tech.md`, section 2) are untouched, or their tests were updated and this is called out above
+- [ ] The invariants (`docs/security/audit-package.md`, "4. Invariants") still hold; if one of them or its tests changed, it is called out above
 - [ ] Negative tests added; attack tests added if the on-chain program changed
-- [ ] No venue parameters hardcoded (risk params, fees, limits, addresses come from chain or config)
-- [ ] Docs updated where relevant: README, ADR, journal (`ballast-tech.md`, section 15), references, user docs
-- [ ] If a transaction changed: CU and size measured and recorded
+- [ ] No venue risk parameter, fee or limit hardcoded: they are read from the venues' accounts or the configuration
+- [ ] If a transaction changed: its compute units and size measured (`make compute-reference`, `docs/reference/compute.md`)
+- [ ] Docs updated where relevant: READMEs, ADRs, `docs/reference/`, runbooks in `docs/ops/`
 - [ ] `make check` passes locally

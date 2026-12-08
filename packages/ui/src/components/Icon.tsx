@@ -1,9 +1,9 @@
 /**
  * Icons, always beside a word that says the same: hidden from screen readers.
  *
- * Status icons have a shape each (docs/ux/design-system.md, "Значки статусов"), so they
- * read without color, in grayscale and in forced colors: a circle with a check, a
- * triangle with "!", a diamond with "!", an octagon with "×", a circle with "i".
+ * Status icons have a shape each, so they read without color, in grayscale and in forced
+ * colors: a circle with a check, a triangle with "!", a diamond with "!", an octagon with "×",
+ * a circle with "i".
  */
 import type { Tone } from "@ballast/tokens";
 

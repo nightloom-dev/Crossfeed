@@ -1,11 +1,12 @@
 # Close all
 
-The owner's way out of Ballast from the command line (`ballast-plan.md`, phase 2;
-`ballast-tech.md` 5.9; [ADR 0013](../../docs/adr/0013-close-all-cli.md)). It reads the
-account and both venues from the chain, then closes everything, one transaction at a time,
-into the owner's wallet: the positions, the margin, the debt, the collateral, the tokens and
-the SOL. It needs an RPC, the owner's key and this repository. No Ballast server, indexer or
-Phoenix API is involved.
+The owner's way out of Ballast from the command line
+([ADR 0013](../../docs/adr/0013-close-all-cli.md)). It reads the account and both venues from
+the chain, then closes everything, one transaction at a time, into the owner's wallet: the
+positions, the margin, the debt, the collateral, the tokens and the SOL. It needs an RPC, the
+owner's key and this repository. No Ballast server, keeper, indexer or Phoenix API is
+involved. It works on the program deployed on mainnet,
+`HAxZYrQ5WtbvsoooEEYGDKY7q9oYLgmHpNnNcEkExXJp`.
 
 ## Run
 
@@ -16,7 +17,7 @@ node scripts/close-all/dist/main.js plan --owner <your wallet's address>
 node scripts/close-all/dist/main.js run --keypair <your wallet's keypair file>
 ```
 
-`dist/main.js` needs Node 22 and nothing beside it.
+`dist/main.js` needs Node 22 and nothing beside it. `help` prints the options.
 
 - **`plan`** reads the account and prints what it holds, part by part, and the next step
   with its simulation. It sends nothing, and needs only the owner's address (or the keypair).
@@ -93,7 +94,7 @@ skipped.
 ## What stays
 
 - **The Ballast account, Phoenix's trader account, Kamino's user metadata and its farm
-  account.** No instruction closes them yet, so their rent stays. The CLI lists each with its
+  account.** No instruction closes them, so their rent stays. The CLI lists each with its
   rent.
 - **Tokens that are not the venues'**: tokens of other mints, wrapped SOL and frozen token
   accounts. The venues' tokens are JLP, USDC, Phoenix's wrapped USDC and the obligation's
@@ -132,15 +133,16 @@ an error.
 
 ## From other packages
 
-The site runs the same run from its page. What another package may import is the package's
-root, `@ballast/close-all` (`src/index.ts`): `Chain`, `closeAll` with `EXIT`, `describe`,
-`freshIndexPrice` and `reductionLimit`, with the types of their arguments. The rest of `src/`
-changes with the CLI. A change to the root is reviewed by the site's side first
-(ADR 0013, Refinements, "the site's run").
+The site runs the same run from its page (`apps/web/src/closing.ts`; ADR 0013, Refinements,
+"the site's run"). What another package may import is the package's root,
+`@ballast/close-all` (`src/index.ts`): `Chain`, `closeAll` with `EXIT`, `describe`,
+`freshIndexPrice` and `reductionLimit`, with the types of their arguments. The site,
+preflight and the end-to-end test import it, so a change to it is a change to them. The rest
+of `src/` changes with the CLI.
 
 `@ballast/close-all/cli` is the command itself, `main(argv, io)`: the end-to-end test
-(`fork/e2e`) runs it in-process, as an owner would run it, against the fork's node. It is not
-part of the contract with the site, and changes with the CLI.
+(`fork/e2e`) runs it in-process, as an owner would run it. It is not part of the contract
+with the site, and changes with the CLI.
 
 ## Tests
 
@@ -156,6 +158,10 @@ These tests run the CLI on a fake chain (`test/fake.ts`) that models:
 - SPL Token and the associated token program.
 
 It writes the account layouts from the literals in `docs/reference/`, not from the CLI's
-constants, so a wrong offset in the CLI fails a test. No fork test runs the CLI yet: the
-program's SBF build runs on the fork (`fork/tests/deployed/`), the CLI does not. ADR 0013
-lists what such tests must check, and the CLI's known limits.
+constants, so a wrong offset in the CLI fails a test.
+
+On the fork, against the program's SBF build: `make e2e` runs `close-all run` through the
+fork's JSON-RPC node, from an account with debt and a short on Phoenix to everything in the
+owner's wallet (`fork/e2e`, ADR 0018); `fork/tests/deployed/exit.rs` sends the same steps,
+packed as the CLI packs them, from debt and shorts on three markets. ADR 0013 lists the CLI's
+known limits.

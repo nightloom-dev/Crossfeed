@@ -1,11 +1,10 @@
-//! The autopilot through crashes and rallies (plan 3.6): two accounts side by side on one
-//! fork, opened alike as the backtest opens a strategy of the first wave
-//! (`ballast-backtest`), one protected by the autopilot, the other, the control, with it off.
-//! Each minute the prices move, a liquidator tries both accounts on both venues, and then the
-//! keeper runs the protected account's remedies as `apps/keeper` runs them. Phase 3 asks that
-//! no venue liquidate the protected account while its portfolio is healthy, and that the
-//! control account be liquidated where expected: by the venue its opening state says, near
-//! the prices it says.
+//! The autopilot through crashes and rallies: two accounts side by side on one fork, opened
+//! alike as the backtest opens a strategy (`ballast-backtest`), one protected by the
+//! autopilot, the other, the control, with it off. Each minute the prices move, a liquidator
+//! tries both accounts on both venues, and then the keeper runs the protected account's
+//! remedies as `apps/keeper` runs them. Each scenario asserts that no venue liquidates the
+//! protected account while its portfolio is healthy, and that the control account is
+//! liquidated where expected: by the venue its opening state says, near the prices it says.
 //!
 //! The paths are coarse. A historical one follows the summary moves of an episode of
 //! `docs/research/crash-scenarios-results.md` at a steady pace, without the wicks between; a

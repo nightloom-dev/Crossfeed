@@ -1,7 +1,7 @@
 /**
- * The web app's checks in a real browser (docs/ux/accessibility.md, "Как проверяем"): axe
- * against WCAG A and AA, the layout from a phone to a desktop, and what a visitor without
- * a wallet does. `make ux-check` runs them after the prototype's.
+ * The web app's checks in a real browser: axe against WCAG A and AA, the layout from a phone to
+ * a desktop, and what a visitor without a wallet does. `make ux-check` runs them after the
+ * prototype's.
  *
  * They run against the production build, served by `vite preview`, in Chromium. No check
  * reaches a network: the tests answer `/rpc` themselves.

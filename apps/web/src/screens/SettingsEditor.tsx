@@ -1,8 +1,8 @@
 /**
- * The autopilot's thresholds, changed by the owner (`docs/ux/information-architecture.md`,
- * «Автопилот»): the values in force as a form, what is wrong with a value in the rule's own
- * terms, then "before → after" and the signature. A change that weakens protection waits
- * for the program's delay, as a new mode does; the rule says which change that is.
+ * The autopilot's thresholds, changed by the owner: the values in force as a form, what is
+ * wrong with a value in the rule's own terms, then "before → after" and the signature. A change
+ * that weakens protection waits for the program's delay, as a new mode does; the rule says
+ * which change that is.
  */
 import type { MessageKey } from "@ballast/copy";
 import type { DeleverageOrder, Settings, SettingsErrorCode } from "@ballast/math";

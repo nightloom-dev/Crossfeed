@@ -1,7 +1,7 @@
 /**
- * Status in three ways: an icon of its own shape, a word and a color (principle 11). The
- * health label of the header and the venue cards, the "autopilot acting" line, and the
- * activity indicator that stands still when motion is reduced.
+ * Status in three ways: an icon of its own shape, a word and a color, so it never rests on
+ * color alone. The health label of the header and the venue cards, the "autopilot acting" line,
+ * and the activity indicator that stands still when motion is reduced.
  */
 import { HEALTH_TONES, type Health, type Tone } from "@ballast/tokens";
 import type { ReactNode } from "react";
@@ -9,8 +9,8 @@ import { useI18n } from "../i18n.js";
 import { Icon } from "./Icon.js";
 
 /**
- * Something is happening: a turning arc, or "…" standing still when the system asks for
- * less motion (docs/ux/design-system.md, "Слои, тени, движение"). The style sheet shows one.
+ * Something is happening: a turning arc, or "…" standing still when the system asks for less
+ * motion. The style sheet shows one.
  */
 export function Spinner() {
   return (
@@ -21,7 +21,7 @@ export function Spinner() {
   );
 }
 
-/** The health label (docs/ux/design-system.md, "Метка здоровья"): plain text, not a button. */
+/** The health label: plain text, not a button. */
 export function HealthBadge({
   level,
   size = "header",

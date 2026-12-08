@@ -3,7 +3,7 @@
 - `sbf` is Solana's, to build the program for SBF (ADR 0004), which the fork runs:
   - Agave's release: `cargo-build-sbf`, `solana`, `solana-test-validator`;
   - the platform tools `cargo-build-sbf` compiles with: Solana's fork of Rust and LLVM.
-- `kani` is the Kani model checker, for the proofs of `ballast-math` (plan 1.5):
+- `kani` is the Kani model checker, for the proofs of `ballast-math` (ADR 0016):
   - its driver, `kani-verifier`, at the pinned version from crates.io, which cargo checks;
   - its bundle: CBMC and Kani's compiler. Kani's setup then installs the Rust nightly it
     names, through rustup, which checks it.

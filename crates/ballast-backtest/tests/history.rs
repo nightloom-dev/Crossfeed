@@ -1,6 +1,6 @@
-//! The scenario tests of `ballast-plan.md`, phase 9: every strategy with its default
-//! settings through the crashes and rallies of 2021–2026 ([`EPISODES`]), on Binance's
-//! minute prices. What they show is in `docs/research/crash-scenarios.md`.
+//! The strategies' scenario tests: every strategy with its default settings through the
+//! crashes and rallies of 2021–2026 ([`EPISODES`]), on Binance's minute prices. What they
+//! show is in `docs/research/crash-scenarios.md`.
 //!
 //! The prices are never committed, so the tests are ignored by default. Fetch them and
 //! run the tests with the report:
@@ -86,7 +86,7 @@ fn with_the_defaults_no_strategy_is_liquidated_when_the_venues_see_closes() {
 /// When the venues see every Binance wick, only May 19–20, 2021 liquidates: four
 /// one-minute wicks of SOL, three of which were gone by the minute's close
 /// (11:34 +14.3%, 12:51 +24.5%, 12:55 −15.8%; 17:01 the next day +17.4%, closing
-/// +12.9%). 9.1 at 1× survives even those: its hedge is 73% SOL.
+/// +12.9%). `jlp-1x` survives even those: its hedge is 73% SOL.
 #[test]
 #[ignore = "needs the fetched prices: make backtest-data backtest-history"]
 fn at_every_wick_only_may_2021_liquidates_the_defaults() {
@@ -113,7 +113,7 @@ fn a_band_of_1000_to_2500_percent_survives_every_wick() {
     assert_eq!(which(&outcomes, liquidated), BTreeSet::new());
 }
 
-/// Checks every five minutes miss more: the wicks of May 2021 reach 9.1 at 1× too, and a
+/// Checks every five minutes miss more: the wicks of May 2021 reach `jlp-1x` too, and a
 /// one-minute rise of SOL on 2021-09-07 liquidates the SOL-only shorts.
 #[test]
 #[ignore = "needs the fetched prices: make backtest-data backtest-history"]
@@ -178,7 +178,7 @@ fn the_hedge_is_cut_only_in_long_rallies() {
     );
 }
 
-/// What the owner of a trading account must be told (9.2): the autopilot keeps adding
+/// What the owner of a trading account must be told: the autopilot keeps adding
 /// margin borrowed on Kamino, so a position that keeps losing costs up to the borrow
 /// cap, 70% of the capital in USDC, where without it Phoenix would have liquidated
 /// the posted margin, about a third.

@@ -1,4 +1,4 @@
-/** Headroom as a table: the same numbers as the bars (docs/ux/risk-visualization.md, "Таблица"). */
+/** Headroom as a table: the same numbers as the bars. */
 import type { Headroom } from "@ballast/sdk/risk";
 import { useI18n } from "../i18n.js";
 import { type AloneLabel, boundsOf, headroomRows, type Today } from "../view/headroom.js";

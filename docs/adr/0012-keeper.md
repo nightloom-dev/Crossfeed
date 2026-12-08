@@ -1,11 +1,11 @@
 # 0012. The keeper: the program decides, the keeper asks it by simulation
 
-- Status: accepted (the status endpoint, the one part of it part B reads, is proposed to B)
+- Status: accepted. The status endpoint is read by the notifier (`services/notifier/src/keeper.ts`).
 - Date: 2026-12-04
 
 ## Context
 
-Plan phase 5 asks for a bot that acts before the venues' liquidators and that no one has to trust: a watcher, an evaluator, an executor and a notifier; reliability across RPC providers, regions and duplicates; metrics, logs and alerts; a checked configuration; tests on the fork and chaos tests; a runbook; and a reference keeper anyone can run. Facts that shape it:
+The autopilot needs a bot that acts before the venues' liquidators and that no one has to trust: a watcher, an evaluator, an executor and a notifier; reliability across RPC providers, regions and duplicates; metrics, logs and alerts; a checked configuration; tests on the fork and chaos tests; a runbook; and a reference keeper anyone can run. Facts that shape it:
 
 - **The program decides.** A remedy takes no arguments (ADR 0009). It reads both venues in the instruction, runs `decide()` on the settings in force, and refuses unless the action is its own. Its refusal says why:
   - `AutopilotOff`: the mode in force is not `Protect`;
@@ -15,18 +15,18 @@ Plan phase 5 asks for a bot that acts before the venues' liquidators and that no
   A wrong guess fails harmlessly (ADR 0009, "Consequences").
 - **A remedy is self-contained.** It refreshes klend and reads Hawkeye's views by CPI in the same instruction, so a transaction holds the remedy alone, after Compute Budget's instructions. The composition guard also admits klend's refreshes, Scope's instructions, Phoenix's `ConsumeWithdrawQueue`, the associated token program's `CreateIdempotent`, and this program's permissionless instructions for any account (ADR 0009, ADR 0011).
 - **A remedy takes up to 42 accounts.** Their keys alone exceed a transaction's 1,232 bytes, so it goes in a v0 transaction with an address lookup table (ADR 0009).
-- **Some actions have no instruction.** `ReduceLending` and `NoRemedy` reach the owner as the keeper's alert. So does a lending remedy that waits on a pending withdrawal past a configured time (ADR 0009, OD-8).
+- **Some actions have no instruction.** `ReduceLending` and `NoRemedy` reach the owner as the keeper's alert. So does a lending remedy that waits on a pending withdrawal past a configured time (ADR 0009).
 - **A queued withdrawal has a second step.** `finish_withdrawal` refuses while the request is still queued. Whoever runs Phoenix's crank chooses where the payout lands. A payout missed in the associated account is noted, and the record clears 150 slots later without the repayment. A keeper must show the payout before then, wherever it landed (AS-9 and T-42, after the security review's A-1).
 - **The owner can close the PDA's empty associated token accounts.** Anyone may create them again in a remedy's transaction (AS-13). A keeper that does pays about 0.002 SOL of rent each time, and the owner can close them again (review A-4).
-- **The keeper is paid nothing** (ADR 0009, OD-1). Only our keeper has a reason to run, and AS-9 rests on it: every account checked every minute or faster.
-- **The SDK is the one library for clients** (`ballast-tech.md` §4; plan §10). It decodes the account, resolves both venues' accounts, builds every remedy and `finish_withdrawal`, compiles a v0 plan with lookup tables, simulates, prices the priority fee and confirms (`packages/sdk`, part B). Its `readDecision` repeats the program's decision (B2), from bytes only a simulation gives: klend's refreshed accounts and Hawkeye's views.
-- **Nothing runs the program on the fork yet.** It builds for SBF since 2026-12-05 (`make sbf`), but the fork does not load that build yet (P-3.6). So the keeper is tested against a fake RPC, and its fork tests wait with P-3.6.
+- **The keeper is paid nothing** (ADR 0009). Only our keeper has a reason to run, and AS-9 rests on it: every account checked every minute or faster.
+- **The SDK is the one library for clients.** It decodes the account, resolves both venues' accounts, builds every remedy and `finish_withdrawal`, compiles a v0 plan with lookup tables, simulates, prices the priority fee and confirms (`packages/sdk`). Its `readDecision` repeats the program's decision (ADR 0009, Refinements, "the decision's vectors"), from bytes only a simulation gives: klend's refreshed accounts and Hawkeye's views.
+- **Nothing runs the program on the fork yet.** It builds for SBF since 2026-12-05 (`make sbf`), but the fork does not load that build yet. So the keeper is tested against a fake RPC, and its fork tests wait for that.
 
 ## Decision
 
 ### Shape
 
-- **A TypeScript service, `apps/keeper/` (`@ballast/keeper`)**, on `@ballast/sdk` and `@solana/kit` (ADR 0007), with the workspace's toolchain: Node 22 or later, Biome, `tsc`, Vitest. It reads and builds nothing the SDK does not; what the SDK lacks is asked of part B rather than written here.
+- **A TypeScript service, `apps/keeper/` (`@ballast/keeper`)**, on `@ballast/sdk` and `@solana/kit` (ADR 0007), with the workspace's toolchain: Node 22 or later, Biome, `tsc`, Vitest. It reads and builds nothing the SDK does not; what the SDK lacks is added to the SDK rather than written here.
 - **No state of its own that matters.** It learns everything from the chain at start and at every check: the accounts, their records, the outcome of a simulation. What it keeps in memory (the accounts known, a lock per account with a transaction in flight, the rent spent per account) is rebuilt or harmlessly reset by a restart.
 - **Its key pays fees and rent, nothing else.** It signs only its own transactions, as fee payer and as the remedies' `caller`. It holds no user funds and sends no owner instruction.
 
@@ -42,7 +42,7 @@ The keeper never decides from its own reading. It simulates a remedy for the acc
 | `OtherRemedy` from all four remedies | `ReduceLending` or `NoRemedy`: nothing the program can run | Records "no instruction"; the owner is told (below) |
 | `WithdrawalPending` | A remedy that withdraws margin waits on a pending withdrawal: `repay_lending`, `return_excess`, or `reduce_trading` while the trader is above its minimum | Runs the withdrawal's second step (below) at once; after `alerts.pendingAfter`, the owner is told |
 | `AutopilotOff` | The mode in force is not `Protect` | Nothing. The account's mode is read first, so this is rare |
-| A postcondition fails (`NotHealthier`, `PositionGrew`, `UnexpectedBalance`), or a venue's error | A venue does what the program does not expect | Records it and alerts: a broken venue integration (plan 11.3) |
+| A postcondition fails (`NotHealthier`, `PositionGrew`, `UnexpectedBalance`), or a venue's error | A venue does what the program does not expect | Records it and alerts: a broken venue integration |
 | The RPC fails | Nothing is known | Another provider; the account stays due |
 
 - **The order of the probes** is the order of urgency: `top_up_trading` and `reduce_trading`, which keep the trader from liquidation, then `repay_lending`, then `return_excess`. The remedy an account needed last is asked first. In band, the first probe answers `NotTriggered`, so a check costs one simulation per account.
@@ -80,7 +80,7 @@ The keeper never decides from its own reading. It simulates a remedy for the acc
 
 A miss is noted only when no token account of the PDA's holds the payout and the queue holds no request. The checks every 5 seconds within the window are what keep a payout the crank sent to another account from being cleared without the repayment (review A-1). The keeper's own list of token accounts may be a slot behind the simulation, so a miss it caused by reading early is found and repaid at the next check, inside the window.
 
-**The crank.** Phoenix's `ConsumeWithdrawQueue` takes 12 accounts, the wallet among them: the trader's authority, the Ballast account (fork: `fork/src/phoenix/instructions.rs`, `consume_withdraw_queue`; program: `venues/phoenix/cpi.rs`). The keeper takes it from the SDK (`consumeWithdrawQueueInstruction`). Until part B added the twelfth account there (2026-12-05), the keeper built the crank itself.
+**The crank.** Phoenix's `ConsumeWithdrawQueue` takes 12 accounts, the wallet among them: the trader's authority, the Ballast account (fork: `fork/src/phoenix/instructions.rs`, `consume_withdraw_queue`; program: `venues/phoenix/cpi.rs`). The keeper takes it from the SDK (`consumeWithdrawQueueInstruction`). Until the SDK's crank gained the twelfth account (2026-12-05), the keeper built the crank itself.
 
 ### Transactions
 
@@ -120,7 +120,7 @@ A miss is noted only when no token account of the PDA's holds the payout and the
 
 ### What the owner hears
 
-The keeper sends no message itself: owners are reached through part B's notifier (plan 6.4), which reads events from the chain. What a keeper knows and the chain does not ("the rule names an action no instruction runs", "lending waits on a pending withdrawal") is published at `GET /accounts/{address}`:
+The keeper sends no message itself: owners are reached through the notifier (`services/notifier`), which reads events from the chain. What a keeper knows and the chain does not ("the rule names an action no instruction runs", "lending waits on a pending withdrawal") is published at `GET /accounts/{address}`:
 
 ```json
 {
@@ -133,7 +133,7 @@ The keeper sends no message itself: owners are reached through part B's notifier
 }
 ```
 
-`outcome` is one of `new`, `notProtected`, `off`, `inBand`, `sent`, `landed`, `failed`, `expired`, `unsent`, `noInstruction`, `waiting`, `queued`, `windowOpen`, `broken`, `rentBudgetSpent`, `unreachable`; `detail` names what was sent, the remedy, the signature or the reason, as strings. `since` is when the outcome became of its kind; `outOfBandSince`, since when the account has needed something done, while it does, and `null` in band, off or without a venue (added 2026-12-05 at part B's request, B13.4). An account the keeper does not follow answers 404. Proposed to part B, for the notifier to relay; its shape changes only with B's review (plan §10).
+`outcome` is one of `new`, `notProtected`, `off`, `inBand`, `sent`, `landed`, `failed`, `expired`, `unsent`, `noInstruction`, `waiting`, `queued`, `windowOpen`, `broken`, `rentBudgetSpent`, `unreachable`; `detail` names what was sent, the remedy, the signature or the reason, as strings. `since` is when the outcome became of its kind; `outOfBandSince`, since when the account has needed something done, while it does, and `null` in band, off or without a venue (added 2026-12-05 for the notifier). An account the keeper does not follow answers 404. The notifier relays it; its shape changes only together with the notifier's reader.
 
 ### Tests
 
@@ -142,37 +142,37 @@ The keeper sends no message itself: owners are reached through part B's notifier
   - Chaos: providers down one or all, a send refused, transactions dropped, landing late, or whose fate was not read, a transaction too large, a restart, and two keepers on the same account.
   - The commands as the process runs them: start-up refusals, `keeper table` from creation to freeze, `keeper run` with its endpoints over HTTP, and no secret in any line.
   - Each module on its own: the configuration, the pool, the probe, the second step, the table's encoding and sizes, the metrics, the log, the endpoints.
-- **On the fork** (plan 5.5): price paths from the scenarios (plan 3.6), with the keeper running against the forked program. The deadline is the venues' thresholds.
+- **On the fork**: price paths from the fork's scenarios, with the keeper running against the forked program. The deadline is the venues' thresholds.
 
 ## Alternatives
 
 | Option | For | Against | Verdict |
 |---|---|---|---|
-| **The keeper decides with its own copy of the rule** (the WASM `decide()` on what the SDK reads) | No simulation per account per check | A second reading of both venues that must match the program's to the unit: the trader's health is Hawkeye's, whose source is closed; a mismatch misses a remedy silently | Rejected as the truth; kept as a filter once the SDK repeats the decision (B2) |
-| **A read-only `view_decision` instruction** that returns the program's decision as return data | One simulation answers what to send, out of band too | A new instruction in the contract, part B's review and the fork to prove return data on a simulation; the probes already cost one simulation in band | Not now. Revisit if out-of-band checks cost too much on mainnet |
+| **The keeper decides with its own copy of the rule** (the WASM `decide()` on what the SDK reads) | No simulation per account per check | A second reading of both venues that must match the program's to the unit: the trader's health is Hawkeye's, whose source is closed; a mismatch misses a remedy silently | Rejected as the truth; kept as a filter once the SDK repeats the decision (`readDecision`) |
+| **A read-only `view_decision` instruction** that returns the program's decision as return data | One simulation answers what to send, out of band too | A new instruction in the contract, a review of the SDK's side, and the fork to prove return data on a simulation; the probes already cost one simulation in band | Not now. Revisit if out-of-band checks cost too much on mainnet |
 | **Subscriptions as the source** (`accountSubscribe` per account and venue account) | Reacts at once | Prices move without an account changing, so a timer is needed anyway; sockets drop silently | Subscriptions only bring checks forward |
-| **A keeper in Rust**, sharing the program's crates | The program's own decoding | Duplicates the SDK, which plan §10 and `ballast-tech.md` §4 forbid | Rejected |
+| **A keeper in Rust**, sharing the program's crates | The program's own decoding | Duplicates the SDK, the one library for clients | Rejected |
 | **A lookup table per account**, created by the keeper | Smaller transactions | The keeper pays for every account anyone opens, a griefing vector; the shared table and static keys fit within 1,232 bytes | Rejected |
 | **A longer payout window instead of a fast second step** | Slower keepers suffice | While a record is set, lending's protection waits; review A-1 kept the window | Rejected |
 
 ## Consequences
 
 - **The program stays the one evaluator.** A bug in the keeper or the SDK costs fees and time, never a wrong remedy: the program refuses one it does not decide.
-- **A check costs one simulation per account in band, and up to four per account out of band.** At 30 seconds and 1,000 accounts that is about 33 simulations a second, within a paid RPC plan; the SDK's decision (B2) can lower it out of band.
-- **What waits on others:**
-  - the fork tests waited for the fork to load the SBF build, which it does since 2026-12-05 (Refinements, "the program on the fork"); the keeper's own fork test is still to write;
-  - the status endpoint waits for B's review and the notifier's use of it;
-  - the crank built by the SDK waits for its 12th account.
-- **Not in the keeper: the hedge share's alert** of `ballast-tech.md` §6, when the shorts are below 90% or above 110% of JLP's crypto. The keeper acts only on the program's answers, and the program does not read the hedge share. The owner hears it best from part B's notifier, which already reads each account's state and tells a change of its health. Proposed to part B, with JLP's makeup read from the chain, which the SDK does not read yet (its `hedgeRatio` takes a model of JLP).
-- **Not in this version:** comparing Scope's sources of the JLP price, which ADR 0009 ("Scope chooses among sources") leaves to the keeper as a watch. It alerts and sends nothing. Its reading of Scope's price accounts is written with plan 11.2's monitoring, after the fork shows their layout; until then the distance between the trigger and liquidation carries that risk alone.
+- **A check costs one simulation per account in band, and up to four per account out of band.** At 30 seconds and 1,000 accounts that is about 33 simulations a second, within a paid RPC plan; the SDK's decision (`readDecision`) can lower it out of band.
+- **What waited on others**, all since done:
+  - the fork tests waited for the fork to load the SBF build, which it does since 2026-12-05 (Refinements, "the program on the fork"); the keeper runs on the fork in `make e2e` (Refinements, "the keeper on the fork");
+  - the status endpoint waited for the notifier, which reads it (`services/notifier/src/keeper.ts`);
+  - the crank built by the SDK waited for its 12th account, which it has (`consumeWithdrawQueueInstruction`).
+- **Not in the keeper: an alert on the hedge share**, when the shorts are below 90% or above 110% of JLP's crypto. The keeper acts only on the program's answers, and the program does not read the hedge share. The owner hears it best from the notifier, which already reads each account's state and tells a change of its health. It needs JLP's makeup read from the chain, which the SDK does not read yet (its `hedgeRatio` takes a model of JLP); the notifier does not send it yet.
+- **Not in this version:** comparing Scope's sources of the JLP price, which ADR 0009 ("Scope chooses among sources") leaves to the keeper as a watch. It alerts and sends nothing. Its reading of Scope's price accounts is written with the monitoring, after the fork shows their layout; until then the distance between the trigger and liquidation carries that risk alone.
 - **Revisit when:**
   - mainnet shows the probes' cost or latency too high (`view_decision`);
   - Scope's prices are found stale at a remedy, so that a keeper should refresh them in the transaction, which the guard allows;
-  - a fee is decided (OD-1), and others' keepers start running.
+  - a fee is decided, and others' keepers start running.
 
 ## Refinements
 
-- **2026-12-05, the sizes on the SBF build** (plan 2.6). The fork tests send each transaction as its client builds it (`fork/tests/deployed/account.rs`). A keeper's is v0, paid and signed by the keeper, with a compute-unit limit and price, and loads from a table filled from the same list as `sharedAddresses`. The fork refuses a transaction larger than a packet carries, as a validator does (`fork/tests/transactions.rs`). On mainnet's state (`docs/reference/compute.md`):
+- **2026-12-05, the sizes on the SBF build.** The fork tests send each transaction as its client builds it (`fork/tests/deployed/account.rs`). A keeper's is v0, paid and signed by the keeper, with a compute-unit limit and price, and loads from a table filled from the same list as `sharedAddresses`. The fork refuses a transaction larger than a packet carries, as a validator does (`fork/tests/transactions.rs`). On mainnet's state (`docs/reference/compute.md`):
   - the crank and `finish_withdrawal`, with both token accounts created again after the owner closed them: 617 bytes, and 206,008 compute units for the whole transaction; 1,420 bytes without the table;
   - `top_up_trading`, `repay_lending` and `return_excess`: 520 bytes; 1,354 without the table;
   - `reduce_trading` on three markets: 413 bytes and 757,257 compute units; 1,123 bytes without the table, the one remedy that would fit without it;
@@ -185,10 +185,12 @@ The keeper sends no message itself: owners are reached through part B's notifier
   - **How the keeper tells.** A probe of `reduce_trading` whose simulation fails with the runtime's `ComputationalBudgetExceeded`, or with `ProgramFailedToComplete` and either the runtime's line "exceeded CUs meter at BPF instruction" or the logs cut ("Log truncated") before it; since 2026-12-05 also with every unit of the limit used, as the CLI reads it (the SDK's `ranOutOfCompute`, which `src/probe.ts` asks). The fork saw both, at limits of 900,000 and 1,250,000. A program's panic whose logs were cut reads the same; taken for want of compute, it costs cranks that match nothing.
   - **What it does.** Phoenix's `UncrossCrank` for each pinned market (the SDK's `uncrossCrankInstruction` since 2026-12-05, the bytes `phoenix-rise-ix` 0.15 builds), each simulated and each that runs sent in a transaction of its own, all at once, then a new probe at once. The crank matches up to 32 crossed orders, about 455,000 units on SOL; anyone may send it, and it goes to Eternal, not to Ballast. It goes to every pinned market, not only a crossed one: the probe does not say which book is crossed, and a crank on one that is not costs about 100,000 units and a fee.
   - **Limits.** Rounds are not capped. A book that stays crossed keeps the account out of band, and the `outOfBand` alert fires after `alerts.dueAfter`. If no market's crank runs in simulation, the account is `broken`, with each crank's refusal. Another remedy out of compute is `broken` as before: only a reduction meets crossed orders. A landed crank does not count toward the time from out of band to landed: the reduction it prepares does.
-  - **What part B sees.** The status endpoint says `sent` or `landed` with `detail.what` `"uncross"`, and the metrics count transactions with `what="uncross"`. `since` starts again with each change of outcome, so between rounds it does; `outOfBandSince` keeps the start of the episode until the account is back in band (part B's B13.4, 2026-12-05). The notifier's text for it is part B's; review asked (journal 2026-12-05).
+  - **What the notifier sees.** The status endpoint says `sent` or `landed` with `detail.what` `"uncross"`, and the metrics count transactions with `what="uncross"`. `since` starts again with each change of outcome, so between rounds it does; `outOfBandSince` keeps the start of the episode until the account is back in band (2026-12-05). The notifier tells it once per episode (`services/notifier/src/words.ts`, `uncrossMessage`).
   - **Tests.** `test/keeper.test.ts`, "a reduction on crossed books (T-87)": three markets uncrossed and then reduced, a second round for a deeper crossing, each exhaustion signal and a panic, the alert while it lasts, a refused crank, a full flight; `test/probe.test.ts`; `test/remedies.test.ts`; each crank fits a packet (`test/table.test.ts`). On the fork: `the_uncross_crank_is_what_the_keeper_and_the_cli_send` pins the bytes, and `a_reduction_out_of_compute_lands_after_one_crank_per_market` runs a reduction out of compute at both limits, then lands it after one crank per market.
-- **2026-12-05, the program on the fork** (Context, "Nothing runs the program on the fork yet"). The fork now loads the program's SBF build. `fork/tests/deployed/` runs every remedy as a keeper sends it ("the sizes on the SBF build", above), and its scenarios run a protected account's remedies through crashes and rallies, each minute in the order of `src/remedies.ts`, with the second step as `src/withdrawal.ts` runs it (`fork/tests/deployed/scenarios.rs`). That is a model of the keeper's minute, written in Rust. The keeper itself does not run against the fork yet: it is tested against the fake RPC, and its fork test (plan 5.5; "Tests", above) is still to write.
+- **2026-12-05, the program on the fork** (Context, "Nothing runs the program on the fork yet"). The fork now loads the program's SBF build. `fork/tests/deployed/` runs every remedy as a keeper sends it ("the sizes on the SBF build", above), and its scenarios run a protected account's remedies through crashes and rallies, each minute in the order of `src/remedies.ts`, with the second step as `src/withdrawal.ts` runs it (`fork/tests/deployed/scenarios.rs`). That is a model of the keeper's minute, written in Rust. The keeper itself does not run against the fork yet: it is tested against the fake RPC, and its fork test ("Tests", above) is still to write.
 - **2026-12-05, Phoenix's deposit cooldown** (ADR 0013, Refinements, "Phoenix's deposit cooldown"). Phoenix can hold a withdrawal of margin for a while after a deposit, failing it with 37123 (`WithdrawDepositCooldownActive`). On the snapshot of 2026-12-03 the cooldown is zero slots; set on the fork, the program passes the error on and nothing moves (`fork/tests/deployed/trading.rs` `a_withdrawal_inside_phoenixs_deposit_cooldown_succeeds_after_it`).
   - **What the keeper does.** `repay_lending` and `return_excess` withdraw margin, so soon after a deposit, `top_up_trading`'s or the owner's, their simulation fails with Phoenix's code. It is not one of the program's errors, so the probe's verdict is `broken`: the keeper sends nothing, alerts, and asks again after `intervals.due`, as for any venue's error ("Every tick", above). Once the cooldown is over, the remedy runs. That is safe, and the rule still bounds the account through the other remedies, but the alert clears by itself and says only "a remedy fails in simulation" with the code.
-  - **Not done.** A verdict of its own, as the CLI waits out the same code (`venueNotYet`), would add a kind to the account's status, which part B's notifier reads: it waits for part B's review, and for a reason to have it.
+  - **Not done.** A verdict of its own, as the CLI waits out the same code (`venueNotYet`), would add a kind to the account's status, which the notifier reads: it waits for a change in the notifier too, and for a reason to have it.
   - **Revisit when** Phoenix sets a cooldown above zero, or a keeper alerts `broken` with 37123.
+- **The keeper on the fork** (Tests, "On the fork"; ADR 0018). `make e2e` (`fork/e2e/test/e2e.test.ts`) runs `keeper table` and `keeper run`, in-process as their CLI runs them, against the program's SBF build through the fork's JSON-RPC: after a 10% rally on SOL, the keeper tops up the trader through its table. The price paths of the fork's scenarios are not run with the keeper; `fork/tests/deployed/scenarios.rs` stays the model of its minute. The `fork` workflow runs `make e2e` on every pull request, on pushes to `main` and nightly.
+- **2026-12-06, mainnet.** The program is on mainnet (`docs/ops/mainnet-launch.md`). Running the keeper there, with its own hot key and a lookup table made by `keeper table`, is that runbook's step 7; its record does not show it done yet. Until a multisig exists, `watch.multisig` stays empty, and the watch still alerts when the program is redeployed.

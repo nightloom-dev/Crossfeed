@@ -1,8 +1,8 @@
 /**
- * "What if" (docs/ux/risk-visualization.md, "Что если"): a slider for the hand and a field
- * for the exact move, and the answer in words. Arrows move 1%, Page Up and Page Down 10%;
- * dragging is never required (WCAG 2.5.7). The field answers as it is typed. A screen reader
- * hears the slider's value in words, and the answer once the value has stopped changing.
+ * "What if": a slider for the hand and a field for the exact move, and the answer in words.
+ * Arrows move 1%, Page Up and Page Down 10%; dragging is never required (WCAG 2.5.7). The field
+ * answers as it is typed. A screen reader hears the slider's value in words, and the answer
+ * once the value has stopped changing.
  */
 
 import type { Mode } from "@ballast/math";

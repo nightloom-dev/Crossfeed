@@ -1,7 +1,7 @@
 /**
- * Transactions (`ballast-plan.md`, 4.1, `tx`): one versioned transaction from instructions,
- * with its compute budget; a simulation that says what it would cost or why it would fail;
- * sending and waiting for it to land. The SDK never signs: a wallet does, between
+ * Transactions: one versioned transaction from instructions, with its compute budget; a
+ * simulation that says what it would cost or why it would fail; sending and waiting for it
+ * to land. The SDK never signs: a wallet does, between
  * {@link compile} and {@link sendTransaction}.
  *
  * The network is polled, never subscribed to: the web reads through an HTTP proxy.

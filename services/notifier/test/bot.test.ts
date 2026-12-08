@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { answer, MENU } from "../src/bot.js";
 import { MAX_ACCOUNTS, Store } from "../src/store.js";
+import { i18n, literal } from "../src/words.js";
 
+/** What the bot adds while the program is not on the chain its RPC reads. */
+const NOT_LIVE = literal(i18n.t("notify.bot.notLive.note"));
 const ACCOUNT = "JEKNVnkbo3jma5nREBBJCDoXFVeKkD56V3xKrvRmWxFG";
 const OTHER = "So11111111111111111111111111111111111111112";
 const CHAT = 7;
@@ -13,8 +16,8 @@ describe("the bot's commands", () => {
     const text = said("/start", new Store(null), false);
     expect(text).toContain("what Crossfeed’s autopilot does on an account");
     expect(text).toContain("/stop deletes them");
-    expect(text).toContain("not on mainnet yet");
-    expect(said("/start")).not.toContain("not on mainnet yet");
+    expect(text).toContain(NOT_LIVE);
+    expect(said("/start")).not.toContain(NOT_LIVE);
   });
 
   it("follows an account by the command, by the site's link and by the address alone", () => {
@@ -96,6 +99,6 @@ describe("/status", () => {
     const store = new Store(null);
     store.follow(CHAT, ACCOUNT);
     expect(answer("/status", CHAT, store, false).status).toBeUndefined();
-    expect(said("/status", store, false)).toContain("not on mainnet yet");
+    expect(said("/status", store, false)).toContain(NOT_LIVE);
   });
 });

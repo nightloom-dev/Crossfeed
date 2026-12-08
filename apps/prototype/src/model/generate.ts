@@ -55,9 +55,9 @@ export interface Rules extends Rule {
 }
 
 /**
- * How long a change that weakens protection waits, in minutes. The program keeps the
- * moment it takes effect on the account (`pending_settings`); the flows show an hour
- * (docs/ux/flows.md, 6).
+ * How long a change that weakens protection waits, in minutes: the program's
+ * `SETTINGS_DELAY_SECONDS`, an hour (programs/ballast/src/state/settings.rs). The account
+ * keeps the moment the change takes effect (`pending.effective_at`).
  */
 export const TIMELOCK_MINUTES = 60;
 

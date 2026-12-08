@@ -2,9 +2,8 @@ import type { Messages } from "./message.js";
 
 /**
  * The user's glossary: one name and one short definition per concept, the same in the
- * interface, notifications, help and docs. The interface shows a definition next to
- * the term ("What is this?"). What each term must never be called, and its name in
- * code, is in `../glossary.ts`; `docs/ux/glossary.md` is generated from both.
+ * interface, notifications, help and docs. The help lists every term with its definition.
+ * What each term must never be called, and its name in code, is in `../glossary.ts`.
  */
 export const glossary = {
   "glossary.account.term": { ru: "Счёт", en: "Account" },

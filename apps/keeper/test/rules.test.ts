@@ -1,8 +1,8 @@
 /**
- * The alerting rules (plan 11.2): `prometheus/rules.yml` is what `src/rules.ts` writes, every
- * expression parses as Prometheus' own grammar reads it, and names only the metrics, labels
- * and values the keeper exports. Prometheus is not run here: what the rules do over time is
- * the reasoning in `src/rules.ts`.
+ * The alerting rules (README.md, "Monitoring"): `prometheus/rules.yml` is what `src/rules.ts`
+ * writes, every expression parses as Prometheus' own grammar reads it, and names only the
+ * metrics, labels and values the keeper exports. Prometheus is not run here: what the rules do
+ * over time is the reasoning in `src/rules.ts`.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { parser } from "@prometheus-io/lezer-promql";

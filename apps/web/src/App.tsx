@@ -1,7 +1,6 @@
 /**
  * The page: the shell, the screen the address names, and the live regions screen readers
- * hear. Navigation moves focus to the new screen's heading (docs/ux/accessibility.md,
- * «Фокус»).
+ * hear. Navigation moves focus to the new screen's heading (WCAG 2.4.3).
  */
 import { shortAddress } from "@ballast/copy";
 import { AnnouncerProvider, LiveRegions, useI18n } from "@ballast/ui";

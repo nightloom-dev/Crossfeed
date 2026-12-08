@@ -1,6 +1,6 @@
-//! The yield backtest of `ballast-plan.md`, phase 9: every strategy with its default
-//! settings held through 2024–2026, on Binance's minute prices, Kamino's daily rates and
-//! Binance's funding. What the tests show is in `docs/research/yield-backtest.md`.
+//! The yield backtest: every strategy with its default settings held through 2024–2026, on
+//! Binance's minute prices, Kamino's daily rates and Binance's funding. What the tests show
+//! is in `docs/research/yield-backtest.md`.
 //!
 //! The data is never committed, so the tests are ignored by default. Fetch it and run
 //! the tests with the report:
@@ -190,7 +190,7 @@ fn the_yields_fell_year_by_year() {
         let (a, b, c) = (by_year("2024"), by_year("2025"), by_year("2026"));
         assert!(a > b && b > c && c > 0, "{key}: {a} {b} {c}");
     }
-    // 9.1 at 1× earned about 20% a year at the median window, mostly JLP's own yield.
+    // `jlp-1x` earned about 20% a year at the median window, mostly JLP's own yield.
     let jlp = by_key("jlp-1x");
     let median_total = median(jlp.iter().map(total).collect());
     assert!((1_500..=2_500).contains(&median_total), "{median_total}");
@@ -245,11 +245,11 @@ fn held_without_a_rebuild_the_hedges_go() {
     let [one, two, lst] = held.as_slice() else {
         panic!("three holds")
     };
-    // 9.1 at 1× cut about a third of its hedge and still made money from JLP.
+    // `jlp-1x` cut about a third of its hedge and still made money from JLP.
     assert!((5_000..8_000).contains(&kept(one)), "{}", kept(one));
     assert!(made(one) > 5_000, "{}", made(one));
     assert!(a_year(one.income.prices, one) < 0);
-    // 9.1 at 2× and 9.3 lost all of it; 9.3 lost half its capital.
+    // `jlp-2x` and `lst` lost all of it; `lst` lost half its capital.
     assert_eq!(kept(two), 0);
     assert_eq!(kept(lst), 0);
     assert!(made(lst) < -4_000, "{}", made(lst));

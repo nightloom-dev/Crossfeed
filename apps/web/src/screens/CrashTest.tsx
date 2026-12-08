@@ -1,8 +1,7 @@
 /**
- * `/crash-test` (`docs/ux/information-architecture.md`, «Crash test»): two accounts opened
- * alike on one history of prices, played minute by minute. It starts playing as it opens, so
- * a visitor sees the two part without finding the button first. The model plays it here; a
- * recording from the fork will fill the same frames.
+ * `/crash-test`: two accounts opened alike on one history of prices, played minute by minute.
+ * It starts playing as it opens, so a visitor sees the two part without finding the button
+ * first. The model in `@ballast/sdk/risk` plays it in the page.
  */
 import { loadBallastMath } from "@ballast/math";
 import {

@@ -211,7 +211,7 @@ describe("kinds of text", () => {
     expect(problems).toEqual([]);
   });
 
-  it("says in every error what happened and what to do (principle 7)", () => {
+  it("says in every error what happened and what to do", () => {
     const errors = keys.filter((key) => ERROR_KEY.test(key));
     expect(errors.length).toBeGreaterThan(10);
     const problems = errors.flatMap((key) =>
@@ -264,7 +264,7 @@ type Unlisted = Exclude<Exclude<Action["kind"], "none">, (typeof ACTION_KINDS)[n
 const listsEveryKind: [Unlisted] extends [never] ? true : Unlisted = true;
 
 describe("the autopilot’s words", () => {
-  it("say what every action did and why (principle 3)", () => {
+  it("say what every action did and why", () => {
     expect(listsEveryKind).toBe(true);
     const missing = ACTION_KINDS.flatMap((kind) => {
       const prefix = `autopilot.action.${kind}`;

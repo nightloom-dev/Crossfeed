@@ -33,15 +33,15 @@ The moves are SOL's largest from a minute's close to the highest high or lowest 
 
 ## Strategies
 
-| Strategy | Plan | Collateral on Kamino | Positions on Phoenix | Borrowed at opening, LTV | Borrow cap, LTV | The program opens it today |
-| --- | --- | --- | --- | --- | --- | --- |
-| JLP without SOL price, 1× (jlp-1x) | 9.1 | JLP at 1× | short 100% of the crypto in the collateral | 10.6% | 50% | yes |
-| JLP without SOL price, 2× (jlp-2x) | 9.1 | JLP at 2× | short 100% of the crypto in the collateral | 60.6% | 75% | yes |
-| JitoSOL without SOL price (lst) | 9.3 | JitoSOL at 1× | short 100% of the crypto in the collateral | 18.0% | 60% | no: `open_kamino` opens only the JLP market |
-| JLP, long SOL 1× (trade-jlp-long) | 9.2 | JLP at 1× | long $10,000 of SOL | 18.0% | 50% | yes |
-| JLP, short SOL 1× (trade-jlp-short) | 9.2 | JLP at 1× | short $10,000 of SOL | 18.0% | 50% | yes |
-| USDC, long SOL 2× (trade-usdc-long) | 9.2 | USDC at 1× | long $20,000 of SOL | 36.0% | 70% | no: `open_kamino` opens only the JLP market |
-| USDC, short SOL 2× (trade-usdc-short) | 9.2 | USDC at 1× | short $20,000 of SOL | 36.0% | 70% | no: `open_kamino` opens only the JLP market |
+| Strategy | Collateral on Kamino | Positions on Phoenix | Borrowed at opening, LTV | Borrow cap, LTV | The program opens it today |
+| --- | --- | --- | --- | --- | --- |
+| JLP without SOL price, 1× (jlp-1x) | JLP at 1× | short 100% of the crypto in the collateral | 10.6% | 50% | yes |
+| JLP without SOL price, 2× (jlp-2x) | JLP at 2× | short 100% of the crypto in the collateral | 60.6% | 75% | yes |
+| JitoSOL without SOL price (lst) | JitoSOL at 1× | short 100% of the crypto in the collateral | 18.0% | 60% | no: `open_kamino` opens only the JLP market |
+| JLP, long SOL 1× (trade-jlp-long) | JLP at 1× | long $10,000 of SOL | 18.0% | 50% | yes |
+| JLP, short SOL 1× (trade-jlp-short) | JLP at 1× | short $10,000 of SOL | 18.0% | 50% | yes |
+| USDC, long SOL 2× (trade-usdc-long) | USDC at 1× | long $20,000 of SOL | 36.0% | 70% | no: `open_kamino` opens only the JLP market |
+| USDC, short SOL 2× (trade-usdc-short) | USDC at 1× | short $20,000 of SOL | 36.0% | 70% | no: `open_kamino` opens only the JLP market |
 
 ## Default settings
 

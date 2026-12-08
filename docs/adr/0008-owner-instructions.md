@@ -5,14 +5,14 @@
 
 ## Context
 
-Plan items 2.2 and 2.4 need the owner's instructions: open each venue, move money between the owner's wallet, the account and the venues, borrow and repay, trade, and close everything (`ballast-tech.md`, sections 5.3 and 5.9). The plan's section 10 splits the work: the SDK is written in parallel with the program, so each instruction's interface is fixed here before it is implemented. The vectors and references generated from the code stay the final word; this record is what they are generated toward.
+The program needs the owner's instructions: open each venue, move money between the owner's wallet, the account and the venues, borrow and repay, trade, and close everything. The SDK is written in parallel with the program, so each instruction's interface is fixed here before it is implemented. The vectors and references generated from the code stay the final word; this record is what they are generated toward.
 
 What constrains the design:
 
-- **Withdrawals reach only the owner** (invariant 2). The fewer instructions send value out of the account, the fewer places can break that.
+- **Withdrawals reach only the owner** (invariant 2; the invariants are numbered as in `docs/security/audit-package.md`, "Invariants"). The fewer instructions send value out of the account, the fewer places can break that.
 - **Accounts are the tight limit**, not compute (ADR 0006). An operation on Kamino needs 28 accounts with the refreshes; one on Phoenix up to 30 with the health views.
 - **Venues are pinned once**, by the owner's signature (invariant 6, ADR 0006).
-- **klend** runs an operation only on reserves and an obligation refreshed in the same slot, and marks them stale after it. A withdrawal that leaves no position closes the obligation and sends its rent to its owner, the Ballast account. The obligation can be created again at the same address, and the farm accounts survive (journal, «Kamino: klend на форке, адаптером»). Anyone may create an obligation's account in a reserve's new farm.
+- **klend** runs an operation only on reserves and an obligation refreshed in the same slot, and marks them stale after it. A withdrawal that leaves no position closes the obligation and sends its rent to its owner, the Ballast account. The obligation can be created again at the same address, and the farm accounts survive (`fork/tests/program_kamino.rs` `an_obligation_closed_by_its_last_withdrawal_opens_again`). Anyone may create an obligation's account in a reserve's new farm.
 - **Phoenix** registers a trader account for any authority without its signature. Activation needs Phoenix's onboarder to co-sign (`docs/research/phoenix.md`, 2.2). A withdrawal is paid at once or queued for a permissionless crank, and the payout is Phoenix's wrapped USDC (3.3).
 - **The decision rule's bands are the owner's risk envelope.** Loosening them waits for the settings delay (invariant 7).
 
@@ -90,7 +90,7 @@ What each instruction does beyond its row:
 - **`place_order` and `reduce_position`.**
   - Both send immediate-or-cancel orders with a price limit and no minimum fill: the worst price for a buy, the lowest for a sell.
   - `reduce_position` is reduce-only, so Phoenix refuses it if it would add to a position.
-  - Resting limit orders are a later instruction, added when a strategy needs them (plan 9.2).
+  - Resting limit orders are a later instruction, added when a strategy needs them.
 
 ### What is checked after an action that can add risk
 
@@ -111,18 +111,18 @@ Each instruction emits one event as its last step (ADR 0005):
 - `FundsMoved`: the operation, the mint, the amount moved as the account's token account measured it, the withdrawal's outcome (paid or queued), and the health the instruction read for its check, if it read one. Deposits and repayments read none, and neither does a withdrawal after which klend closed the obligation.
 - `OrderSent`: placed, reduced or cancelled; the market's asset; the side, size and price limit.
 
-Owner events carry no health from before the action. The indexer has the account's state at the previous event, and reading health only for the event would cost a refresh or a Hawkeye view per action. This departs from `ballast-tech.md` 5.5; the journal records it. Autopilot events carry both, because the autopilot reads both to decide.
+Owner events carry no health from before the action. The indexer has the account's state at the previous event, and reading health only for the event would cost a refresh or a Hawkeye view per action. This departs from the first design, in which every event carried the health before and after (ADR 0005's `Action`). Autopilot events carry both, because the autopilot reads both to decide.
 
 The names and layouts are final once their vectors exist.
 
 ### What is not an instruction
 
 - **`transfer_margin`.** It is `borrow` then `deposit_margin`, or `withdraw_margin` then `repay`, in one transaction. Each step is checked on its own.
-- **Close all** (`ballast-tech.md` 5.9). It is a sequence: `cancel_orders` and `reduce_position` per market; `withdraw_margin`; the crank and `claim_margin` if the withdrawal queued; `repay(u64::MAX)`; `withdraw_collateral(u64::MAX)`; `withdraw_tokens` per mint; `close_token_account`; `withdraw_lamports`. Each step leaves the account safe and can be repeated.
+- **Close all** (ADR 0013). It is a sequence: `cancel_orders` and `reduce_position` per market; `withdraw_margin`; the crank and `claim_margin` if the withdrawal queued; `repay(u64::MAX)`; `withdraw_collateral(u64::MAX)`; `withdraw_tokens` per mint; `close_token_account`; `withdraw_lamports`. Each step leaves the account safe and can be repeated.
 - **Phoenix's `ConsumeWithdrawQueue`, and klend's `init_obligation_farms_for_reserve` after a farm change.** Both are permissionless in their programs, so the client sends them directly.
 - **Closing the Phoenix trader account or the Ballast account.** Later, when a flow needs it.
 
-The autopilot's instructions (phase 3) get their own record before phase 3 starts.
+The autopilot's instructions get their own record (ADR 0009).
 
 ## Alternatives
 
@@ -132,7 +132,7 @@ The autopilot's instructions (phase 3) get their own record before phase 3 start
 | **A Ballast instruction for wallet → account** | An event for the deposit | The owner's own transfer adds no risk and needs no check; the indexer sees the balance | Rejected |
 | **`transfer_margin` as an instruction** | One call for a common flow | Duplicates two checked instructions, with more accounts than either | Rejected |
 | **Ballast registers the trader account by CPI** | Opening without Phoenix's instructions | Activation needs Phoenix's onboarder anyway, so the client calls Phoenix regardless; one more CPI path to keep working | Rejected |
-| **No Ballast envelope: the venue's own limits only** | The owner can do anything the venue allows | Contradicts `ballast-tech.md` 5.3 (a withdrawal keeps both venues above their thresholds); leaves the autopilot no room to act | Rejected |
+| **No Ballast envelope: the venue's own limits only** | The owner can do anything the venue allows | Contradicts the product's rule that a withdrawal keeps both venues above their thresholds; leaves the autopilot no room to act | Rejected |
 | **The envelope is "`decide()` returns nothing to do"** | One rule for everything | Also refuses an action that leaves excess margin (not a danger), and needs both venues read in every action | Rejected |
 | **Asset ids sent by the client** and compared with the order book | Shorter check | A field the client can get wrong, for nothing: the order book has it | Rejected: read it |
 | **A variable number of markets in `open_phoenix`** | No placeholder accounts | The instruction would have no fixed account list for the references and the SDK | Rejected: placeholders |
@@ -144,39 +144,39 @@ The autopilot's instructions (phase 3) get their own record before phase 3 start
   - every instruction has a fixed account list, so the references and the SDK's builders stay generated from one source;
   - the SDK composes flows, and each step is safe on its own.
 - **Harder:**
-  - common flows are several instructions in one or more transactions, which plan 2.6 must budget;
+  - common flows are several instructions in one or more transactions, which must fit the compute and size budget (`docs/reference/compute.md`);
   - `withdraw_collateral` takes collateral units, so the client converts from the token amount at the reserve's rate;
   - the envelope refuses some actions a venue would allow, until the owner loosens the settings.
-- **Open decisions that touch these instructions:**
-  - OD-13 (`docs/security/threat-model.md`, T-07). Kamino opens only on the JLP market already. On Phoenix, a market must be Phoenix's own, which only Phoenix creates; an allow-list would add one check to `open_phoenix`.
-  - OD-12 (T-57): a band around the mark price for owner orders would add a check to `place_order` and a setting.
-  - OD-14 (T-42): how the autopilot's pending withdrawal and the owner's `withdraw_margin` share Phoenix's single pending request.
+- **Open questions that touch these instructions** (`docs/security/threat-model.md`):
+  - T-07, which markets are allowed. Kamino opens only on the JLP market already. On Phoenix, a market must be Phoenix's own, which only Phoenix creates; an allow-list would add one check to `open_phoenix`.
+  - T-57: a band around the mark price for owner orders would add a check to `place_order` and a setting.
+  - T-42: how the autopilot's pending withdrawal and the owner's `withdraw_margin` share Phoenix's single pending request. Settled by ADR 0009 ("A withdrawal that queues").
 - **Revisit when:**
   - a second venue of a role is added;
   - a strategy needs resting orders;
   - Phoenix changes how accounts are registered;
-  - the open decisions above are made.
+  - the open questions above are settled.
 
 ## Refinements
 
 Made while implementing, with the vectors that fix them:
 
-- **2026-12-04, the Kamino operations (plan 2.2).**
+- **2026-12-04, the Kamino operations.**
   - Only the operations that read health refresh again after the operation.
-  - The price checks the lending envelope requires: every one with debt, none without (OD-7 for the owner's operations).
+  - The price checks the lending envelope requires: every one with debt, none without (T-24, T-36).
   - The amount in `FundsMoved` is measured from the token account.
   - `withdraw_collateral`'s argument is `amount`, like the others', in the reserve's collateral units.
-- **2026-12-04, the Phoenix operations (plan 2.2).**
+- **2026-12-04, the Phoenix operations.**
   - **One list per instruction.** The groups share accounts: Eternal's and the exchange's, the trader account, the account of Phoenix's wrapped USDC, SPL Token. An instruction lists each account once, at its first place, so `deposit_margin` takes 19 accounts, `withdraw_margin` 22, `claim_margin` 12, `place_order` 14, `reduce_position` and `cancel_orders` 13 each: fewer than the 30 the context counted.
   - **A queued withdrawal** counts in the trading envelope as the amount requested, in dollars rounded up, taken from equity and from what may be withdrawn. The queue's fee, which the crank takes when it pays, is not counted. `FundsMoved` records the amount requested with `queued` 1; a paid withdrawal records what reached the account's USDC.
   - **`withdraw_margin`'s amount is never "all".** Phoenix refuses more than the trader may withdraw now, and the program could not count `u64::MAX` queued in dollars (`ValueOutOfRange`). The client asks for what Hawkeye reports withdrawable.
   - **`claim_margin`** with none of Phoenix's wrapped USDC to unwrap: `ZeroAmount`.
   - **An order's arguments.** A side other than 0 or 1, or a price limit of 0: `InvalidInstructionData`. A size of 0: `ZeroAmount`. `OrderSent` names the side as `OrderSide` (0 for a cancellation) and carries the health read after an order that may add to a position; none after a reduction or a cancellation.
   - **Hawkeye's views are read exactly.** The return data must be Hawkeye's (`MissingReturnData`) and of the version the program reads (`UnsupportedReturnVersion`). The views must hold every position the margin counts (`UnpinnedPosition`): a position outside the pinned markets would leave its notional out of the health.
-  - **`place_order` takes Hawkeye's health as it is.** A withdrawal an earlier instruction left queued, which Phoenix still counts as collateral, is not taken off (T-42, OD-14).
+  - **`place_order` takes Hawkeye's health as it is.** A withdrawal an earlier instruction left queued, which Phoenix still counts as collateral, is not taken off (T-42).
   - The mint in `FundsMoved` is USDC's for every margin operation.
-- **2026-12-05, a withdrawal Phoenix paid nothing for (review B-1).** It counts as queued only when Phoenix's queue holds the trader's one request, for the amount asked: a second request replaces the first at Phoenix, so after a queued withdrawal there is exactly one. Otherwise `withdraw_margin` refuses it (`WithdrawalNotQueued`), as the remedies do, and nothing moves. `withdraw_margin` takes the withdraw queue it already listed, now read (J 2026-12-05 «B-1: `withdraw_margin` читает очередь Phoenix»).
-- **2026-12-04, the token operations (plan 2.2).**
+- **2026-12-05, a withdrawal Phoenix paid nothing for (B-1 of the security review, `docs/security/review.md`).** It counts as queued only when Phoenix's queue holds the trader's one request, for the amount asked: a second request replaces the first at Phoenix, so after a queued withdrawal there is exactly one. Otherwise `withdraw_margin` refuses it (`WithdrawalNotQueued`), as the remedies do, and nothing moves. `withdraw_margin` takes the withdraw queue it already listed, now read (`programs/ballast/tests/trading.rs` `a_withdrawal_phoenix_neither_paid_nor_queued_is_refused`).
+- **2026-12-04, the token operations.**
   - **`withdraw_tokens` sends to any SPL Token account the owner owns**, of the source's mint, initialized and not frozen, not only to the owner's associated token account, which is the one the client uses. Whoever created such an account, only its owner moves its tokens. SPL Token clears the delegate when an account changes owner. A close authority left on the account closes it only once empty, and never closes wrapped SOL, whose close authority the owner change clears (`fork/tests/program_tokens.rs`).
   - **What `withdraw_tokens` moves.** `u64::MAX` sends all the source holds. What moved is measured from the source, as in the venue operations.
   - **`close_token_account` checks only that the token account is the account's.** SPL Token refuses one that holds tokens, and one whose close authority someone else set. Wrapped SOL closes with its balance, all of it to the owner (fork-tested). `FundsMoved` records the lamports that left the closed account.

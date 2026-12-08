@@ -1,9 +1,9 @@
 /**
- * `/account/{id}/strategy` (`docs/ux/flows.md`, 4): "JLP without SOL price" at 1×, opened on
- * an empty account. The owner says how much JLP goes in; the page shows the account as it
- * would be (headroom, value, yield by its parts, the loan and the shorts) and the risks,
- * then sends the opening a step a transaction, each signed apart: after any of them the
- * account is whole, and the owner can stop.
+ * `/account/{id}/strategy`: "JLP without SOL price" at 1×, opened on an empty account. The
+ * owner says how much JLP goes in; the page shows the account as it would be (headroom, value,
+ * yield by its parts, the loan and the shorts) and the risks, then sends the opening a step a
+ * transaction, each signed apart: after any of them the account is whole, and the owner can
+ * stop.
  */
 import { updateSettingsInstruction } from "@ballast/sdk";
 import {
@@ -426,8 +426,8 @@ function Opening({
             : depositInstructions(latest.current, wallet, "phoenix", left, true);
         },
       },
-      // ponytail: a short a transaction; pack them (the close-all tool's `pack`) if three
-      // signatures prove a burden.
+      // Known limit: one transaction for each short. If three signatures prove a burden, pack
+      // them as the close-all tool's `pack` does.
       ...ASSETS.filter((asset) => plan.shorts[asset] > 0n).map((asset) => ({
         id: asset,
         label: i18n.t("strategy.step.short.label", {

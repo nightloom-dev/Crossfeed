@@ -1,7 +1,6 @@
 /**
- * `/account/{id}/withdraw` (`docs/ux/information-architecture.md`, «Пополнить и вывести»):
- * where from and how much, what that does to the account's risk, then one transaction the
- * owner signs. The owner's wallet is the only place the account pays to.
+ * `/account/{id}/withdraw`: where from and how much, what that does to the account's risk, then
+ * one transaction the owner signs. The owner's wallet is the only place the account pays to.
  */
 
 import { shortAddress } from "@ballast/copy";

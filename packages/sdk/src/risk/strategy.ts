@@ -1,7 +1,7 @@
 /**
- * "JLP without SOL price" at 1× (`ballast-plan.md`, 9.1) as a template: how the strategy
- * opens from the owner's JLP, and the autopilot's settings for it. The defaults are the
- * backtest's (`docs/research/yield-backtest-results.md`, "Default settings").
+ * "JLP without SOL price" at 1× as a template: how the strategy opens from the owner's JLP,
+ * and the autopilot's settings for it. The defaults are the backtest's
+ * (`docs/research/yield-backtest-results.md`, "Default settings").
  *
  * 2× is not a template yet: it buys JLP with the loan, and no instruction swaps.
  */

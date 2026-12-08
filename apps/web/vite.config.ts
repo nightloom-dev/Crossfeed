@@ -31,11 +31,11 @@ const PHOENIX_API = "https://perp-api.phoenix.trade";
 const RATE_APIS = ["https://perps-api.jup.ag", "https://api.kamino.finance"];
 
 /**
- * The built page's content security policy (`ballast-plan.md`, 8.6; threat T-70): scripts,
+ * The built page's content security policy (`docs/security/threat-model.md`, T-70): scripts,
  * styles and fonts only from the site itself, WebAssembly for the decision rule, requests
  * only to the site (its `/rpc`), to Phoenix's API, to the two APIs that give today's rates and
- * to `rpc`, the RPC the build names, if any. A wallet's icon is a `data:` image. The development server is left without it: it
- * styles the page with inline `<style>`.
+ * to `rpc`, the RPC the build names, if any. A wallet's icon is a `data:` image. The
+ * development server is left without it: it styles the page with inline `<style>`.
  *
  * A `<meta>` cannot say who may frame the page: the host sends `frame-ancestors 'none'`.
  */
@@ -69,14 +69,12 @@ const TEXT = String.raw`"(?:[^"\\]|\\.)*"`;
 /**
  * The site speaks English alone (`src/main.tsx`), so it carries no Russian either: the build
  * leaves out what `@ballast/copy` holds in Russian for the prototype and the notifications.
- * That is each message's `ru` text, and in the glossary's rules the Russian words to avoid
- * and the notes, which only the generated glossary page reads. A browser check finds no
- * Cyrillic letter in the scripts the site serves (`e2e/flows.e2e.ts`).
+ * That is each message's `ru` text, and in the glossary's rules the Russian words to avoid.
+ * A browser check finds no Cyrillic letter in the scripts the site serves (`e2e/flows.e2e.ts`).
  */
 function englishOnly(): Plugin {
   const russianText = new RegExp(String.raw`\bru: ${TEXT},\s*`, "gu");
   const russianWords = /\bru: \[[^\]]*\],?\s*/gu;
-  const note = new RegExp(String.raw`\bnote:\s*${TEXT},?\s*`, "gu");
   return {
     name: "ballast-english-only",
     enforce: "pre",
@@ -86,7 +84,7 @@ function englishOnly(): Plugin {
         return { code: code.replace(russianText, ""), map: null };
       }
       if (file.endsWith("/packages/copy/src/glossary.ts")) {
-        return { code: code.replace(russianWords, "").replace(note, ""), map: null };
+        return { code: code.replace(russianWords, ""), map: null };
       }
       return null;
     },

@@ -15,7 +15,7 @@ vercel deploy --prod
 ```
 
 A push to `main` deploys by itself once CI passes: `.github/workflows/deploy-web.yml` builds the
-WebAssembly module, stages with `VITE_LIVE=1` and runs `vercel deploy --prod`. Vercel's own git
+WebAssembly module, stages the app and runs `vercel deploy --prod`. Vercel's own git
 integration cannot build the site, because the module is built from Rust and is not in git. The
 workflow needs the repository secret `VERCEL_TOKEN` and the variables `VERCEL_ORG_ID` and
 `VERCEL_PROJECT_ID` (`orgId` and `projectId` in `.vercel/project.json`). The steps above still
@@ -31,8 +31,7 @@ After the first deploy:
   Protection for production in the project's settings.
 - Write that URL into `og:image` in `../index.html`: link previews want an absolute address.
 
-When the program's address changes, point the SDK at it first
-(`node packages/sdk/scripts/set-program.mjs <id>`), then stage and deploy again. Once the program
-is on mainnet, stage with `VITE_LIVE=1 pnpm run vercel:stage`: the preview badge and notes go,
-and the help shows the program's official address. Before the live
-run, `apps/preflight` checks the program, the venues, the keeper and the owner's wallet.
+The site shows the program's address in its footer, on the home page and in the help, as the
+SDK has it. When the program's address changes, point the SDK at it first
+(`node packages/sdk/scripts/set-program.mjs <id>`), then stage and deploy again. `apps/preflight`
+checks the program, the venues, the keeper and an owner's wallet, and changes nothing.

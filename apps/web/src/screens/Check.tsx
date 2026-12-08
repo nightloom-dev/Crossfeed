@@ -1,7 +1,7 @@
 /**
- * «Проверь кошелёк» (`docs/ux/information-architecture.md`): the home page, with what the
- * product is and the address field, and the result. Read-only: it needs no wallet and no Ballast program. Its last card leads
- * on to creating an account.
+ * The wallet check: the home page, with what the product is and the address field, and the
+ * result. Read-only: it needs no wallet connected. A wallet that already owns an account is led
+ * to it; the result's last card leads on to creating one.
  */
 
 import { loadBallastMath } from "@ballast/math";
@@ -44,7 +44,7 @@ import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { EXAMPLE_CAPITAL, useAccount } from "../account.js";
 import { EXAMPLE_JLP, useWalletCheck } from "../check.js";
 import { useMine } from "../mine.js";
-import { EXAMPLE, LIVE } from "../rpc.js";
+import { EXAMPLE } from "../rpc.js";
 import { REPOSITORY, RouteLink } from "../shell.js";
 import { Flow } from "./Flow.js";
 import { type Go, ReadError, Reading, Title } from "./parts.js";
@@ -182,13 +182,11 @@ export function Home({ go }: { readonly go: Go }) {
         </h2>
         {/* Statements, in no order: a list, unnumbered. */}
         <ul className="claims">
-          {LIVE ? (
-            <li className="claim">
-              <h3 className="claim-title">{i18n.t("home.trust.live.title")}</h3>
-              <p>{i18n.t("home.trust.live.body")}</p>
-              <p className="help-address">{BALLAST_PROGRAM_ADDRESS}</p>
-            </li>
-          ) : null}
+          <li className="claim">
+            <h3 className="claim-title">{i18n.t("home.trust.live.title")}</h3>
+            <p>{i18n.t("home.trust.live.body")}</p>
+            <p className="help-address">{BALLAST_PROGRAM_ADDRESS}</p>
+          </li>
           <li className="claim">
             <h3 className="claim-title">{i18n.t("home.claim.noPool.title")}</h3>
             <p>{i18n.t("home.claim.noPool.body")}</p>

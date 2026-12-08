@@ -1,6 +1,6 @@
 /**
  * The strategy's model: JLP as a basket, both venues as the backtest models them, the
- * autopilot acting minute by minute, and the headroom (`ballast-plan.md`, 4.1, `risk`).
+ * autopilot acting minute by minute, and the headroom.
  * The web app and the prototype share it, so their numbers are the backtest's.
  */
 export * from "./account.js";

@@ -1,5 +1,5 @@
 //! The crashes and rallies of 2021–2026 that the strategies must live through
-//! (`ballast-plan.md`, phase 9): a window of minute prices around each.
+//! (`docs/research/crash-scenarios.md`): a window of minute prices around each.
 //!
 //! Each window opens a fresh account a few days before the event and runs long enough
 //! for the rebound. The moves in [`Episode::story`] are the deepest fall from a high and

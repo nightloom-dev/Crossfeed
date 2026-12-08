@@ -1,7 +1,6 @@
 /**
- * A transaction from the owner's click to its landing: simulate, have the wallet sign,
- * send, wait (`ballast-plan.md`, 8.4). The wallet is asked nothing if the simulation says
- * the transaction would fail.
+ * A transaction from the owner's click to its landing: simulate, have the wallet sign, send,
+ * wait. The wallet is asked nothing if the simulation says the transaction would fail.
  */
 import {
   BALLAST_PROGRAM_ADDRESS,
@@ -124,7 +123,8 @@ export async function run(
       ? { phase: "failed", busy: false, problem: { kind: "compute" }, landed: false }
       : { ...failed(simulated.programError, simulated.error, simulated.logs), landed: false };
   }
-  // ponytail: the SDK's ceiling on the price; a higher one when transactions expire under load.
+  // Known limit: the priority price stops at the SDK's ceiling (`MAX_PRIORITY_PRICE`). If
+  // transactions expire under load, the ceiling needs raising.
   const units = unitLimit(simulated.units);
   const unsigned = compile(
     submit === undefined ? { ...plan, units, ...(price > 0n ? { price } : {}) } : plan,

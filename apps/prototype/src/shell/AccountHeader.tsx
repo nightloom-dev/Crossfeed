@@ -1,8 +1,8 @@
 /**
- * The account header (docs/ux/information-architecture.md, "Шапка счёта"), on every screen
- * of the account: its name and short address, health, headroom in one line, how fresh
- * the data is, and "Close everything" (principle 6). The headroom line is read as the
- * summary sentence, so that the slash is not read as "slash".
+ * The account header, on every screen of the account: its name and short address, health,
+ * headroom in one line, how fresh the data is, and "Close everything", so the way out is
+ * always in sight. The headroom line is read as the summary sentence, so that the slash is
+ * not read as "slash".
  */
 
 import {

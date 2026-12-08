@@ -1,7 +1,7 @@
 /**
- * The autopilot on the overview (docs/ux/information-architecture.md, "Обзор счёта"): its
- * mode, what it is doing now, when it last checked, and its last action with a link to the
- * history. What it suggests in the warn-only mode heads the overview (SuggestionCard.tsx).
+ * The autopilot on the overview: its mode, what it is doing now, when it last checked, and
+ * its last action with a link to the history. What it suggests in the warn-only mode heads
+ * the overview (SuggestionCard.tsx).
  */
 
 import { AutopilotActing, Card } from "@ballast/ui";

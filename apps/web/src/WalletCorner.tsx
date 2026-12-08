@@ -1,7 +1,6 @@
 /**
- * The header's corner (`docs/ux/information-architecture.md`, «Навигация»): a way to connect
- * a wallet, or the connected one as a menu. Its own module: the connection screen loads
- * when it is opened, this is on every page.
+ * The header's corner: a way to connect a wallet, or the connected one as a menu. Its own
+ * module: the connection screen loads when it is opened, this is on every page.
  */
 import { shortAddress } from "@ballast/copy";
 import { Button, Icon, useAnnounce, useI18n } from "@ballast/ui";

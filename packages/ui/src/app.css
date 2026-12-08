@@ -1,8 +1,8 @@
 /*
- * The prototype's styles: the components of docs/ux/design-system.md and the charts of
- * docs/ux/risk-visualization.md, on the tokens of @ballast/tokens. Colors are roles only
- * (`var(--color-…)`), and every pair of foreground and background is one the token tests
- * check. Sizes are in rem, breakpoints in em: the layout follows the reader's text size.
+ * The styles of the web app and the prototype: the components and the charts, on the tokens
+ * of @ballast/tokens. Colors are roles only (`var(--color-…)`), and every pair of foreground
+ * and background is one the token tests check. Sizes are in rem, breakpoints in em: the layout
+ * follows the reader's text size.
  *
  * The look is a drawing in thin lines on white paper. What holds content is set apart by
  * a hairline and by space, never by a box; what is operated is a capsule; a quantity is
@@ -2773,7 +2773,7 @@ input[type="range"]:active::-moz-range-thumb {
   max-width: 44rem;
 }
 
-/* ---------------------------------------------------------------- Placeholder */
+/* ------------------------------------------------- More links (the prototype) */
 
 .more-links ul {
   display: flex;
@@ -2840,7 +2840,7 @@ input[type="range"]:active::-moz-range-thumb {
 /*
  * Windows contrast themes replace colors and drop backgrounds and shadows. Controls and
  * tinted blocks keep an outline; chart marks take system colors; status icons are drawn
- * in the text color and told apart by shape (docs/ux/accessibility.md).
+ * in the text color and told apart by shape.
  */
 @media (forced-colors: active) {
   .button,

@@ -1,5 +1,5 @@
-//! The strategies replayed through the episodes: the scenario tests of
-//! `ballast-plan.md`, phase 9, and their report (`docs/research/crash-scenarios.md`).
+//! The strategies replayed through the episodes: the scenario tests (`tests/history.rs`)
+//! and their report (`docs/research/crash-scenarios.md`).
 
 use crate::engine::{Policy, Record};
 use crate::episodes::Episode;

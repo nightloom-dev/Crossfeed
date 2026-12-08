@@ -1,12 +1,11 @@
 /**
- * The autopilot (docs/ux/information-architecture.md, "Автопилот"): what protects me and
- * how to set it. A pending change with its countdown first, then the mode with each mode
- * explained, the advanced settings on request, and the history by day.
+ * The autopilot: what protects me and how to set it. A pending change with its countdown
+ * first, then the mode with each mode explained, the advanced settings on request, and the
+ * history by day.
  *
- * Changing the mode is signed (docs/ux/flows.md, 6): choosing a mode only chooses, and
- * "Continue" opens "before → after". A change that weakens protection waits for the
- * timelock and can be cancelled (flow 7); one that tightens it takes effect at once and
- * replaces a pending one.
+ * Changing the mode is signed: choosing a mode only chooses, and "Continue" opens "before →
+ * after". A change that weakens protection waits for the timelock and can be cancelled; one
+ * that tightens it takes effect at once and replaces a pending one.
  */
 
 import {
@@ -127,7 +126,7 @@ function ModeCard() {
         <div className="actions">
           <Button
             variant="primary"
-            // Out-of-date data: nothing that weakens protection (docs/ux/design-system.md).
+            // Out-of-date data: nothing that weakens protection, since the risk shown may be stale.
             unavailable={route.stale && increase ? i18n.t("banner.stale.title") : null}
             onClick={() => {
               tx.reset();
@@ -237,9 +236,9 @@ function ModeDialog({
 }
 
 /**
- * A change waiting for the timelock (docs/ux/flows.md, 7): what, when, the countdown, and
- * "Cancel change". Cancelling only keeps the settings in force, so the card is its own
- * preview and the wallet asks for the signature at once (docs/ux/design-system.md).
+ * A change waiting for the timelock: what, when, the countdown, and "Cancel change".
+ * Cancelling only keeps the settings in force, so the card is its own preview and the
+ * wallet asks for the signature at once.
  */
 function PendingCard({ pending }: { readonly pending: PendingChange }) {
   const { dispatch, route } = usePrototype();
@@ -277,7 +276,7 @@ function PendingCard({ pending }: { readonly pending: PendingChange }) {
   );
 }
 
-/** The history by day, newest first (docs/ux/risk-visualization.md, "Таймлайн автопилота"). */
+/** The autopilot's history by day, newest first. */
 function History() {
   const { scenario, session } = usePrototype();
   const i18n = useI18n();

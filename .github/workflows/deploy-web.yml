@@ -44,10 +44,7 @@ jobs:
       - name: Enable pnpm from packageManager
         run: corepack enable
       - run: make install wasm
-      # The program is on mainnet: VITE_LIVE=1 drops the preview badge (apps/web/vercel/README.md).
       - run: pnpm --filter @ballast/web run vercel:stage
-        env:
-          VITE_LIVE: "1"
       - name: Deploy to production
         working-directory: apps/web/vercel
         run: npx --yes vercel@54.9.1 deploy --prod --yes --token "$VERCEL_TOKEN"

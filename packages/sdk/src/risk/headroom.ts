@@ -1,12 +1,12 @@
 /**
  * Headroom and "what if": how far crypto can move before the portfolio is at risk, and
- * what happens on the way (`docs/ux/risk-visualization.md`, «Запас хода»).
+ * what happens on the way.
  *
  * - **Each venue alone** — the move at which the venue liquidates if nobody acts.
  *   Kamino liquidates when crypto falls, Phoenix when it rises.
  * - **With Ballast** — the move up to which the autopilot keeps both venues safe by
  *   moving money alone. Past it a transfer is not enough: the autopilot reduces
- *   positions or needs help, which the account's health shows as «Опасно». The price
+ *   positions or needs help, which the account's health shows as "At risk". The price
  *   walks there in small steps, and the autopilot checks at every step, as it does
  *   every minute while prices move. In the other modes the autopilot does not act, so
  *   the portfolio's headroom is where the first venue liquidates.

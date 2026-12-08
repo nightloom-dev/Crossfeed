@@ -1,7 +1,7 @@
 /**
  * The skip link, the top bar with the account's sections on a wide screen and the bottom
- * bar on a phone (docs/ux/information-architecture.md, "Навигация"). The style sheet shows
- * one of the two bars; the hidden one is out of the accessibility tree too.
+ * bar on a phone. The style sheet shows one of the two bars; the hidden one is out of the
+ * accessibility tree too.
  */
 
 import { Icon, LogoMark, useBarHeight } from "@ballast/ui";

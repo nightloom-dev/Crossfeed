@@ -1,12 +1,12 @@
 /**
- * Opening "JLP without SOL price" (`ballast-plan.md`, 9.1; `docs/ux/flows.md`, 4): the
- * template's shorts as orders on Phoenix. Collateral, loan and margin are the steps the
- * funds and loan screens already send (`funds.ts`).
+ * Opening "JLP without SOL price" at 1× (`jlp-1x` in `crates/ballast-backtest`): the template's
+ * shorts as orders on Phoenix. Collateral, loan and margin are the steps the funds and loan
+ * screens already send (`funds.ts`).
  *
- * A short is an immediate-or-cancel sell whose worst price is Phoenix's index price less
- * the account's slippage, rounded as the program's own reduction rounds it. Phoenix may
- * fill it in part: what is left is read back from Hawkeye, as the program reads it, and the
- * step asks only for the rest.
+ * A short is an immediate-or-cancel sell whose worst price is Phoenix's index price less the
+ * account's slippage, rounded as the program's own reduction rounds it. Phoenix may fill it in
+ * part: what is left is read back from Hawkeye, as the program reads it, and the step asks only
+ * for the rest.
  */
 import { Chain, freshIndexPrice, reductionLimit } from "@ballast/close-all";
 import type { Settings } from "@ballast/math";
@@ -91,8 +91,8 @@ export function planFor(funds: Funds, amount: bigint): AccountPlan | null {
   }
   const out = new Set(unpinned(funds));
   const lots = lotSizes(funds.reading.positions.markets);
-  // ponytail: rounded down, so less than a lot of each asset stays unhedged; the preview's
-  // share of JLP's crypto shows it.
+  // Known limit: each short is rounded down to whole lots, so less than a lot of each asset
+  // stays unhedged; the preview's share of JLP's crypto shows it.
   const shorts = perAsset((asset) =>
     out.has(asset) ? 0n : (plan.shorts[asset] / lots[asset]) * lots[asset],
   );
