@@ -158,3 +158,4 @@ Every answer of `/v1/metrics` lists the metrics it cannot give, with these reaso
 ## Refinements
 
 - **The SDK's answers** (Consequences, "Asks of the SDK"). The SDK now gives the first four: `readEmittedEvents`, each event with the top-level instruction that emitted it; `decodeCreateAccountData`; `readUnknownEventHeader`; `findEventAuthorityAddress`. The fifth, Phoenix's fill events, is not there. The indexer still makes its own two readings (`services/indexer/src/transaction.ts`), so removing them, as "Revisit" asks, is still to do.
+- **2026-12-08, mainnet** (Consequences, "Not tested on a chain"). The indexer runs against the program on mainnet.

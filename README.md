@@ -4,6 +4,8 @@
 
 Crossfeed keeps a hedged position solvent on both of its venues. One Solana account holds JLP collateral with a USDC loan on Kamino and short perpetuals on Phoenix, and an on-chain autopilot moves USDC between them so that neither venue liquidates its half while the portfolio as a whole is healthy.
 
+**Live:** [crossfeed-three.vercel.app](https://crossfeed-three.vercel.app/)
+
 ![The home page: "Hedged positions still get liquidated. Crossfeed moves the money in time." Beside it, the example Hedged JLP strategy at 2× on $20,000: without Crossfeed it withstands a rise of 14% and a fall of 46%, and keeps $16,153 after a 25% spike and back; with Crossfeed, 62%, over 90% and $20,000. Below, a drawing of USDC flowing from Phoenix, which has room, to Kamino, which runs short, on an 18% fall.](docs/screenshots/home.png)
 
 The code, the packages and the documents use the project's working name, Ballast. Built for the Solana "Perps and Prediction Markets" hackathon, December 2026.
@@ -16,7 +18,8 @@ The code, the packages and the documents use the project's working name, Ballast
 | Upgrade authority | One key held by the team. It can replace the program at once and without notice, so today it is in effect an admin key over every account's funds (threat model T-59). The multisig with a time lock and the verifiable build are pending ([ADR 0014](docs/adr/0014-program-upgrades.md)). The deployed bytes are a local `make sbf` build, compared byte for byte with a dump of the program. |
 | Audit | No external audit. One internal review against a 25-item checklist found no critical, high or medium issue; its one low finding is fixed ([`docs/security/`](docs/security)). |
 | Deposits | Open to any wallet; the program sets no caps. |
-| Web app | Deploys to Vercel from `main` once CI passes ([`deploy-web.yml`](.github/workflows/deploy-web.yml), [`apps/web/vercel/`](apps/web/vercel/README.md)). |
+| Services | The [keeper](apps/keeper/README.md), the [indexer](services/indexer/README.md) and the Telegram [notifier](services/notifier/README.md) run against mainnet. |
+| Web app | [crossfeed-three.vercel.app](https://crossfeed-three.vercel.app/), deployed to Vercel from `main` once CI passes ([`deploy-web.yml`](.github/workflows/deploy-web.yml), [`apps/web/vercel/`](apps/web/vercel/README.md)). |
 
 ## How it works
 
@@ -196,3 +199,7 @@ The backtest chose the default settings. On minute prices from January 2024 to O
 | [`docs/ops/`](docs/ops) | Runbooks: [the mainnet deployment](docs/ops/mainnet-launch.md), [program upgrades](docs/ops/program-upgrade.md), [incidents](docs/ops/incident-response.md), [the canary](docs/ops/canary.md) |
 | [`docs/security/`](docs/security) | [Threat model](docs/security/threat-model.md), [internal review](docs/security/review.md), [audit package](docs/security/audit-package.md) |
 | Component READMEs | [SDK](packages/sdk/README.md), [keeper](apps/keeper/README.md), [close-all](scripts/close-all/README.md), [indexer](services/indexer/README.md), [notifier](services/notifier/README.md), [preflight](apps/preflight/README.md), [web app on Vercel](apps/web/vercel/README.md) |
+
+## License
+
+[MIT](LICENSE).
